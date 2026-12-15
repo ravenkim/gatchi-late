@@ -5,6 +5,7 @@ import { apiMiddleware } from "./server/node.js";
 // dev·preview 서버에도 /api/room · /api/live · /api/lan을 붙인다 (Vercel 함수와 같은 핸들러).
 // 키는 레포 루트 .env(SEOUL_API_KEY)와 frontend/.env.local(vercel env pull)에서 읽는다.
 function api(): Plugin {
+  // process.env도 loadEnv에 섞여 들어온다 → GATCHI_STORE=memory를 명령줄에서 줄 수 있다
   const env = () => ({ ...loadEnv("production", "..", ""), ...loadEnv("development", ".", "") });
   return {
     name: "gatchi-api",

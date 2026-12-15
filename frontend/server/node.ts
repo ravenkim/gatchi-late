@@ -34,9 +34,10 @@ export function lanAddresses(): string[] {
     .map((i) => i!.address);
 }
 
-/** env: 레포 루트 .env + frontend/.env.local (vite loadEnv). Upstash 변수가 있으면 Redis, 없으면 메모리 */
+/** env: 레포 루트 .env + frontend/.env.local (vite loadEnv). Upstash 변수가 있으면 Redis, 없으면 메모리.
+ *  GATCHI_STORE=memory면 Upstash 변수가 있어도 메모리 — 인터넷 없는 핫스팟 시연용 (npm run preview:offline) */
 export function apiMiddleware(env: Record<string, string | undefined>) {
-  const kv: Kv = kvFromEnv(env) ?? new MemoryKv();
+  const kv: Kv = (env.GATCHI_STORE !== "memory" && kvFromEnv(env)) || new MemoryKv();
   const store = kv instanceof MemoryKv ? "메모리 (서버를 끄면 방이 사라져요)" : "Upstash Redis";
   console.log(`  ➜  /api: 방 저장소 ${store}, 서울 API 키 ${env.SEOUL_API_KEY ? "있음" : "없음 (스냅샷 사용)"}`);
   return async (req: IncomingMessage, res: ServerResponse, next: Next) => {

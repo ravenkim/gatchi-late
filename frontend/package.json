@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",
     "preview": "vite preview --port 4173",
+    "preview:offline": "GATCHI_STORE=memory vite preview --port 4173 --host",
     "test": "vitest run"
   },
   "dependencies": {

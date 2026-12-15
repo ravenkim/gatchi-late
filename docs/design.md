@@ -285,9 +285,10 @@ type Live = {
 ### 9.3 오프라인 실행
 
 ```bash
-cd frontend && npm run build && npm run preview -- --host
+cd frontend && npm run build && npm run preview:offline
 ```
 
+- `frontend/.env.local`에 Upstash 키가 있으면 일반 `preview`는 Redis를 쓴다 → 인터넷이 없으면 방 API가 실패한다. 그래서 오프라인은 `preview:offline`(`GATCHI_STORE=memory`, `--host` 포함)로 메모리 저장소를 강제한다. 시작 로그에 "방 저장소 메모리"가 찍히는지 확인
 - 노트북 핫스팟에 폰 연결 → 발표 화면 `http://localhost:4173/#/stage` → QR 주소가 LAN IP인지 확인
 - 방은 메모리에만 있다 — preview를 껐다 켜면 방이 사라지니 새로 만든다
 
@@ -295,10 +296,11 @@ cd frontend && npm run build && npm run preview -- --host
 
 | 단계 | 명령/위치 | 누가 |
 |---|---|---|
-| Upstash Redis 연결 | Vercel 대시보드 → 프로젝트 gatchi-late → Storage → Upstash for Redis(무료) → Connect. `KV_REST_API_URL`·`KV_REST_API_TOKEN`(또는 `UPSTASH_REDIS_REST_URL`·`_TOKEN`)이 자동으로 들어간다 | 사용자 |
-| 서울 API 키 | `npx vercel env add SEOUL_API_KEY production` (값은 레포 루트 `.env`) | 사용자 |
-| 배포 | `frontend/`에서 `npx vercel deploy --prod` | 사용자 확인 후 |
-| 로컬 개발에서 Redis 쓰기(선택) | `npx vercel env pull .env.local` — 없으면 메모리 저장소 | 선택 |
+| Upstash Redis 연결 | ✅ 2026-12-15. `npx vercel integration add upstash/upstash-kv --name gatchi-late-kv --meta primaryRegion=hnd1` (무료). Upstash에 서울 리전이 없어 도쿄(hnd1) — 함수(icn1)↔Redis 왕복 수십 ms. `KV_REST_API_URL`·`KV_REST_API_TOKEN` 등이 production·preview·development에 자동으로 들어갔다 | 완료 |
+| 서울 API 키 | ✅ `SEOUL_API_KEY` production·preview (Secret) | 완료 |
+| 함수 리전 | ✅ `vercel.json` `regions: ["icn1"]` — 서울 API와 가깝게 | 완료 |
+| 배포 | ✅ 2026-12-15 `frontend/`에서 `npx vercel deploy --prod` → https://gatchi-late.vercel.app. `npm run smoke -- https://gatchi-late.vercel.app 20` 통과(약속 20건 동시 반영 약 1초) | 완료 |
+| 로컬 개발에서 Redis 쓰기 | `frontend/.env.local`에 이미 들어가 있다(연결 때 자동 pull). 로컬 dev·preview 방도 운영 Redis에 생긴다(방 코드로 분리, 72시간 TTL). 메모리를 원하면 `GATCHI_STORE=memory` | 참고 |
 
 ## 11. 리스크
 

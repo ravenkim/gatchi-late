@@ -32,9 +32,9 @@ npm test
 npm run dev
 ```
 
-빌드 미리보기: `npm run build && npm run preview` (포트 4173). dev·preview 서버에도 `/api/room`·`/api/live`가 붙는다 — 방 저장소는 메모리(Upstash 변수가 있으면 Redis), 서울 API 키는 레포 루트 `.env`.
+빌드 미리보기: `npm run build && npm run preview` (포트 4173). dev·preview 서버에도 `/api/room`·`/api/live`가 붙는다 — 방 저장소는 Upstash 변수(`frontend/.env.local`)가 있으면 Redis, 없거나 `GATCHI_STORE=memory`면 메모리, 서울 API 키는 레포 루트 `.env`.
 
-오프라인 시연(노트북 핫스팟): `npm run build && npm run preview -- --host` → `http://localhost:4173/#/stage`. 방 API 점검: `npm run smoke -- http://localhost:4173 20`. 화면 캡처: `CHROME_PATH=<chrome> node scripts/capture.mjs` → `build/screens/`
+오프라인 시연(노트북 핫스팟): `npm run build && npm run preview:offline` (메모리 저장소 강제) → `http://localhost:4173/#/stage`. 방 API 점검: `npm run smoke -- http://localhost:4173 20`. 화면 캡처: `CHROME_PATH=<chrome> node scripts/capture.mjs` → `build/screens/`
 
 ## 데이터
 
@@ -50,5 +50,5 @@ npm run dev
 
 `frontend/`에서 `npx vercel deploy --prod` (Vercel 프로젝트 gatchi-late). 먼저 한 번만:
 
-- Vercel 대시보드 → gatchi-late → Storage → Upstash for Redis 연결 (`KV_REST_API_URL`·`KV_REST_API_TOKEN` 자동 주입). 없으면 `/api/room`이 503
+- Upstash for Redis(무료, 도쿄 hnd1) 연결됨 — `KV_REST_API_URL`·`KV_REST_API_TOKEN` 자동 주입. 없으면 `/api/room`이 503
 - `npx vercel env add SEOUL_API_KEY production` — 없으면 `/api/live`가 502, 화면은 스냅샷 사용
