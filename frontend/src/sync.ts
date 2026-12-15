@@ -1,0 +1,241 @@
+// 약속 상태 동기화 — 두 모드. 설계: docs/design.md §4.4
+//   로컬 모드 (주소에 room 없음): 예선과 같이 이 브라우저 localStorage에만. '우리 가게'는 데모 가게
+//   방 모드 (#/...?room=K7QX): /api/room을 1.5초마다 폴링, 약속·취소는 낙관적으로 먼저 반영
+import { useSyncExternalStore } from "react";
+import type { Pledge, Tier } from "./lib/match";
+import { demo } from "./store";
+
+export type RoomPledge = Pledge & { by?: "seed" | "guest" | "bot"; at?: number };
+export type Status = "local" | "loading" | "ok" | "offline" | "missing" | "full" | "nostore";
+export type SyncState = {
+  room: string | null;
+  pledges: RoomPledge[];
+  you: string | null; // 내 가게 ID (로컬 모드는 데모 가게, 방 모드는 배정 전 null)
+  locked: boolean;
+  claims: number;
+  v: number;
+  status: Status;
+  lastOk: number | null;
+  error: string | null; // 마지막 동작의 실패 이유 (한 줄)
+};
+
+export const POLL_MS = 1500;
+const MAX_BACKOFF_MS = 6000;
+const LOCAL_KEY = "gatchi-late-demo-v1";
+const CLIENT_KEY = "gatchi-late-client";
+
+export const seedPledges: RoomPledge[] = demo.pledges.map((p, i) => ({ shop: p.shop, tiers: [{ until: p.until, minShops: p.minShops }], by: "seed", at: i }));
+
+// ── 주소 ───────────────────────────────────────────────────────────────
+export type Route = { path: string; room: string | null };
+export function parseHash(hash: string): Route {
+  const h = hash.replace(/^#/, "") || "/";
+  const [path, q = ""] = h.split("?");
+  const room = new URLSearchParams(q).get("room");
+  return { path: path || "/", room: room && /^[A-HJ-NP-Z2-9]{4}$/.test(room.toUpperCase()) ? room.toUpperCase() : null };
+}
+export const href = (path: string, room: string | null) => `#${path}${room ? `?room=${room}` : ""}`;
+
+// ── 기기 ID ────────────────────────────────────────────────────────────
+export function clientId(): string {
+  try {
+    const old = localStorage.getItem(CLIENT_KEY);
+    if (old && /^[A-Za-z0-9_-]{16,40}$/.test(old)) return old;
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("") + "-" + Date.now().toString(36);
+    localStorage.setItem(CLIENT_KEY, id);
+    return id;
+  } catch {
+    return "nostorage-" + Math.random().toString(36).slice(2, 14).padEnd(12, "0");
+  }
+}
+
+// ── 상태 저장소 ─────────────────────────────────────────────────────────
+function loadLocal(): RoomPledge[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (raw) return JSON.parse(raw) as RoomPledge[];
+  } catch {
+    /* 못 읽으면 시드 */
+  }
+  return seedPledges;
+}
+const localState = (): SyncState => ({ room: null, pledges: typeof localStorage === "undefined" ? seedPledges : loadLocal(), you: demo.me, locked: false, claims: 0, v: 0, status: "local", lastOk: null, error: null });
+
+let state: SyncState = localState();
+let overlay: { shop: string; pledge: RoomPledge | null } | null = null; // 응답 오기 전 내 변경
+let view: SyncState = state;
+const listeners = new Set<() => void>();
+
+function emit() {
+  view = overlay ? { ...state, pledges: [...state.pledges.filter((p) => p.shop !== overlay!.shop), ...(overlay.pledge ? [overlay.pledge] : [])] } : state;
+  listeners.forEach((l) => l());
+}
+function set(patch: Partial<SyncState>) {
+  state = { ...state, ...patch };
+  emit();
+}
+
+type Wire = { id: string; v: number; locked: boolean; pledges: RoomPledge[]; claims: number; you?: { shop: string }; same?: true };
+function apply(w: Wire) {
+  if (w.id !== state.room) return; // 그 사이 방이 바뀜
+  if (w.same) return set({ status: "ok", lastOk: Date.now() });
+  if (w.v < state.v) return; // 늦게 도착한 옛 응답
+  set({ v: w.v, locked: w.locked, pledges: w.pledges, claims: w.claims, you: w.you?.shop ?? state.you, status: "ok", lastOk: Date.now() });
+}
+
+// ── 폴링 ───────────────────────────────────────────────────────────────
+let timer: ReturnType<typeof setTimeout> | null = null;
+let delay = POLL_MS;
+let gen = 0; // 방이 바뀌면 이전 폴링 루프를 버린다
+
+function schedule(g: number, ms: number) {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => void poll(g), ms);
+}
+
+async function poll(g: number) {
+  if (g !== gen || !state.room) return;
+  if (typeof document !== "undefined" && document.hidden) return; // visibilitychange에서 다시 시작
+  try {
+    const r = await fetch(`/api/room?id=${state.room}&v=${state.v}&client=${clientId()}`, { cache: "no-store" });
+    if (g !== gen) return;
+    if (r.status === 404) return set({ status: "missing" });
+    if (r.status === 503) throw new Error("nostore");
+    if (!r.ok) throw new Error(String(r.status));
+    apply((await r.json()) as Wire);
+    delay = POLL_MS;
+  } catch (e) {
+    if (g !== gen) return;
+    set({ status: e instanceof Error && e.message === "nostore" ? "nostore" : "offline" });
+    delay = Math.min(delay * 2, MAX_BACKOFF_MS);
+  }
+  schedule(g, delay);
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.room) void poll(gen);
+  });
+}
+
+/** 주소의 방에 맞춘다 (main.tsx가 해시가 바뀔 때마다 부른다) */
+export function enterRoom(room: string | null) {
+  if (room === state.room) return;
+  gen++;
+  if (timer) clearTimeout(timer);
+  overlay = null;
+  delay = POLL_MS;
+  if (!room) {
+    state = localState();
+    return emit();
+  }
+  state = { room, pledges: [], you: null, locked: false, claims: 0, v: -1, status: "loading", lastOk: null, error: null };
+  emit();
+  void poll(gen);
+}
+
+// ── 동작 ───────────────────────────────────────────────────────────────
+async function call(body: Record<string, unknown>): Promise<Wire> {
+  const r = await fetch("/api/room", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.message ?? "공유 서버에 연결하지 못했어요"), { code: j.error as string | undefined, status: r.status });
+  return j as Wire;
+}
+
+/** 방 모드에서 가게 배정 (이미 있으면 같은 가게) */
+export async function claim(): Promise<void> {
+  const room = state.room;
+  if (!room) return;
+  try {
+    apply(await call({ op: "claim", id: room, client: clientId() }));
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    set({ status: code === "full" ? "full" : code === "missing" ? "missing" : state.status, error: (e as Error).message });
+  }
+}
+
+export async function pledge(tiers: Tier[]): Promise<void> {
+  const me = state.you;
+  if (!me) return;
+  if (!state.room) {
+    const next = [...state.pledges.filter((p) => p.shop !== me), { shop: me, tiers, by: "guest" as const, at: Date.now() }];
+    saveLocal(next);
+    return set({ pledges: next, error: null });
+  }
+  overlay = { shop: me, pledge: { shop: me, tiers, by: "guest", at: Date.now() } };
+  set({ error: null });
+  try {
+    const w = await call({ op: "pledge", id: state.room, client: clientId(), tiers });
+    overlay = null;
+    apply(w);
+  } catch (e) {
+    overlay = null;
+    set({ error: (e as Error).message, locked: (e as { code?: string }).code === "locked" ? true : state.locked });
+  }
+}
+
+export async function cancel(): Promise<void> {
+  const me = state.you;
+  if (!me) return;
+  if (!state.room) {
+    const next = state.pledges.filter((p) => p.shop !== me);
+    saveLocal(next);
+    return set({ pledges: next, error: null });
+  }
+  overlay = { shop: me, pledge: null };
+  set({ error: null });
+  try {
+    const w = await call({ op: "cancel", id: state.room, client: clientId() });
+    overlay = null;
+    apply(w);
+  } catch (e) {
+    overlay = null;
+    set({ error: (e as Error).message });
+  }
+}
+
+function saveLocal(p: RoomPledge[]) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(p));
+  } catch {
+    /* 저장 못 해도 화면은 동작 */
+  }
+}
+export function resetLocal() {
+  saveLocal(seedPledges);
+  set({ pledges: seedPledges, error: null });
+}
+
+// ── 발표자 ─────────────────────────────────────────────────────────────
+const HOST_KEY = "gatchi-late-host";
+export type Host = { id: string; hostKey: string };
+export function savedHost(): Host | null {
+  try {
+    return JSON.parse(localStorage.getItem(HOST_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+export async function createRoom(): Promise<Host> {
+  const w = (await call({ op: "create" })) as Wire & { hostKey: string };
+  const h = { id: w.id, hostKey: w.hostKey };
+  try {
+    localStorage.setItem(HOST_KEY, JSON.stringify(h));
+  } catch {
+    /* 새로고침하면 발표자 키를 잃는다 — 화면에 그대로 진행 가능 */
+  }
+  return h;
+}
+/** 발표자 동작: reset · lock · bot */
+export async function hostOp(h: Host, op: "reset" | "lock" | "bot", extra: Record<string, unknown> = {}) {
+  try {
+    apply(await call({ op, id: h.id, hostKey: h.hostKey, ...extra }));
+    set({ error: null });
+  } catch (e) {
+    set({ error: (e as Error).message });
+  }
+}
+
+// ── React ──────────────────────────────────────────────────────────────
+const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+export const useSync = () => useSyncExternalStore(subscribe, () => view, () => view);

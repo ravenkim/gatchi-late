@@ -5,17 +5,21 @@
   "type": "module",
   "description": "같이 늦게 — 골목 공동 연장 영업 MVP (2026 서울 야간경제 활성화 해커톤)",
   "scripts": {
-    "data": "node scripts/build-data.mjs",
+    "data": "node scripts/build-data.mjs && node scripts/build-seed.mjs",
+    "live:snapshot": "node scripts/live-snapshot.mjs",
+    "smoke": "node scripts/smoke-room.mjs",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",
     "preview": "vite preview --port 4173",
     "test": "vitest run"
   },
   "dependencies": {
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

@@ -1,0 +1,266 @@
+{
+ "list_total_count": 1,
+ "RESULT": {
+  "RESULT.CODE": "INFO-000",
+  "RESULT.MESSAGE": "정상 처리되었습니다."
+ },
+ "CITYDATA": {
+  "AREA_NM": "북촌한옥마을",
+  "AREA_CD": "POI066",
+  "LIVE_PPLTN_STTS": [
+   {
+    "AREA_NM": "북촌한옥마을",
+    "AREA_CD": "POI066",
+    "AREA_CONGEST_LVL": "여유",
+    "AREA_CONGEST_MSG": "사람이 몰려있을 가능성이 낮고 붐빔은 거의 느껴지지 않아요. 도보 이동이 자유로워요.",
+    "AREA_PPLTN_MIN": "14000",
+    "AREA_PPLTN_MAX": "16000",
+    "MALE_PPLTN_RATE": "55.9",
+    "FEMALE_PPLTN_RATE": "44.1",
+    "PPLTN_RATE_0": "0.3",
+    "PPLTN_RATE_10": "8.9",
+    "PPLTN_RATE_20": "13.8",
+    "PPLTN_RATE_30": "19.6",
+    "PPLTN_RATE_40": "23.0",
+    "PPLTN_RATE_50": "17.6",
+    "PPLTN_RATE_60": "9.4",
+    "PPLTN_RATE_70": "7.3",
+    "RESNT_PPLTN_RATE": "45.9",
+    "NON_RESNT_PPLTN_RATE": "54.1",
+    "REPLACE_YN": "N",
+    "PPLTN_TIME": "2026-12-15 11:00",
+    "FCST_YN": "Y",
+    "FCST_PPLTN": [
+     {
+      "FCST_TIME": "2026-12-15 12:00",
+      "FCST_CONGEST_LVL": "약간 붐빔",
+      "FCST_PPLTN_MIN": "16000",
+      "FCST_PPLTN_MAX": "18000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 13:00",
+      "FCST_CONGEST_LVL": "붐빔",
+      "FCST_PPLTN_MIN": "16000",
+      "FCST_PPLTN_MAX": "18000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 14:00",
+      "FCST_CONGEST_LVL": "약간 붐빔",
+      "FCST_PPLTN_MIN": "16000",
+      "FCST_PPLTN_MAX": "18000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 15:00",
+      "FCST_CONGEST_LVL": "약간 붐빔",
+      "FCST_PPLTN_MIN": "16000",
+      "FCST_PPLTN_MAX": "18000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 16:00",
+      "FCST_CONGEST_LVL": "약간 붐빔",
+      "FCST_PPLTN_MIN": "16000",
+      "FCST_PPLTN_MAX": "18000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 17:00",
+      "FCST_CONGEST_LVL": "약간 붐빔",
+      "FCST_PPLTN_MIN": "14000",
+      "FCST_PPLTN_MAX": "16000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 18:00",
+      "FCST_CONGEST_LVL": "보통",
+      "FCST_PPLTN_MIN": "12000",
+      "FCST_PPLTN_MAX": "14000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 19:00",
+      "FCST_CONGEST_LVL": "보통",
+      "FCST_PPLTN_MIN": "10000",
+      "FCST_PPLTN_MAX": "12000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 20:00",
+      "FCST_CONGEST_LVL": "여유",
+      "FCST_PPLTN_MIN": "8000",
+      "FCST_PPLTN_MAX": "8500"
+     },
+     {
+      "FCST_TIME": "2026-12-15 21:00",
+      "FCST_CONGEST_LVL": "여유",
+      "FCST_PPLTN_MIN": "7000",
+      "FCST_PPLTN_MAX": "7500"
+     },
+     {
+      "FCST_TIME": "2026-12-15 22:00",
+      "FCST_CONGEST_LVL": "여유",
+      "FCST_PPLTN_MIN": "5500",
+      "FCST_PPLTN_MAX": "6000"
+     },
+     {
+      "FCST_TIME": "2026-12-15 23:00",
+      "FCST_CONGEST_LVL": "여유",
+      "FCST_PPLTN_MIN": "5000",
+      "FCST_PPLTN_MAX": "5500"
+     }
+    ]
+   }
+  ],
+  "WEATHER_STTS": [
+   {
+    "WEATHER_TIME": "2026-12-15 10:42",
+    "TEMP": "4.8",
+    "MAX_TEMP": "8.0",
+    "MIN_TEMP": "3.0",
+    "HUMIDITY": "62",
+    "WIND_DIRCT": "NNE",
+    "WIND_SPD": "2.9",
+    "PRECIPITATION": "-",
+    "PRECPT_TYPE": "없음",
+    "PCP_MSG": "비 또는 눈 소식이 없어요.",
+    "SUNRISE": "07:39",
+    "SUNSET": "17:15",
+    "UV_INDEX_LVL": "낮음",
+    "UV_INDEX": "1",
+    "UV_MSG": "햇볕에 민감한 분들은 자외선 차단제를 발라주세요.",
+    "PM25_INDEX": "좋음",
+    "PM25": "4",
+    "PM10_INDEX": "좋음",
+    "PM10": "4",
+    "AIR_IDX": "좋음",
+    "AIR_IDX_MVL": "43.0",
+    "AIR_IDX_MAIN": "",
+    "AIR_MSG": "대기질에 이상이 없어요.",
+    "NEWS_LIST": []
+   }
+  ],
+  "EVENT_STTS": [
+   {
+    "EVENT_NM": "[서울공예박물관] 공예협력전시 [안동별궁， 시간의 겹]",
+    "EVENT_PERIOD": "2026-04-28~2027-08-29",
+    "EVENT_PLACE": "서울공예박물관 전시1동 3층 기획전시실",
+    "EVENT_X": 126.983533363501,
+    "EVENT_Y": 37.5766481740232,
+    "PAY_YN": "N",
+    "THUMBNAIL": "https://culture.seoul.go.kr/cmmn/file/getImage.do?atchFileId=a1622fcb6e024123ac90f40cdc8e32fd&thumb=Y",
+    "URL": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=157420&menuNo=200009",
+    "EVENT_ETC_DETAIL": null
+   },
+   {
+    "EVENT_NM": "[서울공예박물관] 현대공예 기증특별전 [에퀴녹스 : 추분_춘분]",
+    "EVENT_PERIOD": "2026-09-22~2027-03-07",
+    "EVENT_PLACE": "서울공예박물관 전시1동 3층 기획전시실",
+    "EVENT_X": 126.983533363501,
+    "EVENT_Y": 37.5766481740232,
+    "PAY_YN": "N",
+    "THUMBNAIL": "https://culture.seoul.go.kr/cmmn/file/getImage.do?atchFileId=c2b1b7f717144ee7a5d287790d38e386&thumb=Y",
+    "URL": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=159218&menuNo=200009",
+    "EVENT_ETC_DETAIL": null
+   },
+   {
+    "EVENT_NM": "[서울공예박물관 어린이박물관] 《나무의 비밀》 - 소목장세미와 만나는 나무공예",
+    "EVENT_PERIOD": "2026-11-03~2027-09-19",
+    "EVENT_PLACE": "교육동， 기타장소  3층 어린이박물관",
+    "EVENT_X": 126.983533363501,
+    "EVENT_Y": 37.5766481740232,
+    "PAY_YN": null,
+    "THUMBNAIL": "https://culture.seoul.go.kr/cmmn/file/getImage.do?atchFileId=5c84da024fc14095ae182a9ee42f4d0b&thumb=Y",
+    "URL": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160085&menuNo=200009",
+    "EVENT_ETC_DETAIL": null
+   },
+   {
+    "EVENT_NM": "그림책의 안쪽: 일본 그림책 작가 3인의 창작 노트",
+    "EVENT_PERIOD": "2026-11-28~2027-01-14",
+    "EVENT_PLACE": "아트센터림 1층 아트윈도우， 2층 갤러리 1，2관",
+    "EVENT_X": 126.982040842138,
+    "EVENT_Y": 37.5790919031737,
+    "PAY_YN": null,
+    "THUMBNAIL": "https://culture.seoul.go.kr/cmmn/file/getImage.do?atchFileId=2d0cdaa6a5ca408b9862f4578cbdb9ad&thumb=Y",
+    "URL": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160278&menuNo=200009",
+    "EVENT_ETC_DETAIL": null
+   },
+   {
+    "EVENT_NM": "류이섭 RYU ISEUP 2026 개인전 [from the Nature]",
+    "EVENT_PERIOD": "2026-12-07~2026-12-22",
+    "EVENT_PLACE": "갤러리제이원 서울 1，2F",
+    "EVENT_X": 126.980738496133,
+    "EVENT_Y": 37.5825613346848,
+    "PAY_YN": null,
+    "THUMBNAIL": "https://culture.seoul.go.kr/cmmn/file/getImage.do?atchFileId=36876a224e4d4ea28706d140c0257e35&thumb=Y",
+    "URL": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160426&menuNo=200009",
+    "EVENT_ETC_DETAIL": null
+   },
+   {
+    "EVENT_NM": "김정도 개인전 《이유와 이유》",
+    "EVENT_PERIOD": "2026-12-09~2026-12-20",
+    "EVENT_PLACE": "CN갤러리",
+    "EVENT_X": 126.98194008394555,
+    "EVENT_Y": 37.58003784134938,
+    "PAY_YN": null,
+    "THUMBNAIL": "https://culture.seoul.go.kr/cmmn/file/getImage.do?atchFileId=1283870d3de44b0c97a79899176b2685&thumb=Y",
+    "URL": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160480&menuNo=200009",
+    "EVENT_ETC_DETAIL": null
+   },
+   {
+    "EVENT_NM": "ART， UNBOUND : Into Timeless Korean Aesthetics",
+    "EVENT_PERIOD": "2026-12-09~2026-12-21",
+    "EVENT_PLACE": "서울시 종로구 율곡로 6， 트윈트리타워 A동 B1층， 6층",
+    "EVENT_X": 126.97979596652186,
+    "EVENT_Y": 37.57551225040417,
+    "PAY_YN": null,
+    "THUMBNAIL": "https://culture.seoul.go.kr/cmmn/file/getImage.do?atchFileId=74fd3a8b726c49d4903562d4c58159d0&thumb=Y",
+    "URL": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160466&menuNo=200009",
+    "EVENT_ETC_DETAIL": null
+   }
+  ],
+  "LIVE_CMRCL_STTS": {
+   "AREA_CMRCL_LVL": "보통",
+   "AREA_SH_PAYMENT_CNT": "30",
+   "AREA_SH_PAYMENT_AMT_MIN": 600000,
+   "AREA_SH_PAYMENT_AMT_MAX": 650000,
+   "CMRCL_RSB": [
+    {
+     "RSB_LRG_CTGR": "음식·음료",
+     "RSB_MID_CTGR": "한식",
+     "RSB_PAYMENT_LVL": "보통",
+     "RSB_SH_PAYMENT_CNT": 15,
+     "RSB_SH_PAYMENT_AMT_MIN": 350000,
+     "RSB_SH_PAYMENT_AMT_MAX": 400000,
+     "RSB_MCT_CNT": 128,
+     "RSB_MCT_TIME": "202611"
+    },
+    {
+     "RSB_LRG_CTGR": "음식·음료",
+     "RSB_MID_CTGR": "기타요식",
+     "RSB_PAYMENT_LVL": "한산한",
+     "RSB_SH_PAYMENT_CNT": 9,
+     "RSB_SH_PAYMENT_AMT_MIN": 100000,
+     "RSB_SH_PAYMENT_AMT_MAX": 150000,
+     "RSB_MCT_CNT": 189,
+     "RSB_MCT_TIME": "202611"
+    },
+    {
+     "RSB_LRG_CTGR": "유통",
+     "RSB_MID_CTGR": "편의점",
+     "RSB_PAYMENT_LVL": "분주한",
+     "RSB_SH_PAYMENT_CNT": 6,
+     "RSB_SH_PAYMENT_AMT_MIN": 100000,
+     "RSB_SH_PAYMENT_AMT_MAX": 150000,
+     "RSB_MCT_CNT": 16,
+     "RSB_MCT_TIME": "202611"
+    }
+   ],
+   "CMRCL_MALE_RATE": 47.3,
+   "CMRCL_FEMALE_RATE": 52.7,
+   "CMRCL_10_RATE": 3.2,
+   "CMRCL_20_RATE": 0.7,
+   "CMRCL_30_RATE": 12.5,
+   "CMRCL_40_RATE": 27.1,
+   "CMRCL_50_RATE": 41.5,
+   "CMRCL_60_RATE": 14.8,
+   "CMRCL_PERSONAL_RATE": 67.8,
+   "CMRCL_CORPORATION_RATE": 32.2,
+   "CMRCL_TIME": "20261215 1110"
+  }
+ }
+}

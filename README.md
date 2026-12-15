@@ -18,6 +18,10 @@
 | `#/` | 사장님 | 오늘 밤 연장 손익, 조건부 약속 걸기 |
 | `#/tonight` | 손님 | 조건이 채워진 '같이 늦게' 골목 |
 | `#/seoul` | 서울시 | 닫히는 골목 현황 |
+| `#/stage` | 발표자 | 공유 방 만들기·QR·실시간 골목 지도 (프로젝터 1920×1080) |
+| `#/join?room=코드` | 심사위원 폰 | 가게 하나 배정 → 사장님 화면 |
+
+주소에 `?room=코드`가 붙으면 같은 방의 모든 기기가 약속을 공유한다(`/api/room`, Upstash Redis). 없으면 예선처럼 이 브라우저에만 저장. 본선 설계·시연 대본은 [docs/design.md](docs/design.md).
 
 ## 실행
 
@@ -28,7 +32,9 @@ npm test
 npm run dev
 ```
 
-빌드 미리보기: `npm run build && npm run preview` (포트 4173). 화면 캡처: `CHROME_PATH=<chrome> node scripts/capture.mjs` → `build/screens/`
+빌드 미리보기: `npm run build && npm run preview` (포트 4173). dev·preview 서버에도 `/api/room`·`/api/live`가 붙는다 — 방 저장소는 메모리(Upstash 변수가 있으면 Redis), 서울 API 키는 레포 루트 `.env`.
+
+오프라인 시연(노트북 핫스팟): `npm run build && npm run preview -- --host` → `http://localhost:4173/#/stage`. 방 API 점검: `npm run smoke -- http://localhost:4173 20`. 화면 캡처: `CHROME_PATH=<chrome> node scripts/capture.mjs` → `build/screens/`
 
 ## 데이터
 
@@ -37,8 +43,12 @@ npm run dev
 1. 레포 루트 `.env`에 `SEOUL_API_KEY` (서울 열린데이터광장 인증키, `.env.example` 참고)
 2. `bash data/scripts/fetch.sh` → `data/raw/` (커밋 안 함). 음식점 인허가(종로구)·OSM 도로 원자료도 `data/raw/`에 둔다 (`frontend/scripts/build-data.mjs` 머리말)
 3. `python3 -I data/scripts/analyze.py` → [data/evidence.md](data/evidence.md) (근거 수치)
-4. `cd frontend && npm run data` → `src/data/demo.json`
+4. `cd frontend && npm run data` → `src/data/demo.json`, `server/seed.gen.ts`(방 서버 시드)
+5. 실시간 도시데이터 스냅샷(오프라인 대비): `npm run live:snapshot` → `src/data/live-snapshot.json`. 저녁 예보가 들어가게 17시 이후에 받는다
 
 ## 배포
 
-`frontend/`에서 `npx vercel deploy --prod` (Vercel 프로젝트 gatchi-late)
+`frontend/`에서 `npx vercel deploy --prod` (Vercel 프로젝트 gatchi-late). 먼저 한 번만:
+
+- Vercel 대시보드 → gatchi-late → Storage → Upstash for Redis 연결 (`KV_REST_API_URL`·`KV_REST_API_TOKEN` 자동 주입). 없으면 `/api/room`이 503
+- `npx vercel env add SEOUL_API_KEY production` — 없으면 `/api/live`가 502, 화면은 스냅샷 사용

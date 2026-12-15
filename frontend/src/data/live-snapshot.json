@@ -1,0 +1,116 @@
+{
+ "area": {
+  "code": "POI066",
+  "name": "북촌한옥마을"
+ },
+ "at": "2026-12-15 11:10",
+ "congest": "여유",
+ "series": [
+  {
+   "t": "2026-12-15 11:10",
+   "h": 11,
+   "ppl": 15000
+  },
+  {
+   "t": "2026-12-15 12:00",
+   "h": 12,
+   "ppl": 17000
+  },
+  {
+   "t": "2026-12-15 13:00",
+   "h": 13,
+   "ppl": 17000
+  },
+  {
+   "t": "2026-12-15 14:00",
+   "h": 14,
+   "ppl": 17000
+  },
+  {
+   "t": "2026-12-15 15:00",
+   "h": 15,
+   "ppl": 17000
+  },
+  {
+   "t": "2026-12-15 16:00",
+   "h": 16,
+   "ppl": 17000
+  },
+  {
+   "t": "2026-12-15 17:00",
+   "h": 17,
+   "ppl": 15000
+  },
+  {
+   "t": "2026-12-15 18:00",
+   "h": 18,
+   "ppl": 13000
+  },
+  {
+   "t": "2026-12-15 19:00",
+   "h": 19,
+   "ppl": 11000
+  },
+  {
+   "t": "2026-12-15 20:00",
+   "h": 20,
+   "ppl": 8250
+  },
+  {
+   "t": "2026-12-15 21:00",
+   "h": 21,
+   "ppl": 7250
+  },
+  {
+   "t": "2026-12-15 22:00",
+   "h": 22,
+   "ppl": 5750
+  },
+  {
+   "t": "2026-12-15 23:00",
+   "h": 23,
+   "ppl": 5250
+  }
+ ],
+ "cmrcl": {
+  "level": "한산한",
+  "at": "20261215 1120"
+ },
+ "events": [
+  {
+   "name": "[서울공예박물관] 공예협력전시 [안동별궁， 시간의 겹]",
+   "place": "서울공예박물관 전시1동 3층 기획전시실",
+   "period": "2026-04-28~2027-08-29",
+   "url": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=157420&menuNo=200009"
+  },
+  {
+   "name": "[서울공예박물관] 현대공예 기증특별전 [에퀴녹스 : 추분_춘분]",
+   "place": "서울공예박물관 전시1동 3층 기획전시실",
+   "period": "2026-09-22~2027-03-07",
+   "url": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=159218&menuNo=200009"
+  },
+  {
+   "name": "[서울공예박물관 어린이박물관] 《나무의 비밀》 - 소목장세미와 만나는 나무공예",
+   "place": "교육동， 기타장소  3층 어린이박물관",
+   "period": "2026-11-03~2027-09-19",
+   "url": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160085&menuNo=200009"
+  },
+  {
+   "name": "그림책의 안쪽: 일본 그림책 작가 3인의 창작 노트",
+   "place": "아트센터림 1층 아트윈도우， 2층 갤러리 1，2관",
+   "period": "2026-11-28~2027-01-14",
+   "url": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160278&menuNo=200009"
+  },
+  {
+   "name": "류이섭 RYU ISEUP 2026 개인전 [from the Nature]",
+   "place": "갤러리제이원 서울 1，2F",
+   "period": "2026-12-07~2026-12-22",
+   "url": "https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=160426&menuNo=200009"
+  }
+ ],
+ "weather": {
+  "temp": 6.5,
+  "pcp": "비 또는 눈 소식이 없어요."
+ },
+ "source": "snapshot"
+}

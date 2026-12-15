@@ -1,7 +1,7 @@
 // 골목 불빛 지도 — 실제 도로(OSM)와 실제 음식점 위치(인허가) 위에, 오늘 밤 함께 여는 가게만 불빛 색으로
 // 지도는 정해진 상자(W×H, 화면 픽셀 단위)에 맞춘다: focus 가게들이 다 들어오는 범위를 상자 비율로 넓혀 가운데에 놓는다.
 import { useMemo } from "react";
-import { demo, me, type Shop } from "../store";
+import { demo, type Shop } from "../store";
 import type { Result } from "../lib/match";
 
 type Props = {
@@ -9,14 +9,15 @@ type Props = {
   width: number;
   height: number;
   focus?: string[]; // 이 가게들이 보이게 확대 (없으면 골목 전체)
-  showMe?: boolean;
+  meId?: string | null; // 흰 고리로 표시할 '우리 가게'
+  pulse?: Set<string>; // 방금 불이 켜진 가게 — 한 번 커졌다 돌아온다 (발표 화면)
   selected?: string | null;
   label?: string;
 };
 
 const PAD_M = 90; // focus 범위 바깥 여백 (m)
 
-export function AlleyMap({ result, width: W, height: H, focus, showMe = false, selected = null, label }: Props) {
+export function AlleyMap({ result, width: W, height: H, focus, meId = null, pulse, selected = null, label }: Props) {
   const { bbox, streets, shops } = demo.alley;
   const geo = useMemo(() => {
     const lat0 = (bbox.north + bbox.south) / 2;
@@ -62,11 +63,11 @@ export function AlleyMap({ result, width: W, height: H, focus, showMe = false, s
         )}
         {order.map((s) => {
           const on = lit(s);
-          const ring = (showMe && s.id === me.id) || selected === s.id;
+          const ring = (meId !== null && s.id === meId) || selected === s.id;
           return (
             <g key={s.id} transform={`translate(${geo.x(s.lon).toFixed(1)},${geo.y(s.lat).toFixed(1)})`}>
               {ring && <circle r={big ? 11 : 9} fill="none" stroke="#ffffff" strokeWidth={1.5} />}
-              <circle r={on ? (big ? 6 : 5) : big ? 3.5 : 2.6} fill={on ? "var(--accent)" : "var(--dot)"}>
+              <circle className={pulse?.has(s.id) ? "pulse" : undefined} r={on ? (big ? 6 : 5) : big ? 3.5 : 2.6} fill={on ? "var(--accent)" : "var(--dot)"}>
                 <title>{`${s.addr} · ${s.kind}${on ? ` · ${result.get(s.id)}시까지` : ""}`}</title>
               </circle>
             </g>

@@ -1,7 +1,8 @@
 // 연장 영업 손익 — 서울시 상권분석서비스 2026년 2분기 + 화면에 밝히는 가정
 //
 // 연장한 1시간의 예상 매출 = 저녁(17~21시) 점포당 시간당 매출 × 밤 인구 유지율 × 밤 전환 비율(n)
-//   밤 인구 유지율: 삼청동 밤(21~24시) 시간당 유동인구 ÷ 저녁 시간당 유동인구
+//   밤 인구 유지율: 삼청동 밤(21~24시) 시간당 유동인구 ÷ 저녁 시간당 유동인구 (분기)
+//     — 실시간 도시데이터 인구 예보가 있으면 그 시각의 '오늘 밤' 값으로 바꾼다 (lib/live.ts)
 //   밤 전환 비율(n): 혼자 열면 지금 삼청동 그 업종의 값(밤 매출 유지율 ÷ 밤 인구 유지율),
 //   함께 여는 가게가 늘수록 서울 저녁 외식 상권 중앙값까지 오른다(가정, 선형). 이미 그보다 높은 업종(주점 등)은 그대로
 // 그래서 혼자 열 때의 예상치는 삼청동 그 업종의 실제 밤 점포당 매출과 같다 — 테스트로 확인
@@ -33,12 +34,16 @@ export function conv(m: Model, nOpen: number, alone = m.convAlone): number {
 
 export type HourRow = { from: number; sales: number; cost: number; profit: number };
 
-/** close시에 닫던 가게가 until시까지 열 때 시간대별 손익 (원, 정수) */
-export function extension(m: Model, s: Store, close: number, until: number, nOpen: number, staff: number): HourRow[] {
+/**
+ * close시에 닫던 가게가 until시까지 열 때 시간대별 손익 (원, 정수)
+ * popRetAt: 오늘 밤 시간대별 인구 유지율 (실시간 도시데이터 예보, lib/live.ts). 없으면 분기 평균 m.popRet.
+ * 전환 비율의 기준(convAlone)은 분기 값 그대로 — 같이 바꾸면 예보가 손익에서 상쇄된다.
+ */
+export function extension(m: Model, s: Store, close: number, until: number, nOpen: number, staff: number, popRetAt: (h: number) => number = () => m.popRet): HourRow[] {
   const rows: HourRow[] = [];
   const c = conv(m, nOpen, convAlone(m, s));
   for (let h = close; h < until; h++) {
-    const sales = Math.round(s.eveHour * m.popRet * c);
+    const sales = Math.round(s.eveHour * popRetAt(h) * c);
     const cost = Math.round(staff * m.wage * (h >= m.nightPremiumFrom ? 1.5 : 1) + m.utilityPerHour);
     rows.push({ from: h, sales, cost, profit: Math.round(sales * (1 - m.foodCostRate)) - cost });
   }

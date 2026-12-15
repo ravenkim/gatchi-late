@@ -58,6 +58,8 @@ const shops = lic
     const cat = CAT[r.UPTAENM.trim()] && perStore[CAT[r.UPTAENM.trim()]] ? CAT[r.UPTAENM.trim()] : "기타";
     return { id: r.MGTNO, addr: road, cat, kind: SHORT[cat], lon: +lon.toFixed(6), lat: +lat.toFixed(6) };
   })
+  // 인허가 원자료에 같은 관리번호가 여러 줄(변경 이력) 있는 가게가 있다 — 한 곳으로
+  .filter((s, i, all) => all.findIndex((o) => o.id === s.id) === i)
   .sort((a, b) => b.lat - a.lat);
 
 // 지도 범위: 가게들 + 여백 60m
@@ -115,6 +117,7 @@ const out = {
     sources: [
       "서울시 상권분석서비스 추정매출·점포·길단위인구 2026년 2분기 (서울 열린데이터광장)",
       "서울시 종로구 일반·휴게음식점 인허가 정보 (서울 열린데이터광장)",
+      "서울시 실시간 도시데이터 · 문화행사 정보 (서울 열린데이터광장)",
       "도로: © OpenStreetMap contributors (ODbL)",
     ],
   },
