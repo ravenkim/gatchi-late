@@ -5,6 +5,12 @@
 - 2026 서울 야간경제 활성화 해커톤 (Dopamine Seoul 24) · 트랙 01 골목 연결 · 본선 2026-12-18~19 KT&G 상상플래닛 성수
 - 데모: https://gatchi-late.vercel.app
 
+## 문서
+
+- [TODO](TODO.md) — 본선까지 할 일
+- [대회 개요](docs/contest/overview.md) · [대회 페이지 원문](docs/contest/공고.md) · [참고자료](docs/contest/references.md)
+- [기획](docs/plan.md) · [예선 기획안 원고](docs/proposal.md) · [결정 기록](docs/decisions.md) · [근거 수치](data/evidence.md)
+
 ## 화면
 
 | 경로 | 누가 | 내용 |
