@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# deps & build
+node_modules/
+dist/
+build/
+.vercel/
+.taste-skill/
+*.tsbuildinfo
+
+# 원자료 (data/scripts로 다시 받는다)
+data/raw/*
+!data/raw/.gitkeep
+
+# OS / editor
+.DS_Store
+*:Zone.Identifier
+.vscode/
+.idea/
+__pycache__/

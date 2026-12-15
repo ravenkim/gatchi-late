@@ -1,0 +1,64 @@
+// 조건부 공동 약속 매칭
+//
+// 약속 하나 = "이 골목에서 나를 포함해 minShops곳 이상이 until시 이후까지 열면, 나도 until시까지 연다".
+// 한 가게가 여러 단계를 걸 수도 있다 (예: 4곳이면 23시, 7곳이면 24시) — tiers.
+//
+// 풀이: 모든 가게를 가장 높은 단계에서 시작해, 조건이 안 맞는 가게를 한 단계씩 내린다.
+// 조건은 단조롭다(다른 가게가 늦게까지 열수록 내 조건은 쉬워진다)라서 이렇게 내려가면
+// 가장 많은 가게가 가장 늦게까지 여는 조합(최대 고정점)에서 멈춘다. 가게 수 n, 단계 수 t에서 O(n²t).
+
+export type Tier = { until: number; minShops: number };
+export type Pledge = { shop: string; tiers: Tier[] };
+export type Result = Map<string, number>; // 성립한 가게 → 마감 시각 (성립 못 한 가게는 없음)
+
+/** 마감 시각 h 이후까지 여는 가게 수 */
+export function openAtLeast(result: Result, h: number): number {
+  let n = 0;
+  for (const until of result.values()) if (until >= h) n++;
+  return n;
+}
+
+export function resolve(pledges: Pledge[]): Result {
+  // 각 가게의 단계를 늦은 마감 순으로 정렬해 두고, 지금 몇 번째 단계에 있는지 index로 들고 간다
+  const sorted = pledges.map((p) => ({ shop: p.shop, tiers: [...p.tiers].sort((a, b) => b.until - a.until || a.minShops - b.minShops) }));
+  const level = new Map(sorted.map((p) => [p.shop, 0]));
+  const current = (): Result => {
+    const r: Result = new Map();
+    for (const p of sorted) {
+      const i = level.get(p.shop)!;
+      if (i < p.tiers.length) r.set(p.shop, p.tiers[i].until);
+    }
+    return r;
+  };
+  for (let changed = true; changed; ) {
+    changed = false;
+    const r = current();
+    for (const p of sorted) {
+      const i = level.get(p.shop)!;
+      if (i >= p.tiers.length) continue;
+      const t = p.tiers[i];
+      if (openAtLeast(r, t.until) < t.minShops) {
+        level.set(p.shop, i + 1);
+        changed = true;
+      }
+    }
+  }
+  return current();
+}
+
+/** 한 약속을 더하거나 바꿨을 때의 결과 */
+export function withPledge(pledges: Pledge[], p: Pledge): Result {
+  return resolve([...pledges.filter((x) => x.shop !== p.shop), p]);
+}
+
+/** 마감 시각별 성립 가게 수 — 시각 내림차순 */
+export function groups(result: Result): { until: number; shops: string[] }[] {
+  const by = new Map<number, string[]>();
+  for (const [shop, until] of result) by.set(until, [...(by.get(until) ?? []), shop]);
+  return [...by.entries()].sort((a, b) => b[0] - a[0]).map(([until, shops]) => ({ until, shops }));
+}
+
+/** 이 마감 시각에 약속은 했지만 아직 성립하지 못한 가게 */
+export function waiting(pledges: Pledge[], result: Result, until: number): string[] {
+  return pledges.filter((p) => p.tiers.some((t) => t.until === until) && (result.get(p.shop) ?? -1) < until).map((p) => p.shop);
+}
