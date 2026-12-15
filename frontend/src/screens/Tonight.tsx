@@ -1,123 +1,489 @@
-// 손님 — "지금 삼청동 어디가 아직 열려 있나?"
-import { useState } from "react";
+// 손님 — "오늘 밤 어디 가지?"  네 탭: 오늘 밤 골목 · 핫플 · 축제 · 늦게까지
+// 기획: docs/product-plan.md §5.3 · 화면: docs/design-system.md §8.4
+import { CalendarDays, Clock, Flame, MapPin, MoonStar, PartyPopper, Search, Thermometer, Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Toggle } from "@/components/ui/toggle";
+import { Dot, Empty, NaverLink, OutLink, Page, Panel } from "@/app/bits";
+import { cn } from "@/lib/utils";
 import { groups, openAtLeast, resolve, waiting } from "../lib/match";
 import { hourLabel, pct } from "../lib/model";
 import { demo, shopById } from "../store";
 import { useSync } from "../sync";
+import { hotspots, searchHotspots, useArea, useEvents, type CityEvent, type Hotspot, type Live } from "../useCity";
 import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
 import { useWidth } from "../ui/useWidth";
 
+const TABS = [
+  { id: "alley", label: "오늘 밤", icon: MoonStar },
+  { id: "hot", label: "핫플", icon: Flame },
+  { id: "fest", label: "축제", icon: PartyPopper },
+  { id: "late", label: "늦게까지", icon: Clock },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+// 탭은 주소에 남긴다: #/tonight?tab=fest&room=K7QX
+function readTab(): TabId {
+  const t = new URLSearchParams(location.hash.split("?")[1] ?? "").get("tab");
+  return TABS.some((x) => x.id === t) ? (t as TabId) : "alley";
+}
+function writeTab(t: TabId) {
+  const [path, q = ""] = location.hash.replace(/^#/, "").split("?");
+  const p = new URLSearchParams(q);
+  if (t === "alley") p.delete("tab");
+  else p.set("tab", t);
+  const s = p.toString();
+  history.replaceState(null, "", `#${path}${s ? `?${s}` : ""}`);
+}
+
 export function Tonight() {
+  const [tab, setTab] = useState<TabId>(readTab);
+  const change = (t: TabId) => {
+    setTab(t);
+    writeTab(t);
+  };
+  return (
+    <Page>
+      <Tabs value={tab} onValueChange={(v) => change(v as TabId)}>
+        <h1 className="sr-only">오늘 밤</h1>
+        <TabsList className="sticky top-16 z-20 mb-5 grid h-auto w-full grid-cols-4 rounded-full border border-border bg-card/90 p-1 backdrop-blur md:static md:w-auto md:inline-grid">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <TabsTrigger key={id} value={id} className="h-11 gap-1.5 rounded-full px-3 text-[15px] font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground md:px-5">
+              <Icon className="size-4" aria-hidden />
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="alley"><AlleyTab /></TabsContent>
+        <TabsContent value="hot"><HotTab /></TabsContent>
+        <TabsContent value="fest"><FestTab /></TabsContent>
+        <TabsContent value="late"><LateTab go={() => change("alley")} /></TabsContent>
+      </Tabs>
+    </Page>
+  );
+}
+
+// ── 탭 1. 오늘 밤 골목 ────────────────────────────────────────────────────
+function AlleyTab() {
   const sync = useSync();
   const live = useLive();
   const pledges = sync.pledges;
   const now = resolve(pledges);
   const gs = groups(now);
   const [selected, setSelected] = useState<string | null>(null);
-  const [mapRef, mapW] = useWidth<HTMLDivElement>(698);
+  const [mapRef, mapW] = useWidth<HTMLDivElement>(720);
   const pendingHours = [...new Set(pledges.flatMap((p) => p.tiers.map((t) => t.until)))].filter((h) => waiting(pledges, now, h).length > 0);
 
-  const summary = gs.length
-    ? gs.map((g) => `${hourLabel(g.until)}까지 ${openAtLeast(now, g.until)}곳`).join(", ")
-    : "아직 함께 늦게 여는 골목이 없어요";
-
   return (
-    <main className="page">
-      <div className="title-row">
-        <div>
-          <h1>삼청동 오늘 밤</h1>
-          <p className="sub">
-            {gs.length ? <><span className="lit">{summary}</span>이 함께 열기로 약속했어요.</> : summary}{" "}
-            {sync.room && !sync.locked ? "지금까지의 약속 기준이고, 오후 5시에 확정돼요." : "약속은 오후 5시에 확정됐어요."}
+    <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="lg:col-span-8">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <p className="text-2xl font-bold tracking-tight md:text-[28px]" aria-live="polite">
+            삼청동 <span className="text-lit tabular-nums">{now.size}곳</span> 켜짐
           </p>
+          <span className="text-sm text-muted-foreground">{sync.room && !sync.locked ? "오후 5시 확정 전" : "확정"}</span>
         </div>
-        <p className="stamp">{sync.room ? `방 ${sync.room} · ` : ""}금요일 · 데모</p>
+        <div ref={mapRef} className="rounded-3xl border border-border bg-card p-2">
+          <AlleyMap result={now} width={mapW - 16} height={mapW < 500 ? Math.round(mapW * 1.05) : 460} focus={pledges.map((p) => p.shop)} selected={selected} />
+        </div>
+        <p className="mt-2 flex gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><Dot className="bg-lit" />같이 늦게</span>
+          <span className="flex items-center gap-1.5"><Dot className="bg-dot" />그 밖의 음식점</span>
+        </p>
       </div>
 
-      <div className="grid">
-        <section className="card span-8" aria-labelledby="h-map">
-          <div className="card-head">
-            <h2 id="h-map">불 켜진 가게</h2>
-            <div className="legend">
-              <span><i style={{ background: "var(--accent)", borderRadius: "50%" }} />함께 늦게 여는 가게</span>
-              <span><i style={{ background: "var(--dot)", borderRadius: "50%" }} />그 밖의 음식점 {demo.alley.shops.length - now.size}곳</span>
-            </div>
-          </div>
-          <div ref={mapRef}>
-            <AlleyMap result={now} width={mapW} height={mapW < 500 ? Math.round(mapW * 1.1) : 430} focus={pledges.map((p) => p.shop)} selected={selected} />
-          </div>
-        </section>
-
-        <section className="card span-4" aria-labelledby="h-list">
-          <div className="card-head">
-            <h2 id="h-list">마감 시각별</h2>
-            <span className="meta num">{now.size}곳</span>
-          </div>
-          {gs.map((g) => (
-            <div key={g.until} style={{ marginBottom: 18 }}>
-              <p className="kpi-label" style={{ marginBottom: 4 }}>
-                <span className="lit num">{hourLabel(g.until)}</span>까지 · {g.shops.length}곳
-              </p>
-              <div className="rows">
-                {g.shops.map((id) => {
-                  const s = shopById.get(id)!;
-                  return (
+      <div className="grid gap-4 lg:col-span-4">
+        {live && <LiveStrip live={live} />}
+        {gs.length === 0 && <Empty title="아직 켜진 곳이 없어요" />}
+        {gs.map((g) => (
+          <Panel key={g.until} title={<span><span className="text-lit">{hourLabel(g.until)}</span>까지</span>} meta={`${openAtLeast(now, g.until)}곳`}>
+            <ul className="divide-y divide-border">
+              {g.shops.map((id) => {
+                const s = shopById.get(id)!;
+                return (
+                  <li key={id} className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="row row-btn"
-                      key={id}
                       aria-pressed={selected === id}
                       onClick={() => setSelected(selected === id ? null : id)}
+                      className={cn("press flex min-h-12 flex-1 items-center gap-3 rounded-xl px-2 text-left hover:bg-accent", selected === id && "bg-accent")}
                     >
-                      <span>
-                        <span className="name">{s.addr}</span>
-                        <span className="sub" style={{ display: "block" }}>{s.kind}</span>
+                      <Dot className="bg-lit" />
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{s.addr}</span>
+                        <span className="block text-xs text-muted-foreground">{s.kind}</span>
                       </span>
-                      <span className="pill pill-lit num">{hourLabel(g.until)}</span>
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                    <NaverLink query={`삼청동 ${s.addr} ${s.kind}`} label="" className="size-11 justify-center" />
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        ))}
+        {pendingHours.map((h) => (
+          <p key={h} className="rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
+            {hourLabel(h)} 대기 {waiting(pledges, now, h).length}곳 — 조건 미달이면 평소대로
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LiveStrip({ live }: { live: Live }) {
+  return (
+    <Panel title={live.area.name} meta={`${live.source === "live" ? "실시간" : "스냅샷"} ${liveTime(live.at)}`}>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <Stat icon={<Users className="size-4" />} k="혼잡" v={<Congest level={live.congest} />} />
+        <Stat icon={<Flame className="size-4" />} k="결제" v={live.cmrcl?.level ?? "—"} />
+        <Stat icon={<Thermometer className="size-4" />} k="기온" v={live.weather ? `${live.weather.temp.toFixed(0)}°` : "—"} />
+      </div>
+    </Panel>
+  );
+}
+
+function Stat({ icon, k, v }: { icon: ReactNode; k: string; v: ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-secondary px-2 py-3">
+      <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+        <span aria-hidden>{icon}</span>
+        {k}
+      </p>
+      <p className="mt-1 text-[15px] font-semibold tabular-nums">{v}</p>
+    </div>
+  );
+}
+
+/** 혼잡도 — 색 점 + 글자 (색만으로 말하지 않기) */
+const CONGEST: Record<string, string> = { 여유: "bg-positive", 보통: "bg-lit", "약간 붐빔": "bg-[#f28c3d]", 붐빔: "bg-negative" };
+function Congest({ level }: { level: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Dot className={CONGEST[level] ?? "bg-dot"} />
+      {level || "—"}
+    </span>
+  );
+}
+
+// ── 탭 2. 핫플 ────────────────────────────────────────────────────────────
+const CATS = ["관광특구", "고궁·문화유산", "인구밀집지역", "발달상권", "공원"] as const;
+const RECENT_KEY = "gatchi-late-recent-hot";
+
+function HotTab() {
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(() => recent()[0] ?? "POI066");
+  const detailRef = useRef<HTMLDivElement>(null);
+  const results = useMemo(() => {
+    const base = q.trim() ? searchHotspots(q) : hotspots;
+    return cat ? base.filter((h) => h.cat === cat) : base;
+  }, [q, cat]);
+
+  const pick = (h: Hotspot) => {
+    setCode(h.code);
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify([h.code, ...recent().filter((c) => c !== h.code)].slice(0, 3)));
+    } catch {
+      /* 저장 못 해도 됨 */
+    }
+    if (matchMedia("(max-width: 1023px)").matches) detailRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="lg:col-span-5">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="장소 검색 — 예: ㅂㅊ, 성수, 한강"
+            aria-label="핫플 검색 (초성도 돼요)"
+            className="h-12 rounded-full bg-card pr-12 pl-12 text-base"
+          />
+          {q && (
+            <Button variant="ghost" size="icon" className="absolute top-1/2 right-0.5 -translate-y-1/2" onClick={() => setQ("")} aria-label="검색어 지우기">
+              <X className="size-4" aria-hidden />
+            </Button>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="분류">
+          {CATS.map((c) => (
+            <Toggle key={c} pressed={cat === c} onPressedChange={(on) => setCat(on ? c : null)} className="h-11 rounded-full border border-border px-4 text-sm font-medium data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+              {c}
+            </Toggle>
           ))}
-          {live && (
-            <div className="nested" style={{ marginBottom: 12 }}>
-              <p className="small faint" style={{ marginBottom: 6 }}>
-                지금 {live.area.name} ({live.source === "live" ? "실시간 도시데이터" : "스냅샷"} {liveTime(live.at)})
-              </p>
-              <dl className="kv">
-                <div className="kv-row"><dt>붐비는 정도</dt><dd>{live.congest || "—"}</dd></div>
-                {live.cmrcl && <div className="kv-row"><dt>상권 결제</dt><dd>{live.cmrcl.level}</dd></div>}
-                {live.weather && <div className="kv-row"><dt>기온</dt><dd className="num">{live.weather.temp.toFixed(1)}°C</dd></div>}
-              </dl>
-              {live.events.length > 0 && (
-                <>
-                  <p className="small faint" style={{ margin: "10px 0 4px" }}>근처에서 오늘 하는 행사</p>
-                  {live.events.slice(0, 3).map((e) => (
-                    <p key={e.name} className="small" style={{ marginBottom: 4 }}>
-                      {e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.name}</a> : e.name}
-                      <span className="faint"> · {e.place}</span>
-                    </p>
-                  ))}
-                </>
-              )}
+        </div>
+        <p className="mt-3 mb-1 text-xs text-muted-foreground" aria-live="polite">
+          {results.length}곳 · 서울 실시간 도시데이터
+        </p>
+        <ul className="max-h-[60dvh] overflow-y-auto rounded-3xl border border-border bg-card p-1.5 lg:max-h-[640px]">
+          {results.length === 0 && <li><Empty pose="map" title="찾는 곳이 없어요" /></li>}
+          {results.map((h) => (
+            <li key={h.code}>
+              <button type="button" onClick={() => pick(h)} aria-pressed={code === h.code} className={cn("press flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-3.5 text-left hover:bg-accent", code === h.code && "bg-accent")}>
+                <span className="truncate font-medium">{h.name}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{h.cat}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div ref={detailRef} className="scroll-mt-32 lg:sticky lg:top-20 lg:col-span-7">
+        <AreaCard code={code} />
+      </div>
+    </div>
+  );
+}
+
+function recent(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((c) => typeof c === "string" && hotspots.some((h) => h.code === c)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function AreaCard({ code }: { code: string | null }) {
+  const { data, loading, error } = useArea(code);
+  const spot = hotspots.find((h) => h.code === code);
+  if (!code) return <Empty pose="map" title="장소를 골라 주세요" />;
+  return (
+    <section aria-labelledby="h-area" aria-busy={loading} className="rounded-3xl border border-border bg-card p-5 md:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 id="h-area" className="text-2xl font-bold tracking-tight">{spot?.name ?? data?.area.name}</h2>
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+            {spot?.cat && <Badge variant="secondary" className="rounded-full">{spot.cat}</Badge>}
+            {data && `${data.source === "live" ? "실시간" : "스냅샷"} ${liveTime(data.at)}`}
+          </p>
+        </div>
+        {spot && <NaverLink query={spot.name} label="지도" />}
+      </div>
+
+      {loading && !data && (
+        <div className="mt-5 grid gap-3" role="status" aria-label="불러오는 중">
+          <Skeleton className="h-20 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+        </div>
+      )}
+      {error && !data && (
+        <p className="mt-5 rounded-2xl bg-secondary px-4 py-3 text-sm" role="alert">
+          지금 정보를 못 가져왔어요. 잠시 뒤 자동으로 다시 시도해요.
+        </p>
+      )}
+      {data && (
+        <>
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Stat icon={<Users className="size-4" />} k="혼잡" v={<Congest level={data.congest} />} />
+            <Stat icon={<Users className="size-4" />} k="사람" v={data.ppl ? `${man(data.ppl.min)}~${man(data.ppl.max)}` : "—"} />
+            <Stat icon={<Flame className="size-4" />} k="결제" v={data.cmrcl?.level ?? "—"} />
+            <Stat icon={<Thermometer className="size-4" />} k="기온" v={data.weather ? `${data.weather.temp.toFixed(0)}°` : "—"} />
+          </div>
+          {data.series.length > 1 && <Forecast live={data} />}
+          {data.events.length > 0 && (
+            <div className="mt-5">
+              <h3 className="mb-1 text-sm font-semibold text-muted-foreground">근처 행사</h3>
+              <ul className="divide-y divide-border">
+                {data.events.slice(0, 3).map((e) => (
+                  <li key={e.name} className="py-1">
+                    {e.url ? <OutLink href={e.url}>{e.name}</OutLink> : <span className="flex min-h-11 items-center font-medium">{e.name}</span>}
+                    <span className="block text-xs text-muted-foreground">{e.place}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-          <div className="nested" style={{ marginBottom: 12 }}>
-            <p className="small faint" style={{ marginBottom: 6 }}>삼청동의 평소 밤 (상권분석서비스 {demo.meta.quarter})</p>
-            <dl className="kv">
-              <div className="kv-row"><dt>밤 9시 이후 거리에 남는 사람</dt><dd className="num">저녁의 {pct(demo.alley.popRet)}</dd></div>
-              <div className="kv-row"><dt>같은 시간 외식 매출</dt><dd className="num">저녁의 {pct(demo.alley.salesRet)}</dd></div>
-            </dl>
+        </>
+      )}
+    </section>
+  );
+}
+
+const man = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}만` : n.toLocaleString("ko-KR"));
+
+/** 시간대별 인구 예보 — 막대 (텍스트 대안: 표) */
+function Forecast({ live }: { live: Live }) {
+  const pts = live.series.slice(0, 13);
+  const max = Math.max(...pts.map((p) => p.ppl), 1);
+  return (
+    <figure className="mt-5">
+      <figcaption className="mb-2 text-sm font-semibold text-muted-foreground">시간대별 예상 인구</figcaption>
+      <div className="flex h-24 items-end gap-1" aria-hidden>
+        {pts.map((p) => (
+          <div key={p.t} className="flex flex-1 flex-col items-center gap-1">
+            <div className={cn("w-full rounded-t-md", p.h >= 21 ? "bg-lit" : "bg-[var(--alone)]")} style={{ height: `${Math.max(4, (p.ppl / max) * 80)}px` }} />
+            <span className="text-[10px] text-muted-foreground tabular-nums">{p.h % 24}</span>
           </div>
-          {pendingHours.map((h) => (
-            <p key={h} className="nested small muted">
-              {hourLabel(h)} 약속 {waiting(pledges, now, h).length}곳은 조건이 채워지지 않아 오늘은 평소대로 닫아요.
-            </p>
-          ))}
-        </section>
+        ))}
       </div>
-    </main>
+      <table className="sr-only">
+        <caption>시간대별 예상 인구</caption>
+        <tbody>
+          {pts.map((p) => (
+            <tr key={p.t}><th>{p.h % 24}시</th><td>{p.ppl.toLocaleString("ko-KR")}명</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+// ── 탭 3. 축제 ────────────────────────────────────────────────────────────
+function FestTab() {
+  const { data, loading, error } = useEvents();
+  const [festOnly, setFestOnly] = useState(false);
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [gu, setGu] = useState("전체");
+  const all = data?.events ?? [];
+  const gus = useMemo(() => ["전체", ...[...new Set(all.map((e) => e.gu).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"))], [all]);
+  const list = all.filter((e) => (!festOnly || e.festival) && (!freeOnly || e.free) && (gu === "전체" || e.gu === gu));
+  const nFest = all.filter((e) => e.festival).length;
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <p className="text-2xl font-bold tracking-tight md:text-[28px]">
+          오늘 <span className="text-lit tabular-nums">{all.length}</span>개{nFest > 0 && <span className="text-muted-foreground"> · 축제 {nFest}</span>}
+        </p>
+        <span className="text-xs text-muted-foreground">{data ? `${data.source === "live" ? "서울 문화행사 정보" : "스냅샷"} · ${data.at.slice(5)} 기준` : ""}</span>
+      </div>
+      <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="거르기">
+        <Toggle pressed={festOnly} onPressedChange={setFestOnly} className="h-11 gap-1.5 rounded-full border border-border px-4 font-semibold data-[state=on]:border-lit data-[state=on]:bg-lit data-[state=on]:text-lit-foreground">
+          <PartyPopper className="size-4" aria-hidden /> 축제만
+        </Toggle>
+        <Toggle pressed={freeOnly} onPressedChange={setFreeOnly} className="h-11 rounded-full border border-border px-4 font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+          무료
+        </Toggle>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="gap-1.5 px-4" aria-label={`자치구: ${gu}`}>
+              <MapPin className="size-4" aria-hidden /> {gu}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="max-h-80 rounded-xl">
+            <DropdownMenuRadioGroup value={gu} onValueChange={setGu}>
+              {gus.map((g) => (
+                <DropdownMenuRadioItem key={g} value={g} className="h-10">{g}</DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {loading && !data && (
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" role="status" aria-label="불러오는 중">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-3xl" />)}
+        </div>
+      )}
+      {!loading && error && !data && <Empty title="행사 정보를 못 가져왔어요" />}
+      {data && list.length === 0 && <Empty pose="map" title="조건에 맞는 행사가 없어요" />}
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {list.slice(0, 60).map((e) => <EventCard key={e.id} e={e} />)}
+      </ul>
+      {list.length > 60 && <p className="mt-3 text-sm text-muted-foreground">외 {list.length - 60}개 — 자치구로 좁혀 보세요</p>}
+    </div>
+  );
+}
+
+function EventCard({ e }: { e: CityEvent }) {
+  const [imgOk, setImgOk] = useState(true);
+  const period = e.start === e.end ? e.start.slice(5).replace("-", ".") : `${e.start.slice(5).replace("-", ".")}~${e.end.slice(5).replace("-", ".")}`;
+  const body = (
+    <>
+      {e.img && imgOk && (
+        <div className="mb-3 aspect-[16/9] overflow-hidden rounded-2xl bg-secondary">
+          <img src={e.img} alt="" loading="lazy" onError={() => setImgOk(false)} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        </div>
+      )}
+      <div className="flex flex-wrap gap-1.5">
+        <Badge className={cn("rounded-full", e.festival ? "bg-lit text-lit-foreground" : "bg-secondary text-secondary-foreground")}>{e.cat.replace(/^축제-/, "축제 · ")}</Badge>
+        {e.free && <Badge variant="outline" className="rounded-full">무료</Badge>}
+      </div>
+      <p className="mt-2 line-clamp-2 font-semibold leading-snug">{e.title}</p>
+      <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{e.gu} · {e.place}</span></p>
+      <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums"><CalendarDays className="size-3.5 shrink-0" aria-hidden />{period}</p>
+    </>
+  );
+  return (
+    <li>
+      {e.url ? (
+        <a href={e.url} target="_blank" rel="noreferrer noopener" className="lift group block h-full rounded-3xl border border-border bg-card p-4 hover:border-foreground/30">
+          {body}
+          <span className="sr-only">(새 창)</span>
+        </a>
+      ) : (
+        <div className="h-full rounded-3xl border border-border bg-card p-4">{body}</div>
+      )}
+    </li>
+  );
+}
+
+// ── 탭 4. 늦게까지 하는 상권 ─────────────────────────────────────────────
+function LateTab({ go }: { go: () => void }) {
+  const sync = useSync();
+  const now = resolve(sync.pledges);
+  const top = groups(now)[0];
+  const [gu, setGu] = useState("전체");
+  const rows = useMemo(() => demo.seoul.rows.filter((r) => r.stores >= 20).sort((a, b) => b.salesRet - a.salesRet), []);
+  const gus = useMemo(() => ["전체", ...[...new Set(rows.map((r) => r.gu))].sort((a, b) => a.localeCompare(b, "ko"))], [rows]);
+  const list = rows.filter((r) => gu === "전체" || r.gu === gu).slice(0, 20);
+  const max = Math.max(...rows.map((r) => r.salesRet), 1);
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="lg:col-span-4">
+        <button type="button" onClick={go} className="lift block w-full rounded-3xl border border-lit/50 bg-lit-soft/50 p-5 text-left glow-lit">
+          <p className="flex items-center gap-2 text-sm font-semibold text-lit"><MoonStar className="size-4" aria-hidden /> 같이 늦게 골목</p>
+          <p className="mt-2 text-2xl font-bold">삼청동</p>
+          <p className="mt-1 text-[15px] text-muted-foreground tabular-nums">{top ? `${hourLabel(top.until)}까지 ${openAtLeast(now, top.until)}곳` : "오늘 약속 모으는 중"}</p>
+        </button>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          밤 9~12시 외식 매출이 저녁(5~9시)의 몇 %인지 — 높을수록 늦게까지 붐비는 상권. 상권분석서비스 {demo.meta.quarter}, 외식 점포 20곳 이상.
+        </p>
+      </div>
+      <Panel className="lg:col-span-8" title="밤에도 매출이 남는 상권" meta={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="gap-1.5" aria-label={`자치구: ${gu}`}><MapPin className="size-4" aria-hidden /> {gu}</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="max-h-80 rounded-xl">
+            <DropdownMenuRadioGroup value={gu} onValueChange={setGu}>
+              {gus.map((g) => <DropdownMenuRadioItem key={g} value={g} className="h-10">{g}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }>
+        <ol className="divide-y divide-border">
+          {list.map((r, i) => (
+            <li key={r.cd} className="grid min-h-14 grid-cols-[1.5rem_1fr_auto] items-center gap-3 py-2">
+              <span className="text-center text-sm font-semibold text-muted-foreground tabular-nums">{i + 1}</span>
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{r.name.replace(/\(.*\)$/, "").trim()}</span>
+                <span className="mt-1 flex items-center gap-2">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary" aria-hidden>
+                    <span className="block h-full rounded-full bg-lit" style={{ width: `${(r.salesRet / max) * 100}%` }} />
+                  </span>
+                  <span className="text-xs text-muted-foreground">{r.gu}</span>
+                </span>
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="font-semibold tabular-nums">{pct(r.salesRet)}</span>
+                <NaverLink query={`${r.gu} ${r.name.replace(/\(.*\)$/, "").trim()} 맛집`} label="" className="justify-center" />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Panel>
+    </div>
   );
 }

@@ -1,0 +1,346 @@
+// 서비스 소개 — 발표용 16:9 슬라이드. ← → · Space · 화면 탭으로 넘기고 F로 전체 화면.
+// 기획: docs/product-plan.md §5.7 · 화면: docs/design-system.md §8.8
+import { ArrowLeft, ArrowRight, Box, ChevronLeft, ChevronRight, Cloud, Database, Expand, Landmark, MoonStar, Radar, Server, Smartphone, Store, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { renderSVG } from "uqr";
+import { Button } from "@/components/ui/button";
+import { Mark } from "@/app/Shell";
+import { Mascot } from "@/app/Mascot";
+import { ThemePicker } from "@/app/ThemePicker";
+import { cn } from "@/lib/utils";
+import { pct } from "../lib/model";
+import { demo } from "../store";
+
+const W = 1920, H = 1080;
+const eok = (v: number) => `${Math.round(v / 1e8).toLocaleString("ko-KR")}억`;
+
+type Slide = { title: string; body: ReactNode };
+
+const Title = ({ kicker, children }: { kicker: string; children: ReactNode }) => (
+  <header>
+    <p className="text-[28px] font-semibold text-lit">{kicker}</p>
+    <h2 className="mt-3 text-[64px] leading-[76px] font-bold tracking-[-0.03em]">{children}</h2>
+  </header>
+);
+
+const Box2 = ({ icon, title, children, className }: { icon?: ReactNode; title: ReactNode; children?: ReactNode; className?: string }) => (
+  <div className={cn("rounded-[32px] border-2 border-border bg-card p-9", className)}>
+    {icon && <div className="mb-6 flex size-20 items-center justify-center rounded-3xl bg-secondary text-lit [&_svg]:size-10">{icon}</div>}
+    <p className="text-[36px] leading-[44px] font-bold">{title}</p>
+    {children && <div className="mt-3 text-[28px] leading-[40px] text-muted-foreground">{children}</div>}
+  </div>
+);
+
+const Big = ({ n, label, lit }: { n: ReactNode; label: ReactNode; lit?: boolean }) => (
+  <div>
+    <p className={cn("text-[140px] leading-[1] font-extrabold tracking-[-0.04em] tabular-nums", lit && "text-lit")}>{n}</p>
+    <p className="mt-4 text-[32px] text-muted-foreground">{label}</p>
+  </div>
+);
+
+const Arrow = () => <ArrowRight className="size-14 shrink-0 text-muted-foreground" aria-hidden />;
+
+function slides(origin: string): Slide[] {
+  const A = demo.alley, S = demo.seoul;
+  const qr = renderSVG(origin, { border: 1, whiteColor: "#ffffff", blackColor: "#000000" });
+  return [
+    {
+      title: "같이 늦게",
+      body: (
+        <div className="flex h-full items-center justify-between">
+          <div>
+            <p className="flex items-center gap-4 text-[32px] font-semibold text-muted-foreground"><Mark className="size-14" />2026 서울 야간경제 해커톤 · 01 골목 연결</p>
+            <h1 className="mt-10 text-[200px] leading-[1] font-extrabold tracking-[-0.05em]">같이 늦게</h1>
+            <p className="mt-10 text-[48px] leading-[60px] text-muted-foreground">혼자 열면 손해, <span className="font-bold text-lit">같이 열면</span> 골목이 켜져요.</p>
+          </div>
+          <Mascot pose="wave" eager className="w-[520px]" />
+        </div>
+      ),
+    },
+    {
+      title: "문제",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="문제">혼자 늦게 열면 손해라서, 다 같이 일찍 닫는다</Title>
+          <div className="grid grid-cols-3 items-end gap-16">
+            <Big n={pct(A.popRet)} label="밤 9시 이후 삼청동에 남는 사람 (저녁 대비)" />
+            <Big n={pct(A.salesRet)} label="같은 시간 남는 외식 매출" lit />
+            <Big n={`${S.closed}곳`} label={`서울 저녁 외식 상권 ${S.dinner}곳 중 '닫히는 골목'`} />
+          </div>
+          <p className="text-[28px] text-muted-foreground">상권분석서비스 {demo.meta.quarter} · 저녁 17~21시 대비 밤 21~24시 시간당</p>
+        </div>
+      ),
+    },
+    {
+      title: "해결",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="해결">조건부 약속 — "N곳이 같이 열면 나도 연다"</Title>
+          <div className="flex items-center gap-8">
+            <Box2 className="flex-1" icon={<Store />} title="사장님이 약속">5곳 이상이면 24시까지</Box2>
+            <Arrow />
+            <Box2 className="flex-1" icon={<Radar />} title="조건이 채워지면 성립">안 채워지면 평소대로 — 손해 없음</Box2>
+            <Arrow />
+            <Box2 className="flex-1 border-lit glow-lit" icon={<MoonStar />} title="손님에게 켜진 골목만">오늘 밤 갈 곳이 생긴다</Box2>
+          </div>
+          <p className="text-[32px] text-muted-foreground">먼저 여는 사람이 손해 보지 않으니, 누구나 누를 수 있다.</p>
+        </div>
+      ),
+    },
+    {
+      title: "세 사용자",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="누가 쓰나">한 서비스, 세 개의 문</Title>
+          <div className="grid grid-cols-3 gap-8">
+            <Box2 icon={<Store />} title="사장님">같이 열면 얼마 남는지 보고 약속 · 폰</Box2>
+            <Box2 icon={<MoonStar />} title="손님">켜진 골목 · 핫플 121곳 · 오늘 축제 · 늦게까지 하는 상권</Box2>
+            <Box2 icon={<Landmark />} title="서울시">닫히는 골목 찾기 · 3D 디지털 트윈 관제</Box2>
+          </div>
+          <p className="text-[28px] text-muted-foreground">모바일·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
+        </div>
+      ),
+    },
+    {
+      title: "데이터",
+      body: (
+        <div className="flex h-full flex-col gap-10">
+          <Title kicker="데이터">서울 열린데이터광장 5종 + OpenStreetMap</Title>
+          <table className="w-full text-[28px] leading-[40px]">
+            <thead className="text-left text-[24px] text-muted-foreground">
+              <tr><th className="pb-4 font-medium">데이터</th><th className="pb-4 font-medium">어디에</th><th className="pb-4 font-medium">주기</th></tr>
+            </thead>
+            <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-4">
+              <tr><td className="font-semibold">상권분석서비스 추정매출·점포·길단위인구</td><td>손익 기준값 · 닫히는 골목 · 늦게까지 순위</td><td className="text-muted-foreground">분기</td></tr>
+              <tr><td className="font-semibold">일반·휴게음식점 인허가 (종로구)</td><td>삼청동 가게 {A.shops.length}곳 위치·업종</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
+              <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 근처 행사</td><td className="text-muted-foreground">30분</td></tr>
+              <tr><td className="font-semibold">생활인구 (250m)</td><td>실증 KPI — 성립한 밤 vs 아닌 밤</td><td className="text-muted-foreground">실증</td></tr>
+              <tr><td className="font-semibold">OpenStreetMap 도로·건물</td><td>2D 골목 지도 · 3D 건물 1,125동</td><td className="text-muted-foreground">빌드</td></tr>
+            </tbody>
+          </table>
+          <p className="mt-auto text-[24px] text-muted-foreground">공공누리 · © OpenStreetMap contributors (ODbL)</p>
+        </div>
+      ),
+    },
+    {
+      title: "계산",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="계산">한 시간 더 열면 남는 돈</Title>
+          <div className="rounded-[32px] border-2 border-border bg-card p-12 text-[44px] leading-[72px] font-semibold">
+            <p>저녁 점포당 시간당 매출</p>
+            <p>× <span className="text-lit">오늘 밤 남는 사람</span> <span className="text-[30px] font-normal text-muted-foreground">실시간 인구 예보</span></p>
+            <p>× 쓰는 비율 <span className="text-[30px] font-normal text-muted-foreground">혼자 {demo.model.convAlone.toFixed(2)} → {demo.model.togetherAt}곳 함께 {demo.model.convTogether.toFixed(2)}</span></p>
+            <p className="text-muted-foreground">− 원가 {pct(demo.model.foodCostRate)} − 전기·가스 − 인건비(22시 이후 1.5배)</p>
+          </div>
+          <p className="text-[28px] text-muted-foreground">같이 여는 가게가 많을수록 골목이 밝아지고, 남은 사람이 쓰는 비율이 서울 중앙값까지 오른다고 가정</p>
+        </div>
+      ),
+    },
+    {
+      title: "구성",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="구성">화면 하나, 함수 셋, 저장소 하나</Title>
+          <div className="flex items-center gap-6">
+            <Box2 className="flex-1" icon={<Smartphone />} title="웹 앱">사장님 · 손님 · 서울시 · 관제 · 발표</Box2>
+            <Arrow />
+            <Box2 className="flex-[1.3]" icon={<Server />} title="Vercel 함수 (서울)">
+              <span className="font-mono text-[26px]">/api/room</span> 약속 방<br />
+              <span className="font-mono text-[26px]">/api/live</span> 실시간 도시데이터<br />
+              <span className="font-mono text-[26px]">/api/events</span> 문화행사
+            </Box2>
+            <Arrow />
+            <div className="grid flex-1 gap-6">
+              <Box2 icon={<Database />} title="Upstash Redis">방·약속 72시간</Box2>
+              <Box2 icon={<Cloud />} title="서울 열린데이터 API">5분·30분 캐시</Box2>
+            </div>
+          </div>
+          <p className="text-[28px] text-muted-foreground">기기마다 1.5초 폴링 · 약속은 먼저 화면에 반영 · 인터넷 없으면 노트북 핫스팟으로 같은 시연</p>
+        </div>
+      ),
+    },
+    {
+      title: "기술",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="기술">만든 것</Title>
+          <div className="grid grid-cols-2 gap-x-16 gap-y-10 text-[36px]">
+            {[
+              ["화면", "React 19 · TypeScript · Vite"],
+              ["디자인 시스템", "Tailwind CSS 4 · shadcn/ui · 색상 셋 6개"],
+              ["움직임", "React Bits (Aurora · BlurText · SpotlightCard · CountUp)"],
+              ["3D 디지털 트윈", "CesiumJS · OSM 건물 돌출 · 빛기둥"],
+              ["서버", "Vercel Functions (서울 icn1)"],
+              ["저장소", "Upstash Redis (무료 등급)"],
+              ["마스코트", "FLUX.1 schnell (사내 ComfyUI) → 배경 제거"],
+              ["검증", "Vitest 55개 · 기기 20대 동시 점검"],
+            ].map(([k, v]) => (
+              <div key={k} className="border-t-2 border-border pt-5">
+                <p className="text-[26px] text-muted-foreground">{k}</p>
+                <p className="mt-1 font-semibold">{v}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "3D 관제",
+      body: (
+        <div className="flex h-full items-center gap-16">
+          <div className="flex-1">
+            <Title kicker="서울시 관제">삼청로 디지털 트윈</Title>
+            <ul className="mt-12 grid gap-6 text-[34px] leading-[48px]">
+              <li className="flex items-center gap-5"><Box className="size-10 text-lit" aria-hidden />건물 1,125동 · 가게 {A.shops.length}곳</li>
+              <li className="flex items-center gap-5"><Radar className="size-10 text-lit" aria-hidden />빛기둥 높이 = 몇 시까지 여나</li>
+              <li className="flex items-center gap-5"><MoonStar className="size-10 text-lit" aria-hidden />21→26시 슬라이더 · 실시간 변화 피드</li>
+            </ul>
+          </div>
+          <div className="flex w-[880px] flex-col items-center gap-6 rounded-[40px] border-2 border-border bg-card p-10">
+            <Mascot pose="watch" eager className="w-64" />
+            <a href="#/twin" className="press inline-flex h-20 items-center gap-3 rounded-full bg-primary px-10 text-[32px] font-semibold text-primary-foreground" onClick={(e) => e.stopPropagation()}>3D 관제 열기 <ArrowRight className="size-8" aria-hidden /></a>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "접근성",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="모두를 위해">누구나 쓸 수 있게</Title>
+          <div className="grid grid-cols-3 gap-8">
+            <Box2 title="색상 셋 6개">앰버 밤 · 네온 · 벚꽃 · 숲 · 낮 · <b className="text-foreground">고대비</b> — 모두 대비 4.5:1 이상</Box2>
+            <Box2 title="키보드·스크린리더">건너뛰기 링크 · 초점 링 · 지도·차트 대체 텍스트 · 바뀌는 숫자 읽어 주기</Box2>
+            <Box2 title="손과 눈">터치 44px · 색만으로 말하지 않기(▲▼) · 움직임 줄이기 존중</Box2>
+          </div>
+          <p className="text-[28px] text-muted-foreground">WCAG 2.2 AA 기준</p>
+        </div>
+      ),
+    },
+    {
+      title: "실증",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="실증 계획">성립한 밤, 골목은 정말 붐볐나</Title>
+          <div className="flex items-center gap-8">
+            <Box2 className="flex-1" title="1. 삼청동 상인 모집">약속 버튼만 — 가입 없이 문자 링크</Box2>
+            <Arrow />
+            <Box2 className="flex-1" title="2. 성립한 밤 / 아닌 밤">생활인구(250m) 21~24시 비교</Box2>
+            <Arrow />
+            <Box2 className="flex-1" title="3. 다른 골목으로">닫히는 골목 {S.closed}곳 · 놓친 밤 매출 연 {eok(S.missedYear)}원</Box2>
+          </div>
+          <p className="text-[28px] text-muted-foreground">서울시 '닫히는 골목' 표가 곧 다음 대상 목록</p>
+        </div>
+      ),
+    },
+    {
+      title: "마무리",
+      body: (
+        <div className="flex h-full items-center justify-between gap-16">
+          <div>
+            <h2 className="text-[120px] leading-[1.05] font-extrabold tracking-[-0.04em]">오늘 밤,<br /><span className="text-lit">같이 늦게.</span></h2>
+            <p className="mt-10 font-mono text-[40px] text-muted-foreground">{origin.replace(/^https?:\/\//, "")}</p>
+          </div>
+          <div className="flex flex-col items-center gap-6">
+            <div className="size-[400px] rounded-[32px] bg-white p-5" role="img" aria-label={`데모 주소 ${origin}`} dangerouslySetInnerHTML={{ __html: qr }} />
+            <Mascot pose="cheer" eager className="-mt-24 ml-[360px] w-44" />
+          </div>
+        </div>
+      ),
+    },
+  ];
+}
+
+function readSlide(n: number): number {
+  const s = Number(new URLSearchParams(location.hash.split("?")[1] ?? "").get("s"));
+  return Number.isInteger(s) && s >= 1 && s <= n ? s - 1 : 0;
+}
+
+export function About() {
+  const origin = location.origin;
+  const deck = slides(origin);
+  const [i, setI] = useState(() => readSlide(deck.length));
+  const stage = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+
+  const go = useCallback(
+    (n: number) => {
+      const k = Math.max(0, Math.min(deck.length - 1, n));
+      setI(k);
+      history.replaceState(null, "", `#/about${k ? `?s=${k + 1}` : ""}`);
+    },
+    [deck.length],
+  );
+
+  useLayoutEffect(() => {
+    const fit = () => setScale(Math.min(innerWidth / W, (innerHeight - 64) / H));
+    fit();
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (["ArrowRight", "PageDown", " "].includes(e.key)) (e.preventDefault(), go(i + 1));
+      else if (["ArrowLeft", "PageUp"].includes(e.key)) (e.preventDefault(), go(i - 1));
+      else if (e.key === "Home") go(0);
+      else if (e.key === "End") go(deck.length - 1);
+      else if (e.key === "f" || e.key === "F") void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [i, go, deck.length]);
+
+  // 화면 아무 데나 누르면 — 오른쪽 2/3은 다음, 왼쪽 1/3은 이전 (링크·버튼은 제외)
+  const onTap = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest("a,button")) return;
+    const r = stage.current!.getBoundingClientRect();
+    go(e.clientX - r.left < r.width / 3 ? i - 1 : i + 1);
+  };
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <main ref={stage} className="relative flex flex-1 cursor-pointer items-center justify-center overflow-hidden" onClick={onTap} aria-roledescription="슬라이드 모음" aria-label="같이 늦게 서비스 소개">
+        <div style={{ width: W, height: H, transform: `scale(${scale})`, flex: "none" }} className="relative">
+          {deck.map((s, k) => (
+            <section
+              key={s.title}
+              aria-roledescription="슬라이드"
+              aria-label={`${k + 1} / ${deck.length} — ${s.title}`}
+              aria-hidden={k !== i}
+              inert={k !== i}
+              className={cn("absolute inset-0 px-[96px] py-[88px] transition-[opacity,transform] duration-500 ease-[var(--ease-enter)]", k === i ? "opacity-100" : "pointer-events-none translate-x-6 opacity-0", k < i && "-translate-x-6")}
+            >
+              {s.body}
+            </section>
+          ))}
+        </div>
+        <p className="sr-only" aria-live="polite">{`${i + 1} / ${deck.length} — ${deck[i].title}`}</p>
+      </main>
+
+      <nav aria-label="슬라이드 이동" className="flex h-16 shrink-0 items-center gap-2 border-t border-border/60 px-3 md:px-5">
+        <Button asChild variant="ghost" size="icon" aria-label="서비스 소개 닫기">
+          <a href="#/"><X className="size-5" aria-hidden /></a>
+        </Button>
+        <Button variant="ghost" size="icon" onClick={() => go(i - 1)} disabled={i === 0} aria-label="이전 슬라이드"><ChevronLeft className="size-5" aria-hidden /></Button>
+        <ol className="mx-auto hidden items-center gap-0.5 md:flex">
+          {deck.map((s, k) => (
+            <li key={s.title}>
+              <button type="button" onClick={() => go(k)} aria-label={`${k + 1}. ${s.title}`} aria-current={k === i ? "step" : undefined} className="flex size-11 items-center justify-center rounded-full">
+                <span className={cn("block h-2 rounded-full transition-all", k === i ? "w-6 bg-lit" : "w-2 bg-muted-foreground/40")} />
+              </button>
+            </li>
+          ))}
+        </ol>
+        <span className="mx-auto text-sm text-muted-foreground tabular-nums md:mx-0">{i + 1} / {deck.length}</span>
+        <Button variant="ghost" size="icon" onClick={() => go(i + 1)} disabled={i === deck.length - 1} aria-label="다음 슬라이드"><ChevronRight className="size-5" aria-hidden /></Button>
+        <Button variant="ghost" size="icon" className="hidden sm:inline-flex" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())} aria-label="전체 화면 (F)"><Expand className="size-5" aria-hidden /></Button>
+        <ThemePicker />
+      </nav>
+      <span className="sr-only"><ArrowLeft /> <ArrowRight /></span>
+    </div>
+  );
+}

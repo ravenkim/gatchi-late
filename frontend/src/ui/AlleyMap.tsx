@@ -66,8 +66,8 @@ export function AlleyMap({ result, width: W, height: H, focus, meId = null, puls
           const ring = (meId !== null && s.id === meId) || selected === s.id;
           return (
             <g key={s.id} transform={`translate(${geo.x(s.lon).toFixed(1)},${geo.y(s.lat).toFixed(1)})`}>
-              {ring && <circle r={big ? 11 : 9} fill="none" stroke="#ffffff" strokeWidth={1.5} />}
-              <circle className={pulse?.has(s.id) ? "pulse" : undefined} r={on ? (big ? 6 : 5) : big ? 3.5 : 2.6} fill={on ? "var(--accent)" : "var(--dot)"}>
+              {ring && <circle r={big ? 11 : 9} fill="none" stroke="var(--foreground)" strokeWidth={1.5} />}
+              <circle className={pulse?.has(s.id) ? "pulse" : undefined} r={on ? (big ? 6 : 5) : big ? 3.5 : 2.6} fill={on ? "var(--lit)" : "var(--dot)"}>
                 <title>{`${s.addr} · ${s.kind}${on ? ` · ${result.get(s.id)}시까지` : ""}`}</title>
               </circle>
             </g>

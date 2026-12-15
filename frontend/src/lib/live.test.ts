@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import demo from "../data/demo.json";
 import fixture from "../../server/fixtures/citydata-POI066.json";
-import { _clearCache, handleLive, slim } from "../../server/live";
+import { _clearCache, AREAS, handleLive, slim } from "../../server/live";
+import hotspots from "../data/hotspots.json";
 import { nightHour, nightSummary, popRetAt, RATIO_MAX, RATIO_MIN, type Live } from "./live";
 import { extension, type Model } from "./model";
 
@@ -58,6 +59,14 @@ describe("오늘 밤 인구 유지율", () => {
   });
 });
 
+describe("실시간 도시데이터 장소 목록", () => {
+  it("server/hotspots.gen.ts가 src/data/hotspots.json과 같다 (npm run hotspots)", () => {
+    expect(Object.keys(AREAS)).toEqual(hotspots.map((h) => h.code));
+    expect(hotspots.every((h) => AREAS[h.code] === h.name)).toBe(true);
+    expect(hotspots.find((h) => h.code === "POI066")?.name).toBe("북촌한옥마을");
+  });
+});
+
 describe("/api/live", () => {
   beforeEach(() => _clearCache());
   const NOW = Date.UTC(2026, 11, 15, 2, 0); // KST 11:00
@@ -65,7 +74,9 @@ describe("/api/live", () => {
 
   it("실제 응답(2026-12-15 11:00, 북촌)을 축약한다", () => {
     const l = slim(fixture, "POI066", NOW);
-    expect(l.area).toEqual({ code: "POI066", name: "북촌한옥마을" });
+    expect(l.area).toEqual({ code: "POI066", name: "북촌한옥마을", cat: "발달상권" });
+    expect(l.ppl).toEqual({ min: 14000, max: 16000 });
+    expect(l.congestMsg).toBeTruthy();
     expect(l.series[0]).toMatchObject({ h: 11, ppl: 15000 });
     expect(l.series.length).toBe(13);
     expect(l.series.map((p) => p.h)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
@@ -75,8 +86,28 @@ describe("/api/live", () => {
   });
 
   it("허용 목록 밖은 400, 키가 없으면 502", async () => {
-    expect((await handleLive(new Request("http://t/api/live?area=POI001"), "k", { fetchFn: ok })).status).toBe(400);
+    for (const a of ["POI999", "POI0661", "북촌한옥마을", "toString", "__proto__", ""])
+      expect((await handleLive(new Request(`http://t/api/live?area=${encodeURIComponent(a)}`), "k", { fetchFn: ok })).status, a).toBe(400);
     expect((await handleLive(new Request("http://t/api/live?area=POI066"), undefined, { fetchFn: ok })).status).toBe(502);
+  });
+
+  it("실시간 도시데이터 121장소면 POI066이 아니어도 받는다 (장소 코드로 호출, 장소별 캐시)", async () => {
+    expect(Object.keys(AREAS).length).toBeGreaterThan(100);
+    expect(AREAS.POI001).toBe("강남 MICE 관광특구");
+    const urls: string[] = [];
+    const as = (code: string, name: string) =>
+      (async (url: string) => {
+        urls.push(url);
+        return new Response(JSON.stringify({ ...fixture, CITYDATA: { ...fixture.CITYDATA, AREA_CD: code, AREA_NM: name } }));
+      }) as unknown as typeof fetch;
+    const r = await handleLive(new Request("http://t/api/live?area=POI001"), "k", { fetchFn: as("POI001", "강남 MICE 관광특구"), now: () => NOW });
+    expect(r.status).toBe(200);
+    const l = (await r.json()) as Live;
+    expect(l.area).toEqual({ code: "POI001", name: "강남 MICE 관광특구", cat: "관광특구" });
+    expect(urls[0]).toMatch(/\/citydata\/1\/5\/POI001$/);
+    // 다른 장소는 캐시를 같이 쓰지 않는다
+    await handleLive(new Request("http://t/api/live?area=POI066"), "k", { fetchFn: as("POI066", "북촌한옥마을"), now: () => NOW });
+    expect(urls).toHaveLength(2);
   });
 
   it("5분 캐시, 응답에 키가 없다", async () => {

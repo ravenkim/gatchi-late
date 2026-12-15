@@ -1,2 +1,5 @@
 .vercel
 .env*
+
+# Cesium 정적 파일 (node scripts/copy-cesium.mjs 가 만든다)
+public/cesium/

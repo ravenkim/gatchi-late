@@ -2,6 +2,7 @@
 // 로컬 시연: npm run build && npm run preview -- --host → 폰이 노트북 IP로 접속. docs/design.md §9.3
 import type { IncomingMessage, ServerResponse } from "node:http";
 import os from "node:os";
+import { handleEvents } from "./events.js";
 import { handleLive } from "./live.js";
 import { handleRoom } from "./room.js";
 import { MemoryKv, kvFromEnv, type Kv } from "./store.js";
@@ -45,6 +46,7 @@ export function apiMiddleware(env: Record<string, string | undefined>) {
     try {
       if (path === "/api/room") return await send(res, await handleRoom(await toRequest(req), kv));
       if (path === "/api/live") return await send(res, await handleLive(await toRequest(req), env.SEOUL_API_KEY));
+      if (path === "/api/events") return await send(res, await handleEvents(await toRequest(req), env.SEOUL_API_KEY));
       if (path === "/api/lan") {
         const port = (req.headers.host ?? "").split(":")[1] ?? "";
         return await send(res, Response.json({ origins: lanAddresses().map((a) => `http://${a}${port ? `:${port}` : ""}`) }));

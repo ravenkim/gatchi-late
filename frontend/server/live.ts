@@ -1,8 +1,11 @@
-// 실시간 도시데이터 프록시 — GET /api/live?area=POI066. 키를 숨기고, 필요한 것만 축약해 5분 캐시.
+// 실시간 도시데이터 프록시 — GET /api/live?area=POI066. 키를 숨기고, 필요한 것만 축약해 장소별 5분 캐시.
+// 허용 목록 = 실시간 도시데이터 121장소(server/hotspots.gen.ts, npm run hotspots) — 열린 프록시가 되지 않게.
 // 설계: docs/design.md §5.3
 import { nightHour, type Live } from "../src/lib/live.js";
+import { HOTSPOTS } from "./hotspots.gen.js";
 
-export const AREAS: Record<string, string> = { POI066: "북촌한옥마을" };
+/** 장소 코드 → 이름 (허용 목록) */
+export const AREAS: Record<string, string> = Object.fromEntries(Object.entries(HOTSPOTS).map(([k, v]) => [k, v.name]));
 const TTL_MS = 5 * 60 * 1000;
 const cache = new Map<string, { at: number; body: Live }>();
 
@@ -20,13 +23,12 @@ type Deps = { fetchFn?: typeof fetch; now?: () => number };
 export async function handleLive(req: Request, key: string | undefined, deps: Deps = {}): Promise<Response> {
   const now = deps.now ?? Date.now;
   const code = new URL(req.url).searchParams.get("area") ?? "POI066";
-  const name = AREAS[code];
-  if (!name) return json(400, { error: "area", message: "지원하지 않는 장소예요" });
+  if (!/^POI\d{3}$/.test(code) || !Object.hasOwn(AREAS, code)) return json(400, { error: "area", message: "지원하지 않는 장소예요" });
   const hit = cache.get(code);
   if (hit && now() - hit.at < TTL_MS) return json(200, hit.body, true);
   if (!key) return json(502, { error: "key", message: "서울 열린데이터 키가 설정되지 않았어요" });
   try {
-    const url = `http://openapi.seoul.go.kr:8088/${encodeURIComponent(key)}/json/citydata/1/5/${encodeURIComponent(name)}`;
+    const url = `http://openapi.seoul.go.kr:8088/${encodeURIComponent(key)}/json/citydata/1/5/${code}`;
     const res = await (deps.fetchFn ?? fetch)(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`http ${res.status}`);
     const body = slim(await res.json(), code, now());
@@ -78,10 +80,14 @@ export function slim(raw: unknown, code: string, nowMs: number): Live {
     .slice(0, 5)
     .map((e) => ({ name: String(e.EVENT_NM ?? "").trim(), place: String(e.EVENT_PLACE ?? "").trim(), period: String(e.EVENT_PERIOD ?? ""), url: String(e.URL ?? "") }));
 
+  const pMin = num(p.AREA_PPLTN_MIN), pMax = num(p.AREA_PPLTN_MAX);
+  const cat = HOTSPOTS[code]?.cat;
   return {
-    area: { code, name: String(c.AREA_NM ?? AREAS[code]) },
+    area: { code, name: String(c.AREA_NM ?? AREAS[code] ?? code), ...(cat ? { cat } : {}) },
     at,
     congest: String(p.AREA_CONGEST_LVL ?? ""),
+    ...(p.AREA_CONGEST_MSG ? { congestMsg: String(p.AREA_CONGEST_MSG).trim() } : {}),
+    ...(pMin !== null && pMax !== null ? { ppl: { min: pMin, max: pMax } } : {}),
     series,
     cmrcl: cm?.AREA_CMRCL_LVL ? { level: String(cm.AREA_CMRCL_LVL), at: String(cm.CMRCL_TIME ?? "") } : null,
     events,

@@ -1,40 +1,52 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, Suspense, lazy, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "./styles.css";
+import "./index.css";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Shell } from "./app/Shell";
+import { Gate } from "./screens/Gate";
 import { Join } from "./screens/Join";
 import { Merchant } from "./screens/Merchant";
 import { Seoul } from "./screens/Seoul";
 import { Stage } from "./screens/Stage";
 import { Tonight } from "./screens/Tonight";
-import { demo } from "./store";
-import { enterRoom, href, parseHash, resetLocal, useSync } from "./sync";
+import { enterRoom, href, parseHash } from "./sync";
 
-// 주소: #/경로?room=K7QX — room이 있으면 공유 방 모드 (docs/design.md §4.4)
-const ROUTES = [
-  { path: "/", label: "사장님", el: () => <Merchant /> },
-  { path: "/tonight", label: "오늘 밤 골목", el: () => <Tonight /> },
-  { path: "/seoul", label: "서울시", el: () => <Seoul /> },
-];
+// 3D(Cesium)와 발표 슬라이드는 처음 열 때만 받는다
+const Twin = lazy(() => import("./screens/Twin").then((m) => ({ default: m.Twin })));
+const About = lazy(() => import("./screens/About").then((m) => ({ default: m.About })));
 
-function Mark() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="#2a2826" />
-      <rect x="5" y="9" width="5" height="9" fill="#f2b33d" />
-      <rect x="14" y="6" width="5" height="12" fill="#f2b33d" />
-    </svg>
-  );
+// 주소: #/경로?room=K7QX — room이 있으면 공유 방 모드 (docs/design.md §4.4), 화면 목록은 docs/product-plan.md §4
+const TITLES: Record<string, string> = {
+  "/": "같이 늦게 — 골목 공동 연장 영업",
+  "/owner": "사장님 — 같이 늦게",
+  "/tonight": "오늘 밤 — 같이 늦게",
+  "/seoul": "서울시 — 같이 늦게",
+  "/twin": "3D 관제 — 같이 늦게",
+  "/join": "참여 — 같이 늦게",
+  "/stage": "발표 — 같이 늦게",
+  "/about": "서비스 소개 — 같이 늦게",
+};
+
+/** 예선 때 사장님 화면이 '/'였다 — 방 링크(#/?room=X)로 오면 사장님 화면으로 보낸다 */
+function legacy(hash: string): string | null {
+  const r = parseHash(hash);
+  return r.path === "/" && r.room ? href("/owner", r.room) : null;
 }
 
+const first = legacy(location.hash);
+if (first) history.replaceState(null, "", first);
 enterRoom(parseHash(location.hash).room); // 첫 화면 전에 방 모드 시작
+
 function useRoute() {
   const [route, setRoute] = useState(() => parseHash(location.hash));
   useEffect(() => {
     const onHash = () => {
+      const to = legacy(location.hash);
+      if (to) history.replaceState(null, "", to);
       const r = parseHash(location.hash);
       enterRoom(r.room);
       setRoute(r);
-      window.scrollTo(0, 0);
+      if (r.path !== "/about") window.scrollTo(0, 0);
     };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
@@ -42,74 +54,51 @@ function useRoute() {
   return route;
 }
 
+function Loading() {
+  return (
+    <div className="flex min-h-[60dvh] items-center justify-center text-muted-foreground" role="status">
+      불러오는 중…
+    </div>
+  );
+}
+
 function App() {
   const { path, room } = useRoute();
-  const sync = useSync();
-  const [menu, setMenu] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
-    addEventListener("scroll", onScroll, { passive: true });
-    return () => removeEventListener("scroll", onScroll);
-  }, []);
-  useEffect(() => setMenu(false), [path, room]);
-
-  const route = ROUTES.find((r) => r.path === path);
-  const label = path === "/stage" ? "발표" : path === "/join" ? "참여" : (route ?? ROUTES[0]).label;
-  useEffect(() => {
-    document.title = `${label} — 같이 늦게`;
-  }, [label]);
+    document.title = TITLES[path] ?? TITLES["/"];
+  }, [path]);
 
   if (path === "/stage") return <Stage room={room} />;
+  if (path === "/about")
+    return (
+      <Suspense fallback={<Loading />}>
+        <About />
+      </Suspense>
+    );
+
+  const page =
+    path === "/owner" ? <Merchant />
+    : path === "/tonight" ? <Tonight />
+    : path === "/seoul" ? <Seoul />
+    : path === "/join" ? <Join />
+    : path === "/twin" ? (
+      <Suspense fallback={<Loading />}>
+        <Twin />
+      </Suspense>
+    )
+    : <Gate room={room} />;
 
   return (
-    <>
-      <header className={`bar${scrolled ? " scrolled" : ""}`}>
-        <div className="bar-in">
-          <a className="brand" href={href("/", room)}>
-            <Mark />
-            같이 늦게
-          </a>
-          <nav className={`links${menu ? " open" : ""}`} aria-label="화면">
-            {ROUTES.map((r) => (
-              <a key={r.path} href={href(r.path, room)} aria-current={r.path === path ? "page" : undefined}>
-                {r.label}
-              </a>
-            ))}
-          </nav>
-          <div className="scope">
-            <span>종로구 삼청동</span>
-            {room ? (
-              <span className="pill pill-neutral num" title="공유 방 — 같은 방의 모든 기기가 같은 약속을 봐요">방 {room}</span>
-            ) : (
-              <button className="btn-text" onClick={resetLocal}>
-                데모 초기화
-              </button>
-            )}
-          </div>
-          <button className="menu-btn" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-            {menu ? "닫기" : "메뉴"}
-          </button>
-        </div>
-        {room && (sync.status === "offline" || sync.status === "nostore") && (
-          <div className="band" role="status">
-            연결이 끊겼어요{sync.lastOk ? ` · 마지막 반영 ${new Date(sync.lastOk).toLocaleTimeString("ko-KR", { hour12: false })}` : ""} · 다시 시도 중
-          </div>
-        )}
-      </header>
-      {path === "/join" ? <Join /> : (route ?? ROUTES[0]).el()}
-      <footer className="foot">
-        <p>
-          데모 — 약속은 실제 가게가 한 것이 아니에요. 가게 위치와 업종만 인허가 데이터에서 가져와 도로명주소로 표시했어요.
-        </p>
-        <p>출처: {demo.meta.sources.join(" · ")}</p>
-      </footer>
-    </>
+    <Shell path={path} room={room} bare={path === "/twin"}>
+      {page}
+    </Shell>
   );
 }
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <TooltipProvider delayDuration={300}>
+      <App />
+    </TooltipProvider>
   </StrictMode>,
 );

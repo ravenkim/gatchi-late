@@ -1,0 +1,291 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* 같이 늦게 — 디자인 시스템 (shadcn 토큰 + 앱 토큰)
+   색상 셋은 <html data-theme="…">로 고른다 (src/theme.ts, index.html의 첫 페인트 스크립트와 같은 목록).
+   불빛(--lit)은 '함께 늦게 여는 가게'에만 쓴다 — 버튼·내비는 primary(글자색 반전)로.
+   모든 셋에서 본문(foreground·muted-foreground)은 바탕 대비 4.5:1 이상, 불빛은 3:1 이상. */
+
+@custom-variant dark (&:where([data-theme]:not([data-theme="day"]), [data-theme]:not([data-theme="day"]) *));
+
+:root,
+[data-theme="night"] {
+  --background: #0e0d0c;
+  --foreground: #fafaf9;
+  --card: #181716;
+  --card-foreground: #fafaf9;
+  --popover: #1f1d1b;
+  --popover-foreground: #fafaf9;
+  --primary: #fafaf9;
+  --primary-foreground: #0e0d0c;
+  --secondary: #2a2826;
+  --secondary-foreground: #fafaf9;
+  --muted: #232120;
+  --muted-foreground: #b4aea8;
+  --accent: #2a2826;
+  --accent-foreground: #fafaf9;
+  --destructive: #ef6b74;
+  --border: #2e2b28;
+  --input: #3a3734;
+  --ring: #f2b33d;
+  --lit: #f2b33d;
+  --lit-foreground: #1a1206;
+  --lit-soft: #3a2d12;
+  --positive: #3fc07a;
+  --negative: #ef6b74;
+  --street: #4a4641;
+  --street-minor: #302d2a;
+  --dot: #5c5853;
+  --grid: #262421;
+  --axis: #6b6762;
+  --alone: #6b6762;
+}
+
+[data-theme="neon"] {
+  --background: #080c12;
+  --foreground: #f1f6fb;
+  --card: #101722;
+  --card-foreground: #f1f6fb;
+  --popover: #142030;
+  --popover-foreground: #f1f6fb;
+  --primary: #f1f6fb;
+  --primary-foreground: #080c12;
+  --secondary: #1a2535;
+  --secondary-foreground: #f1f6fb;
+  --muted: #152030;
+  --muted-foreground: #9fb0c4;
+  --accent: #1a2535;
+  --accent-foreground: #f1f6fb;
+  --destructive: #ff6b81;
+  --border: #1f2c3d;
+  --input: #2a3a50;
+  --ring: #3ee6d0;
+  --lit: #3ee6d0;
+  --lit-foreground: #04201c;
+  --lit-soft: #0d3330;
+  --positive: #5ee08f;
+  --negative: #ff6b81;
+  --street: #34465c;
+  --street-minor: #1f2c3d;
+  --dot: #4a5a6e;
+  --grid: #172231;
+  --axis: #5a6b80;
+  --alone: #5a6b80;
+}
+
+[data-theme="blossom"] {
+  --background: #120b0e;
+  --foreground: #fdf4f7;
+  --card: #1c1216;
+  --card-foreground: #fdf4f7;
+  --popover: #24171d;
+  --popover-foreground: #fdf4f7;
+  --primary: #fdf4f7;
+  --primary-foreground: #120b0e;
+  --secondary: #2c1d24;
+  --secondary-foreground: #fdf4f7;
+  --muted: #26181e;
+  --muted-foreground: #c4a9b4;
+  --accent: #2c1d24;
+  --accent-foreground: #fdf4f7;
+  --destructive: #ff7b6b;
+  --border: #33232a;
+  --input: #422e37;
+  --ring: #ff8fb4;
+  --lit: #ff8fb4;
+  --lit-foreground: #2a0a16;
+  --lit-soft: #3d1a28;
+  --positive: #6fd69a;
+  --negative: #ff7b6b;
+  --street: #4f3a43;
+  --street-minor: #33232a;
+  --dot: #6a5560;
+  --grid: #2a1c22;
+  --axis: #74606a;
+  --alone: #74606a;
+}
+
+[data-theme="forest"] {
+  --background: #0a0f0b;
+  --foreground: #f3f7ef;
+  --card: #121a14;
+  --card-foreground: #f3f7ef;
+  --popover: #18231b;
+  --popover-foreground: #f3f7ef;
+  --primary: #f3f7ef;
+  --primary-foreground: #0a0f0b;
+  --secondary: #1d2a20;
+  --secondary-foreground: #f3f7ef;
+  --muted: #18231b;
+  --muted-foreground: #a9b8a6;
+  --accent: #1d2a20;
+  --accent-foreground: #f3f7ef;
+  --destructive: #ff7a6e;
+  --border: #213025;
+  --input: #2c3e30;
+  --ring: #c4e85c;
+  --lit: #c4e85c;
+  --lit-foreground: #1a2405;
+  --lit-soft: #2a3512;
+  --positive: #5fd38a;
+  --negative: #ff7a6e;
+  --street: #3a4a3d;
+  --street-minor: #223026;
+  --dot: #546456;
+  --grid: #1a251d;
+  --axis: #637562;
+  --alone: #637562;
+}
+
+[data-theme="day"] {
+  --background: #f7f4ef;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+  --primary: #1c1917;
+  --primary-foreground: #ffffff;
+  --secondary: #ece7df;
+  --secondary-foreground: #1c1917;
+  --muted: #efeae2;
+  --muted-foreground: #5f5852;
+  --accent: #ece7df;
+  --accent-foreground: #1c1917;
+  --destructive: #c62f3b;
+  --border: #e2dcd2;
+  --input: #d6cfc4;
+  --ring: #b45309;
+  --lit: #ad4c06;
+  --lit-foreground: #ffffff;
+  --lit-soft: #fbe6cf;
+  --positive: #1d7a45;
+  --negative: #c62f3b;
+  --street: #c9c1b5;
+  --street-minor: #e0d9ce;
+  --dot: #a69d92;
+  --grid: #ebe5dc;
+  --axis: #a69d92;
+  --alone: #a69d92;
+}
+
+/* 고대비 — 저시력·야외 햇빛용: 순검정 바탕, 흰 글자, 노란 불빛, 굵은 테두리 */
+[data-theme="contrast"] {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0b0b0b;
+  --card-foreground: #ffffff;
+  --popover: #111111;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #1c1c1c;
+  --secondary-foreground: #ffffff;
+  --muted: #161616;
+  --muted-foreground: #e6e6e6;
+  --accent: #262626;
+  --accent-foreground: #ffffff;
+  --destructive: #ff5c5c;
+  --border: #8a8a8a;
+  --input: #a3a3a3;
+  --ring: #ffe600;
+  --lit: #ffe600;
+  --lit-foreground: #000000;
+  --lit-soft: #3d3700;
+  --positive: #4dff88;
+  --negative: #ff7070;
+  --street: #9a9a9a;
+  --street-minor: #5a5a5a;
+  --dot: #9a9a9a;
+  --grid: #3a3a3a;
+  --axis: #bdbdbd;
+  --alone: #bdbdbd;
+}
+
+:root {
+  --radius: 1rem;
+  --font: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  color-scheme: dark;
+}
+[data-theme="day"] { color-scheme: light; }
+
+@theme inline {
+  --font-sans: var(--font);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-lit: var(--lit);
+  --color-lit-foreground: var(--lit-foreground);
+  --color-lit-soft: var(--lit-soft);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-dot: var(--dot);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: calc(var(--radius) - 2px);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --ease-out-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/60; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    transition: background-color 0.2s var(--ease-out-ui), color 0.2s var(--ease-out-ui);
+  }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  [data-theme="contrast"] :focus-visible { outline-width: 3px; }
+  .num, .tabular-nums { font-variant-numeric: tabular-nums; }
+  button, [role="button"], a { -webkit-tap-highlight-color: transparent; }
+}
+
+/* 모션 — 버튼은 hover 1px 위, 누르면 1px 아래·0.985 (taste motion 토큰). 링크 카드는 2px 위로. */
+@layer components {
+  .press { transition: transform 150ms var(--ease-out-ui), background-color 150ms var(--ease-out-ui), border-color 150ms var(--ease-out-ui); }
+  .press:active:not(:disabled) { transform: translateY(1px) scale(0.985); transition-duration: 90ms; }
+  .lift { transition: transform 180ms var(--ease-out-ui), border-color 180ms var(--ease-out-ui), box-shadow 180ms var(--ease-out-ui); }
+  @media (hover: hover) and (pointer: fine) {
+    .press:hover:not(:disabled) { transform: translateY(-1px); }
+    .lift:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  }
+  .glow-lit { box-shadow: 0 0 0 1px color-mix(in srgb, var(--lit) 40%, transparent), 0 0 24px -4px color-mix(in srgb, var(--lit) 55%, transparent); }
+  .enter { animation: enter 700ms var(--ease-enter) both; }
+  .enter-2 { animation: enter 700ms var(--ease-enter) 120ms both; }
+  .enter-3 { animation: enter 700ms var(--ease-enter) 240ms both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+
+/* 지도·차트 (SVG) — 색은 전부 토큰에서 */
+.chart text { fill: var(--muted-foreground); font: 400 12px var(--font); font-variant-numeric: tabular-nums; }
+.map { display: block; width: 100%; height: auto; background: var(--background); border-radius: calc(var(--radius) - 4px); }
+.map-label { fill: var(--muted-foreground); font: 500 12px var(--font); }
+.map circle.pulse { animation: pulse 0.9s ease; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(2.6); } 100% { transform: scale(1); } }
+.feed-fresh { animation: feed-in 0.6s ease; }
+@keyframes feed-in { from { background: var(--lit-soft); } to { background: transparent; } }
+.moment { transform: scale(1.03); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  .moment { transform: none; }
+}

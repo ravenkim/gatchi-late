@@ -6,9 +6,15 @@
 
 export type LivePoint = { t: string; h: number; ppl: number };
 export type Live = {
-  area: { code: string; name: string };
+  /** cat: 실시간 도시데이터 분류 (관광특구·고궁·문화유산·인구밀집지역·발달상권·공원) */
+  area: { code: string; name: string; cat?: string };
   at: string;
+  /** 여유·보통·약간 붐빔·붐빔 */
   congest: string;
+  /** 혼잡도 안내 문장 (AREA_CONGEST_MSG) */
+  congestMsg?: string;
+  /** 지금 장소 영역 인구 범위 (AREA_PPLTN_MIN~MAX) */
+  ppl?: { min: number; max: number };
   series: LivePoint[];
   cmrcl: { level: string; at: string } | null;
   events: { name: string; place: string; period: string; url: string }[];

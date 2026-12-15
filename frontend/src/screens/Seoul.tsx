@@ -1,5 +1,9 @@
 // 서울시·자치구 — "어느 골목이 사람은 남는데 가게가 닫히나?"
-import { useMemo, useState } from "react";
+import { ArrowRight, Download, Landmark, Radar } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dot, Page, PageHead, Panel } from "@/app/bits";
 import { pct } from "../lib/model";
 import { demo } from "../store";
 import { useWidth } from "../ui/useWidth";
@@ -26,111 +30,118 @@ export function Seoul() {
   };
 
   return (
-    <main className="page">
-      <div className="title-row">
-        <div>
-          <h1>닫히는 골목</h1>
-          <p className="sub">
-            저녁 외식 상권 {S.dinner}곳 중 <span className="lit num">{S.closed}곳</span>은 밤 9시 이후 사람은 남는데 외식 매출은 그 절반도 안 남아요.
-          </p>
-        </div>
-        <button className="btn btn-primary" onClick={csv}>
-          {S.closed}곳 CSV 받기
-        </button>
-      </div>
-
-      <div className="strip" style={{ marginBottom: "var(--gap)" }}>
-        <div>
-          <p className="kpi-label">놓친 밤 외식 매출 (보수 추정)</p>
-          <p className="lead num">
-            연 {eok(S.missedYear)}<span className="unit">원</span>
-          </p>
-        </div>
-        <div>
-          <p className="kpi-label">닫히는 골목</p>
-          <p className="kpi-value num">
-            {S.closed}<span className="unit">곳 · 외식 점포 {S.closedStores.toLocaleString("ko-KR")}곳</span>
-          </p>
-        </div>
-        <div>
-          <p className="kpi-label">밤에 남는 사람 → 매출 (서울 상권 중앙값)</p>
-          <p className="kpi-value num">
-            {pct(S.popRetMedian)} → {pct(S.salesRetMedian)}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid">
-        <section className="card span-7" aria-labelledby="h-scatter">
-          <div className="card-head">
-            <h2 id="h-scatter">사람이 남은 만큼 매출도 남았나</h2>
-            <div className="legend">
-              <span><i style={{ background: "var(--accent)", borderRadius: "50%" }} />닫히는 골목 {S.closed}</span>
-              <span><i style={{ background: "#5c5853", borderRadius: "50%" }} />그 밖의 저녁 외식 상권 {S.dinner - S.closed}</span>
-            </div>
+    <Page>
+      <PageHead
+        icon={<Landmark className="size-6 text-lit" aria-hidden />}
+        title="닫히는 골목"
+        sub={<>사람은 남는데 매출은 절반도 안 남는 곳 <span className="font-semibold text-lit tabular-nums">{S.closed}곳</span></>}
+        right={
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <a href="#/twin"><Radar className="size-4" aria-hidden /> 3D 관제</a>
+            </Button>
+            <Button onClick={csv}>
+              <Download className="size-4" aria-hidden /> CSV
+            </Button>
           </div>
+        }
+      />
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <Kpi label="놓친 밤 외식 매출 · 연" value={<>{eok(S.missedYear)}<span className="ml-0.5 text-base font-medium text-muted-foreground">원</span></>} lit />
+        <Kpi label="닫히는 골목" value={<>{S.closed}<span className="ml-0.5 text-base font-medium text-muted-foreground">곳 / {S.dinner}</span></>} />
+        <Kpi label="밤 사람 → 밤 매출 (중앙값)" value={<>{pct(S.popRetMedian)} <ArrowRight className="inline size-5 text-muted-foreground" aria-label="에서" /> {pct(S.salesRetMedian)}</>} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+        <Panel
+          className="lg:col-span-7"
+          id="h-scatter"
+          title="사람이 남은 만큼 매출도 남았나"
+          meta={
+            <span className="flex gap-3">
+              <span className="flex items-center gap-1.5"><Dot className="bg-lit" />닫히는 {S.closed}</span>
+              <span className="flex items-center gap-1.5"><Dot className="bg-dot" />그 밖 {S.dinner - S.closed}</span>
+            </span>
+          }
+        >
           <div ref={plotRef}>
             <Scatter rows={S.rows} selected={selected} onSelect={setSelected} W={plotW} H={plotW < 500 ? Math.round(plotW * 0.85) : 380} />
           </div>
-          <p className="small faint" style={{ marginTop: 6 }}>
-            가로는 밤에 남는 사람, 세로는 밤에 남는 매출 — 저녁(17~21시) 대비 밤(21~24시) 시간당 값. 점선 아래는 매출이 사람의 절반도 안 남은 곳.
-          </p>
-          <div className="nested" style={{ marginTop: 14 }}>
-            <p className="name" style={{ fontWeight: 600 }}>
-              {sel.name} <span className="faint">· {sel.gu} {sel.dong} · {sel.type}</span>
+          <p className="mt-2 text-xs text-muted-foreground">저녁(17~21시) 대비 밤(21~24시) 시간당 · 점선 아래 = 매출이 사람의 절반도 안 남음</p>
+          <div className="mt-4 rounded-2xl bg-secondary p-4" aria-live="polite">
+            <p className="font-semibold">
+              {sel.name} <span className="font-normal text-muted-foreground">· {sel.gu} {sel.dong}</span>
             </p>
-            <p className="muted" style={{ marginTop: 4 }}>
-              밤에 사람은 저녁의 <span className="num">{pct(sel.popRet)}</span>가 남는데 외식 매출은 <span className="num">{pct(sel.salesRet)}</span>만 남아요. 외식 점포{" "}
-              <span className="num">{sel.stores.toLocaleString("ko-KR")}</span>곳{sel.closed ? <>, 놓친 밤 매출 분기 <span className="num">{eok(sel.missedQ)}</span>원.</> : "."}
-            </p>
+            <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+              <Mini k="밤 사람" v={pct(sel.popRet)} />
+              <Mini k="밤 매출" v={pct(sel.salesRet)} />
+              <Mini k={sel.closed ? "놓친 매출·분기" : "외식 점포"} v={sel.closed ? eok(sel.missedQ) : `${sel.stores}곳`} />
+            </div>
             {sel.name === demo.alley.name && (
-              <p style={{ marginTop: 10 }}>
-                <a href="#/tonight" className="btn-text">삼청동 오늘 밤 공동 연장 보기</a>
-              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button asChild variant="outline"><a href="#/tonight">오늘 밤 삼청동</a></Button>
+                <Button asChild variant="outline"><a href="#/twin">3D 관제</a></Button>
+              </div>
             )}
           </div>
-        </section>
+        </Panel>
 
-        <section className="card span-5" aria-labelledby="h-table">
-          <div className="card-head">
-            <h2 id="h-table">놓친 밤 매출 순</h2>
-            <span className="meta num">{all ? `${closed.length}곳` : `상위 9곳 / ${closed.length}곳`}</span>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>상권</th>
-                <th className="num">사람</th>
-                <th className="num">매출</th>
-                <th className="num">분기</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Panel className="lg:col-span-5" id="h-table" title="놓친 밤 매출 순" meta={all ? `${closed.length}곳` : `상위 9 / ${closed.length}`}>
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>상권</TableHead>
+                <TableHead className="text-right">사람</TableHead>
+                <TableHead className="text-right">매출</TableHead>
+                <TableHead className="text-right">분기</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {shown.map((r) => (
-                <tr
+                <TableRow
                   key={r.cd}
                   aria-selected={r.cd === selected}
                   tabIndex={0}
                   onClick={() => setSelected(r.cd)}
                   onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(r.cd))}
+                  className="h-12 cursor-pointer aria-selected:bg-secondary"
                 >
-                  <td>
-                    <span className="cell-name">{short(r.name)}</span>
-                    <span className="cell-sub">{r.gu}</span>
-                  </td>
-                  <td className="num muted">{pct(r.popRet)}</td>
-                  <td className="num">{pct(r.salesRet)}</td>
-                  <td className="num">{eok(r.missedQ)}</td>
-                </tr>
+                  <TableCell className="max-w-[180px]">
+                    <span className="block truncate font-medium">{short(r.name)}</span>
+                    <span className="block text-xs text-muted-foreground">{r.gu}</span>
+                  </TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums">{pct(r.popRet)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{pct(r.salesRet)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{eok(r.missedQ)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-          <button className="btn btn-ghost" style={{ marginTop: 14, width: "100%" }} onClick={() => setAll(!all)}>
-            {all ? "상위 9곳만 보기" : `${closed.length}곳 모두 보기`}
-          </button>
-        </section>
+            </TableBody>
+          </Table>
+          <Button variant="outline" className="mt-3 w-full" onClick={() => setAll(!all)}>
+            {all ? "상위 9곳만" : `${closed.length}곳 모두`}
+          </Button>
+        </Panel>
       </div>
-    </main>
+    </Page>
+  );
+}
+
+function Kpi({ label, value, lit = false }: { label: string; value: ReactNode; lit?: boolean }) {
+  return (
+    <div className="rounded-3xl border border-border bg-card p-5">
+      <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
+      <p className={`mt-1 text-[32px] leading-10 font-bold tracking-tight tabular-nums ${lit ? "text-lit" : ""}`}>{value}</p>
+    </div>
+  );
+}
+
+function Mini({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="rounded-xl bg-card px-2 py-2">
+      <p className="text-xs text-muted-foreground">{k}</p>
+      <p className="font-semibold tabular-nums">{v}</p>
+    </div>
   );
 }
 
@@ -148,17 +159,17 @@ function Scatter({ rows, selected, onSelect, W, H }: { rows: Row[]; selected: st
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="저녁 외식 상권별 밤 인구 유지율과 밤 매출 유지율">
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? "#6b6762" : "#262421"} strokeWidth={t === 0 ? 1.5 : 1} />
+          <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--axis)" : "var(--grid)"} strokeWidth={t === 0 ? 1.5 : 1} />
           <text x={L - 8} y={y(t)} textAnchor="end" dominantBaseline="middle">{pct(t)}</text>
           <text x={x(t)} y={H - 10} textAnchor={t === 0 ? "start" : t === max ? "end" : "middle"}>{pct(t)}</text>
         </g>
       ))}
-      <line x1={x(0)} y1={y(0)} x2={x(max)} y2={y(max / 2)} stroke="#8a857f" strokeDasharray="4 4" strokeWidth={1} />
-      <text x={L + 8} y={T + 2} dominantBaseline="hanging" style={{ fill: "var(--muted)" }}>↑ 밤에 남는 매출</text>
+      <line x1={x(0)} y1={y(0)} x2={x(max)} y2={y(max / 2)} stroke="var(--axis)" strokeDasharray="4 4" strokeWidth={1} />
+      <text x={L + 8} y={T + 2} dominantBaseline="hanging" style={{ fill: "var(--muted-foreground)" }}>↑ 밤에 남는 매출</text>
       {W >= 500 && (
         <>
           <text x={x(max) - 4} y={y(max / 2) - 8} textAnchor="end">매출 = 사람의 절반</text>
-          <text x={W - R} y={y(0) - 8} textAnchor="end" style={{ fill: "var(--muted)" }}>밤에 남는 사람 →</text>
+          <text x={W - R} y={y(0) - 8} textAnchor="end" style={{ fill: "var(--muted-foreground)" }}>밤에 남는 사람 →</text>
         </>
       )}
       {order.map((r) => (
@@ -167,7 +178,7 @@ function Scatter({ rows, selected, onSelect, W, H }: { rows: Row[]; selected: st
           cx={x(r.popRet)}
           cy={y(r.salesRet)}
           r={r.closed ? 4 : 3}
-          fill={r.closed ? "var(--accent)" : "#5c5853"}
+          fill={r.closed ? "var(--lit)" : "var(--dot)"}
           onClick={() => onSelect(r.cd)}
           style={{ cursor: "pointer" }}
         >
@@ -176,8 +187,8 @@ function Scatter({ rows, selected, onSelect, W, H }: { rows: Row[]; selected: st
       ))}
       {sel && (
         <g>
-          <circle cx={x(sel.popRet)} cy={y(sel.salesRet)} r={9} fill="none" stroke="#ffffff" strokeWidth={1.5} />
-          <text x={x(sel.popRet) + 14} y={y(sel.salesRet)} dominantBaseline="middle" style={{ fill: "#ffffff", fontWeight: 500 }}>
+          <circle cx={x(sel.popRet)} cy={y(sel.salesRet)} r={9} fill="none" stroke="var(--foreground)" strokeWidth={1.5} />
+          <text x={x(sel.popRet) + 14} y={y(sel.salesRet)} dominantBaseline="middle" style={{ fill: "var(--foreground)", fontWeight: 500 }}>
             {short(sel.name)}
           </text>
         </g>

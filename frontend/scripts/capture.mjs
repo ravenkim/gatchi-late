@@ -28,14 +28,14 @@ async function shot(name, hash, { width = 1440, height = 900, scale = 2, before 
   console.log(name);
 }
 const pledge = async (page) => {
-  await page.goto(`${BASE}/#/`);
-  await page.getByRole("button", { name: "24시까지 약속하기" }).click();
+  await page.goto(`${BASE}/#/owner`);
+  await page.getByRole("button", { name: "24시까지 약속" }).click();
 };
 
-await shot("1-merchant-before", "#/");
-await shot("2-merchant-after", "#/", { before: pledge });
+await shot("1-merchant-before", "#/owner");
+await shot("2-merchant-after", "#/owner", { before: pledge });
 await shot("3-tonight-after", "#/tonight", { before: async (p) => (await pledge(p), await p.goto(`${BASE}/#/tonight`)) });
 await shot("4-seoul", "#/seoul");
-await shot("5-merchant-phone", "#/", { width: 390, height: 844, scale: 3 });
+await shot("5-merchant-phone", "#/owner", { width: 390, height: 844, scale: 3 });
 await shot("6-tonight-phone", "#/tonight", { width: 390, height: 844, scale: 3, before: async (p) => (await pledge(p), await p.goto(`${BASE}/#/tonight`)) });
 await browser.close();
