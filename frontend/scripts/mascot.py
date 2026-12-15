@@ -19,14 +19,29 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT.parent / "build" / "mascot" / "raw"
 OUT = ROOT / "public" / "mascot"
 
-CHARACTER = (
-    "an original cute mascot character named Bandi, a small chubby round firefly. "
-    "Soft round body with dark navy blue fuzzy fur and a cream colored belly. Its rear end is a large round glowing warm amber lantern-like light, clearly visible behind and below its body, shining with a soft golden halo, the signature of a firefly. "
-    "large round expressive dark brown eyes with white sparkle highlights, small blush cheeks, a tiny smiling mouth, "
-    "two short curved antennae with little glowing round tips, small translucent rounded wings, short little arms and legs. "
-    "Natural appealing character design like a children's animated film, soft cel shading, gentle rim light, clean confident line art, "
-    "warm and friendly personality, full body, centered, floating in the air with wings fluttering, plain pure white background, no ground, no cast shadow, no text"
+STYLE = (
+    "Drawn like a frame from a 1990s hand-drawn Japanese animated feature film: hand-painted cel animation, "
+    "soft watercolor and gouache textures, simple clean thin ink outlines, flat soft shading, warm natural muted colors, "
+    "gentle nostalgic storybook feeling. Not 3D, not glossy, not plastic, not vector, not chibi sticker. "
+    "Full body, centered, plain pure white background, no ground, no shadow, no text"
 )
+CHARACTERS = {
+    # A: 둥근 숲 정령 반딧불이
+    "a": (
+        "an original small forest spirit named Bandi, a little round firefly creature. "
+        "Soft fluffy body of deep indigo blue, a pale cream face, small simple black bead eyes with a tiny white highlight, "
+        "a small gentle mouth, faint rosy cheeks. Its round rear abdomen glows like a warm amber paper lantern with soft golden light. "
+        "Two thin antennae with tiny glowing tips, delicate translucent wings, tiny stubby arms and feet."
+    ),
+    # B: 조금 더 벌레다운, 수줍은 작은 생물
+    "b": (
+        "an original shy little firefly creature named Bandi, about the size of a teacup, with natural insect-like charm. "
+        "Slender soft dark blue-grey body with a small rounded head, big dark gentle eyes, a tiny mouth, "
+        "a plump abdomen that glows warm amber-gold from inside like a lantern, two long thin antennae, "
+        "two pairs of delicate veined translucent wings, six thin little legs, curious and kind expression."
+    ),
+}
+CHARACTER = CHARACTERS[os.environ.get("MASCOT_LOOK", "a")] + " " + STYLE
 POSES = {
     "wave": "waving one hand hello with a big friendly smile",
     "think": "holding a single gold coin in both hands, looking at it thoughtfully, one eyebrow raised",
@@ -35,7 +50,7 @@ POSES = {
     "watch": "looking through a small brass telescope, focused",
     "sleep": "sitting and dozing off with closed eyes, its glow dim and soft, a small 'z' shape made of light",
 }
-SEED = int(os.environ.get("MASCOT_SEED", "41"))  # 시안 비교로 고른 시드 (2026-12-15)
+SEED = int(os.environ.get("MASCOT_SEED", "41"))  # 손그림 시안 8장 비교로 고른 시드 (2026-12-15, 모양 A)
 SUFFIX = os.environ.get("MASCOT_SUFFIX", "")
 
 
@@ -131,6 +146,18 @@ def cut():
             chroma = sum(max(p[:3]) - min(p[:3]) for p in rs) / len(rs)
             if light > 150 and chroma < 48:
                 for i in comp:
+                    bg[i] = 1
+        # 발밑에 붙은 옅은 바닥 타원 — 아래쪽 22%에서 밝고 색이 거의 없는 픽셀은 바탕으로 본다
+        rows = [y for y in range(h) if any(not bg[y * w + x] for x in range(0, w, 4))]
+        top, bottom = rows[0], rows[-1]
+        cut_from = bottom - int((bottom - top) * 0.22)
+        for y in range(cut_from, bottom + 1):
+            for x in range(w):
+                i = y * w + x
+                if bg[i]:
+                    continue
+                r, g, b_, *_ = px[x, y]
+                if (r + g + b_) / 3 > 175 and max(r, g, b_) - min(r, g, b_) < 30:
                     bg[i] = 1
         alpha = Image.frombytes("L", (w, h), bytes(0 if b else 255 for b in bg)).filter(ImageFilter.GaussianBlur(1.2))
         im.putalpha(alpha)

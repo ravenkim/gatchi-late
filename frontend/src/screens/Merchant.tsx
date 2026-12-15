@@ -113,7 +113,7 @@ function MerchantFor({ me }: { me: Shop }) {
   );
 
   return (
-    <Page className="pb-28 md:pb-0">
+    <Page className="pb-16 md:pb-0">
       {/* 가게 줄 */}
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex size-10 items-center justify-center rounded-2xl bg-secondary text-lit" aria-hidden>
@@ -173,8 +173,8 @@ function MerchantFor({ me }: { me: Shop }) {
                 {status.tone === "lock" && <Lock className="size-3" aria-hidden />}
                 {status.text}
               </Badge>
-              {status.tone === "lit" && mine && <Mascot pose="cheer" className="-my-4 w-14" />}
-              {status.tone === "wait" && mine && <Mascot pose="think" className="-my-4 w-14" />}
+              {status.tone === "lit" && mine && <Mascot pose="cheer" className="-my-2 ml-auto w-10 shrink-0" />}
+              {status.tone === "wait" && mine && <Mascot pose="think" className="-my-2 ml-auto w-10 shrink-0" />}
             </div>
             <Progress value={progress} aria-label={`성립까지 ${k}곳 중 ${k - missing}곳`} className="h-2 [&>[data-slot=progress-indicator]]:bg-lit" />
           </div>

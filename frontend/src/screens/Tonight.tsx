@@ -52,9 +52,9 @@ export function Tonight() {
     <Page>
       <Tabs value={tab} onValueChange={(v) => change(v as TabId)}>
         <h1 className="sr-only">오늘 밤</h1>
-        <TabsList className="sticky top-16 z-20 mb-5 grid h-auto w-full grid-cols-4 rounded-full border border-border bg-card/90 p-1 backdrop-blur md:static md:w-auto md:inline-grid">
+        <TabsList className="sticky top-[4.5rem] z-20 mb-5 flex w-full md:self-start bg-card/90 shadow-lg shadow-background/60 backdrop-blur md:static md:w-auto md:shadow-none">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger key={id} value={id} className="h-11 gap-1.5 rounded-full px-3 text-[15px] font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground md:px-5">
+            <TabsTrigger key={id} value={id} className="px-2 sm:px-3 md:px-5">
               <Icon className="size-4" aria-hidden />
               {label}
             </TabsTrigger>
@@ -353,7 +353,11 @@ function FestTab() {
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <p className="text-2xl font-bold tracking-tight md:text-[28px]">
-          오늘 <span className="text-lit tabular-nums">{all.length}</span>개{nFest > 0 && <span className="text-muted-foreground"> · 축제 {nFest}</span>}
+          {data ? (
+            <>오늘 <span className="text-lit tabular-nums">{all.length}</span>개{nFest > 0 && <span className="text-muted-foreground"> · 축제 {nFest}</span>}</>
+          ) : (
+            <span className="inline-block h-8 w-40 animate-pulse rounded-lg bg-secondary align-middle" aria-label="불러오는 중" />
+          )}
         </p>
         <span className="text-xs text-muted-foreground">{data ? `${data.source === "live" ? "서울 문화행사 정보" : "스냅샷"} · ${data.at.slice(5)} 기준` : ""}</span>
       </div>

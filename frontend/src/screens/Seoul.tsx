@@ -47,7 +47,7 @@ export function Seoul() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1">
         <Kpi label="놓친 밤 외식 매출 · 연" value={<>{eok(S.missedYear)}<span className="ml-0.5 text-base font-medium text-muted-foreground">원</span></>} lit />
         <Kpi label="닫히는 골목" value={<>{S.closed}<span className="ml-0.5 text-base font-medium text-muted-foreground">곳 / {S.dinner}</span></>} />
         <Kpi label="밤 사람 → 밤 매출 (중앙값)" value={<>{pct(S.popRetMedian)} <ArrowRight className="inline size-5 text-muted-foreground" aria-label="에서" /> {pct(S.salesRetMedian)}</>} />
@@ -129,9 +129,9 @@ export function Seoul() {
 
 function Kpi({ label, value, lit = false }: { label: string; value: ReactNode; lit?: boolean }) {
   return (
-    <div className="rounded-3xl border border-border bg-card p-5">
+    <div className="rounded-3xl border border-border bg-card p-4 sm:p-5">
       <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-[32px] leading-10 font-bold tracking-tight tabular-nums ${lit ? "text-lit" : ""}`}>{value}</p>
+      <p className={`mt-1 whitespace-nowrap text-[24px] leading-9 font-bold tracking-tight tabular-nums sm:text-[32px] sm:leading-10 ${lit ? "text-lit" : ""}`}>{value}</p>
     </div>
   );
 }
@@ -188,7 +188,7 @@ function Scatter({ rows, selected, onSelect, W, H }: { rows: Row[]; selected: st
       {sel && (
         <g>
           <circle cx={x(sel.popRet)} cy={y(sel.salesRet)} r={9} fill="none" stroke="var(--foreground)" strokeWidth={1.5} />
-          <text x={x(sel.popRet) + 14} y={y(sel.salesRet)} dominantBaseline="middle" style={{ fill: "var(--foreground)", fontWeight: 500 }}>
+          <text x={x(sel.popRet) + 14} y={y(sel.salesRet)} dominantBaseline="middle" style={{ fill: "var(--foreground)", fontWeight: 600, paintOrder: "stroke", stroke: "var(--card)", strokeWidth: 5, strokeLinejoin: "round" }}>
             {short(sel.name)}
           </text>
         </g>

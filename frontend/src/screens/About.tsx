@@ -62,7 +62,7 @@ function slides(origin: string): Slide[] {
       body: (
         <div className="flex h-full flex-col justify-between">
           <Title kicker="문제">혼자 늦게 열면 손해라서, 다 같이 일찍 닫는다</Title>
-          <div className="grid grid-cols-3 items-end gap-16">
+          <div className="grid grid-cols-3 items-start gap-16">
             <Big n={pct(A.popRet)} label="밤 9시 이후 삼청동에 남는 사람 (저녁 대비)" />
             <Big n={pct(A.salesRet)} label="같은 시간 남는 외식 매출" lit />
             <Big n={`${S.closed}곳`} label={`서울 저녁 외식 상권 ${S.dinner}곳 중 '닫히는 골목'`} />
@@ -243,9 +243,9 @@ function slides(origin: string): Slide[] {
             <h2 className="text-[120px] leading-[1.05] font-extrabold tracking-[-0.04em]">오늘 밤,<br /><span className="text-lit">같이 늦게.</span></h2>
             <p className="mt-10 font-mono text-[40px] text-muted-foreground">{origin.replace(/^https?:\/\//, "")}</p>
           </div>
-          <div className="flex flex-col items-center gap-6">
+          <div className="flex items-end gap-6">
+            <Mascot pose="cheer" eager className="w-48" />
             <div className="size-[400px] rounded-[32px] bg-white p-5" role="img" aria-label={`데모 주소 ${origin}`} dangerouslySetInnerHTML={{ __html: qr }} />
-            <Mascot pose="cheer" eager className="-mt-24 ml-[360px] w-44" />
           </div>
         </div>
       ),

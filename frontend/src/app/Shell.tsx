@@ -74,7 +74,7 @@ export function Shell({ path, room, children, bare = false }: { path: string; ro
         </div>
       </header>
 
-      <div id="main" className={cn("flex-1", !bare && "pb-24 md:pb-0")}>{children}</div>
+      <div id="main" className="flex-1">{children}</div>
 
       {!bare && (
         <footer className="mx-auto w-full max-w-6xl px-4 pt-10 pb-28 text-xs leading-relaxed text-muted-foreground md:px-6 md:pb-10">
