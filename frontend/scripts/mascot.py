@@ -41,7 +41,19 @@ CHARACTERS = {
         "two pairs of delicate veined translucent wings, six thin little legs, curious and kind expression."
     ),
 }
-CHARACTER = CHARACTERS[os.environ.get("MASCOT_LOOK", "a")] + " " + STYLE
+# 모에화: 반딧불이 정령을 SD(2.5등신) 애니메이션 캐릭터로 — 건전·아이 친화, 옷 다 갖춤
+MOE = (
+    "an original cute chibi anime mascot girl named Bandi, the personified spirit of a firefly, about 2.5 heads tall. "
+    "Big round sparkling amber-gold eyes, soft rosy cheeks, a happy gentle smile, short fluffy navy-blue bob hair, "
+    "two thin firefly antennae with tiny glowing amber tips on her head, small translucent glowing firefly wings on her back. "
+    "She wears a cozy indigo hanbok-inspired jacket (jeogori) with a cream ribbon tie, a short flared deep-blue skirt over dark leggings, "
+    "and small round shoes. A small round paper lantern glowing warm amber light is always with her. "
+    "Wholesome, child-friendly, fully clothed. Modern Japanese anime illustration, moe style, clean confident lineart, "
+    "soft cel shading, gentle warm glow, vibrant but soft colors. "
+    "Full body, centered, plain pure white background, no ground, no shadow, no text"
+)
+LOOK = os.environ.get("MASCOT_LOOK", "moe")
+CHARACTER = MOE if LOOK == "moe" else CHARACTERS[LOOK] + " " + STYLE
 POSES = {
     "wave": "waving one hand hello with a big friendly smile",
     "think": "holding a single gold coin in both hands, looking at it thoughtfully, one eyebrow raised",
@@ -50,7 +62,7 @@ POSES = {
     "watch": "looking through a small brass telescope, focused",
     "sleep": "sitting and dozing off with closed eyes, its glow dim and soft, a small 'z' shape made of light",
 }
-SEED = int(os.environ.get("MASCOT_SEED", "41"))  # 손그림 시안 8장 비교로 고른 시드 (2026-12-15, 모양 A)
+SEED = int(os.environ.get("MASCOT_SEED", "3"))  # 모에화 시안 4장 비교로 고른 시드 (2026-12-15)
 SUFFIX = os.environ.get("MASCOT_SUFFIX", "")
 
 
@@ -157,9 +169,49 @@ def cut():
                 if bg[i]:
                     continue
                 r, g, b_, *_ = px[x, y]
-                if (r + g + b_) / 3 > 175 and max(r, g, b_) - min(r, g, b_) < 30:
+                if (r + g + b_) / 3 > 165 and max(r, g, b_) - min(r, g, b_) < 70:
                     bg[i] = 1
-        alpha = Image.frombytes("L", (w, h), bytes(0 if b else 255 for b in bg)).filter(ImageFilter.GaussianBlur(1.2))
+        # 지우고 남은 작은 부스러기(바닥 점무늬)도 정리 — 아래쪽에서 400px 미만 덩어리
+        seen2 = bytearray(w * h)
+        for start in range(cut_from * w, (bottom + 1) * w):
+            if bg[start] or seen2[start]:
+                continue
+            comp, dq3 = [], deque([start])
+            seen2[start] = 1
+            while dq3 and len(comp) < 400:
+                i = dq3.popleft()
+                comp.append(i)
+                x, y = i % w, i // w
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    j = ny * w + nx
+                    if 0 <= nx < w and 0 <= ny < h and not bg[j] and not seen2[j]:
+                        seen2[j] = 1
+                        dq3.append(j)
+            if len(comp) < 400 and not dq3:
+                for i in comp:
+                    bg[i] = 1
+        # 가장자리 매팅 — 마스크 테두리 3px 띠에서만 '흰색과 얼마나 다른가'로 투명도를 정하고,
+        # 섞여 있던 흰색을 색에서 빼 준다(어두운 화면에 흰 테두리가 남지 않게). 안쪽은 불투명 그대로.
+        mask = Image.frombytes("L", (w, h), bytes(0 if b else 255 for b in bg))
+        inner = mask.filter(ImageFilter.MinFilter(7))
+        mp, ip = mask.load(), inner.load()
+        alpha = Image.new("L", (w, h), 0)
+        ap = alpha.load()
+        for y in range(h):
+            for x in range(w):
+                if not mp[x, y]:
+                    continue
+                if ip[x, y]:
+                    ap[x, y] = 255
+                    continue
+                r, g, b_, _ = px[x, y]
+                a = min(1.0, max(255 - r, 255 - g, 255 - b_) / 255 * 1.8)
+                if a < 0.04:
+                    continue
+                un = lambda c: max(0, min(255, round((c - (1 - a) * 255) / a)))
+                px[x, y] = (un(r), un(g), un(b_), 255)
+                ap[x, y] = round(a * 255)
+        alpha = alpha.filter(ImageFilter.GaussianBlur(0.6))
         im.putalpha(alpha)
         box = alpha.point(lambda a: 255 if a > 16 else 0).getbbox()
         if box:

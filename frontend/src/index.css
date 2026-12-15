@@ -313,3 +313,8 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 /* 한국어 줄바꿈 — 낱말 중간에서 끊지 않고, 제목은 줄 길이를 고르게 */
 body { word-break: keep-all; overflow-wrap: break-word; }
 h1, h2, h3 { text-wrap: balance; }
+
+/* 마스코트 — 배경 없는 그림이 화면에 붙어 보이지 않게 테마별로 은은한 빛·그림자 */
+.mascot { filter: drop-shadow(0 6px 22px color-mix(in oklab, var(--lit) 30%, transparent)); }
+[data-theme="day"] .mascot { filter: drop-shadow(0 8px 16px rgb(60 40 20 / 0.14)); }
+[data-theme="contrast"] .mascot { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }

@@ -1,6 +1,6 @@
 // 손님 — "오늘 밤 어디 가지?"  네 탭: 오늘 밤 골목 · 핫플 · 축제 · 늦게까지
 // 기획: docs/product-plan.md §5.3 · 화면: docs/design-system.md §8.4
-import { CalendarDays, Clock, Flame, MapPin, MoonStar, PartyPopper, Search, Thermometer, Users, X } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, Flame, MapPin, MoonStar, PartyPopper, Search, Thermometer, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
 import { Dot, Empty, NaverLink, OutLink, Page, Panel } from "@/app/bits";
+import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
 import { cn } from "@/lib/utils";
 import { groups, openAtLeast, resolve, waiting } from "../lib/match";
 import { hourLabel, pct } from "../lib/model";
@@ -139,13 +140,24 @@ function AlleyTab() {
 
 function LiveStrip({ live }: { live: Live }) {
   return (
-    <Panel title={live.area.name} meta={`${live.source === "live" ? "실시간" : "스냅샷"} ${liveTime(live.at)}`}>
+    <section aria-label={live.area.name} className="overflow-hidden rounded-3xl border border-border bg-card">
+      <div className="relative">
+        <PlacePhoto code={live.area.code} cat="발달상권" className="aspect-[16/7] w-full" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-5 pb-2">
+          <h2 className="text-xl font-bold tracking-tight">{live.area.name}</h2>
+          <span className="text-xs text-muted-foreground">{`${live.source === "live" ? "실시간" : "스냅샷"} ${liveTime(live.at)}`}</span>
+        </div>
+      </div>
+      <div className="px-5 pb-5">
+      <PhotoCredit code={live.area.code} cat="발달상권" className="pt-1 pb-3 text-right text-muted-foreground/80" />
       <div className="grid grid-cols-3 gap-2 text-center">
         <Stat icon={<Users className="size-4" />} k="혼잡" v={<Congest level={live.congest} />} />
         <Stat icon={<Flame className="size-4" />} k="결제" v={live.cmrcl?.level ?? "—"} />
         <Stat icon={<Thermometer className="size-4" />} k="기온" v={live.weather ? `${live.weather.temp.toFixed(0)}°` : "—"} />
       </div>
-    </Panel>
+      </div>
+    </section>
   );
 }
 
@@ -225,13 +237,22 @@ function HotTab() {
         <p className="mt-3 mb-1 text-xs text-muted-foreground" aria-live="polite">
           {results.length}곳 · 서울 실시간 도시데이터
         </p>
-        <ul className="max-h-[60dvh] overflow-y-auto rounded-3xl border border-border bg-card p-1.5 lg:max-h-[640px]">
+        <ul className="max-h-[56dvh] overflow-y-auto rounded-3xl border border-border bg-card p-1.5 lg:max-h-[620px]">
           {results.length === 0 && <li><Empty pose="map" title="찾는 곳이 없어요" /></li>}
           {results.map((h) => (
             <li key={h.code}>
-              <button type="button" onClick={() => pick(h)} aria-pressed={code === h.code} className={cn("press flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-3.5 text-left hover:bg-accent", code === h.code && "bg-accent")}>
-                <span className="truncate font-medium">{h.name}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{h.cat}</span>
+              <button
+                type="button"
+                onClick={() => pick(h)}
+                aria-pressed={code === h.code}
+                className={cn("press group flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left transition-colors hover:bg-accent", code === h.code && "bg-accent ring-1 ring-lit/60")}
+              >
+                <PlacePhoto code={h.code} cat={h.cat} className="size-14 shrink-0 rounded-xl" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{h.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{h.cat}</span>
+                </span>
+                <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5", code === h.code && "text-lit")} aria-hidden />
               </button>
             </li>
           ))}
@@ -258,17 +279,25 @@ function AreaCard({ code }: { code: string | null }) {
   const spot = hotspots.find((h) => h.code === code);
   if (!code) return <Empty pose="map" title="장소를 골라 주세요" />;
   return (
-    <section aria-labelledby="h-area" aria-busy={loading} className="rounded-3xl border border-border bg-card p-5 md:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 id="h-area" className="text-2xl font-bold tracking-tight">{spot?.name ?? data?.area.name}</h2>
-          <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-            {spot?.cat && <Badge variant="secondary" className="rounded-full">{spot.cat}</Badge>}
+    <section aria-labelledby="h-area" aria-busy={loading} className="overflow-hidden rounded-3xl border border-border bg-card">
+      <div className="relative">
+        <PlacePhoto key={code} code={code} cat={spot?.cat} eager className="enter aspect-[16/9] w-full sm:aspect-[16/7]" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-card via-card/40 to-transparent" aria-hidden />
+        {spot && (
+          <div className="absolute top-3 right-3 rounded-full bg-background/75 px-1 backdrop-blur-md">
+            <NaverLink query={spot.name} label="지도" />
+          </div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 px-5 pb-3 md:px-6">
+          <h2 id="h-area" className="text-[28px] leading-tight font-bold tracking-tight text-balance md:text-[32px]">{spot?.name ?? data?.area.name}</h2>
+          <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
+            {spot?.cat && <Badge variant="secondary" className="rounded-full bg-background/70 backdrop-blur">{spot.cat}</Badge>}
             {data && `${data.source === "live" ? "실시간" : "스냅샷"} ${liveTime(data.at)}`}
           </p>
         </div>
-        {spot && <NaverLink query={spot.name} label="지도" />}
       </div>
+      <div className="px-5 pb-5 md:px-6 md:pb-6">
+      <PhotoCredit code={code} cat={spot?.cat} className="pt-1 text-right text-muted-foreground/80" />
 
       {loading && !data && (
         <div className="mt-5 grid gap-3" role="status" aria-label="불러오는 중">
@@ -305,6 +334,7 @@ function AreaCard({ code }: { code: string | null }) {
           )}
         </>
       )}
+      </div>
     </section>
   );
 }

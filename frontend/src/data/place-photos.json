@@ -1,0 +1,443 @@
+{
+ "POI001": {
+  "page": "코엑스",
+  "file": "COEX_Center.jpg",
+  "credit": "Christophe95",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:COEX_Center.jpg"
+ },
+ "POI002": {
+  "page": "동대문시장",
+  "file": "Dongdaemun-korean-food-9.jpg",
+  "credit": "위키미디어 공용",
+  "license": "CC BY-SA 2.0 fr",
+  "source": "https://commons.wikimedia.org/wiki/File:Dongdaemun-korean-food-9.jpg"
+ },
+ "POI003": {
+  "page": "명동",
+  "file": "명동8길_거리_(2020.03).jpg",
+  "credit": "서울연구데이터서비스",
+  "license": "KOGL Type 1",
+  "source": "https://commons.wikimedia.org/wiki/File:%EB%AA%85%EB%8F%998%EA%B8%B8_%EA%B1%B0%EB%A6%AC_(2020.03).jpg"
+ },
+ "POI004": {
+  "page": "이태원동",
+  "file": "P00250523_101000597_이태원제1동주민센터.JPG",
+  "credit": "안우석",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:P00250523_101000597_%EC%9D%B4%ED%83%9C%EC%9B%90%EC%A0%9C1%EB%8F%99%EC%A3%BC%EB%AF%BC%EC%84%BC%ED%84%B0.JPG"
+ },
+ "POI005": {
+  "page": "롯데월드",
+  "file": "Khitai7.jpg",
+  "credit": "Khitai (a flickr user)",
+  "license": "CC BY-SA 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Khitai7.jpg"
+ },
+ "POI063": {
+  "page": "노량진",
+  "file": "Hangang_Railway_Bridge,_Seoul,_Korea.jpg",
+  "credit": "Dolmang",
+  "license": "CC BY-SA 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Hangang_Railway_Bridge,_Seoul,_Korea.jpg"
+ },
+ "POI064": {
+  "page": "정동제일교회",
+  "file": "Jeongdong_First_Church.JPG",
+  "credit": "Ryuch",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Jeongdong_First_Church.JPG"
+ },
+ "POI066": {
+  "page": "북촌 한옥마을",
+  "file": "Bukchon_Hanok_Village_북촌_한옥마을_October_1_2020_15.jpg",
+  "credit": "S h y numis",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bukchon_Hanok_Village_%EB%B6%81%EC%B4%8C_%ED%95%9C%EC%98%A5%EB%A7%88%EC%9D%84_October_1_2020_15.jpg"
+ },
+ "POI007": {
+  "page": "홍대 (지역)",
+  "file": "Eoulmadangro_z.jpg",
+  "credit": "Minseong Kim",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Eoulmadangro_z.jpg"
+ },
+ "POI008": {
+  "page": "경복궁",
+  "file": "광화문_월대.jpg",
+  "credit": "서울관광 아카이브",
+  "license": "KOGL Type 1",
+  "source": "https://commons.wikimedia.org/wiki/File:%EA%B4%91%ED%99%94%EB%AC%B8_%EC%9B%94%EB%8C%80.jpg"
+ },
+ "POI009": {
+  "page": "덕수궁",
+  "file": "덕수궁_전경_(2013).jpg",
+  "credit": "문화재청",
+  "license": "KOGL Type 1",
+  "source": "https://commons.wikimedia.org/wiki/File:%EB%8D%95%EC%88%98%EA%B6%81_%EC%A0%84%EA%B2%BD_(2013).jpg"
+ },
+ "POI010": {
+  "page": "보신각",
+  "file": "Bosingak(20240413).jpg",
+  "credit": "YellowTurtle9",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bosingak(20240413).jpg"
+ },
+ "POI011": {
+  "page": "서울 암사동 유적",
+  "file": "Amsadong_IMG_2081.jpg",
+  "credit": "G41rn8",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Amsadong_IMG_2081.jpg"
+ },
+ "POI012": {
+  "page": "창덕궁",
+  "file": "창덕궁_전경_(2012).jpg",
+  "credit": "문화재청",
+  "license": "KOGL Type 1",
+  "source": "https://commons.wikimedia.org/wiki/File:%EC%B0%BD%EB%8D%95%EA%B6%81_%EC%A0%84%EA%B2%BD_(2012).jpg"
+ },
+ "POI013": {
+  "page": "가산디지털단지역",
+  "file": "Gasan_digital_complex_station.jpg",
+  "credit": "ko:User:WaffenSS",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Gasan_digital_complex_station.jpg"
+ },
+ "POI020": {
+  "page": "구로역",
+  "file": "구로역.jpg",
+  "credit": "메이",
+  "license": "CC BY-SA 1.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EA%B5%AC%EB%A1%9C%EC%97%AD.jpg"
+ },
+ "POI033": {
+  "page": "서울역",
+  "file": "Wongwt_首爾火車站_(16942638829).jpg",
+  "credit": "Wei-Te Wong from Taipei City, Taiwan, Republic of China",
+  "license": "CC BY-SA 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Wongwt_%E9%A6%96%E7%88%BE%E7%81%AB%E8%BB%8A%E7%AB%99_(16942638829).jpg"
+ },
+ "POI044": {
+  "page": "목동운동장",
+  "file": "Mokdong_Stadium3.JPG",
+  "credit": "WAKA77",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Mokdong_Stadium3.JPG"
+ },
+ "POI058": {
+  "page": "가락시장",
+  "file": "Garak_Market_Seoul.JPG",
+  "credit": "user:Stegano",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Garak_Market_Seoul.JPG"
+ },
+ "POI059": {
+  "page": "가로수길",
+  "file": "Alexandra_park_avenue.jpg",
+  "credit": "위키미디어 공용",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Alexandra_park_avenue.jpg"
+ },
+ "POI060": {
+  "page": "광장시장",
+  "file": "Gwangjangmarket_mainentrance.jpg",
+  "credit": "Jocelyndurrey",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Gwangjangmarket_mainentrance.jpg"
+ },
+ "POI061": {
+  "page": "김포국제공항",
+  "file": "GMP_domestic.jpg",
+  "credit": "Hajoon0102",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:GMP_domestic.jpg"
+ },
+ "POI068": {
+  "page": "성수동",
+  "file": "P00250601_105307354_성수1가제1동주민센터.JPG",
+  "credit": "안우석",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:P00250601_105307354_%EC%84%B1%EC%88%981%EA%B0%80%EC%A0%9C1%EB%8F%99%EC%A3%BC%EB%AF%BC%EC%84%BC%ED%84%B0.JPG"
+ },
+ "POI071": {
+  "page": "문정로데오거리",
+  "file": "MunJeong_Rodeo_Street.jpg",
+  "credit": "원래 올린이는 한국어 위키백과의 Kiyong2",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:MunJeong_Rodeo_Street.jpg"
+ },
+ "POI072": {
+  "page": "여의도",
+  "file": "Yeouido2025.jpg",
+  "credit": "Kimhs5400",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Yeouido2025.jpg"
+ },
+ "POI073": {
+  "page": "연남동",
+  "file": "Yeonnam-dong_Community_Service_Center_20140524_184843.jpg",
+  "credit": "안우석",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Yeonnam-dong_Community_Service_Center_20140524_184843.jpg"
+ },
+ "POI074": {
+  "page": "타임스퀘어 (서울)",
+  "file": "경방_영등포타임스퀘어_내부로비_2025.jpg",
+  "credit": "Narubaru7",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EA%B2%BD%EB%B0%A9_%EC%98%81%EB%93%B1%ED%8F%AC%ED%83%80%EC%9E%84%EC%8A%A4%ED%80%98%EC%96%B4_%EB%82%B4%EB%B6%80%EB%A1%9C%EB%B9%84_2025.jpg"
+ },
+ "POI076": {
+  "page": "용산동 (서울)",
+  "file": "용산2가동주민센터_20130523_075211.jpg",
+  "credit": "안우석 This photo was taken with iPhone 4S",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EC%9A%A9%EC%82%B02%EA%B0%80%EB%8F%99%EC%A3%BC%EB%AF%BC%EC%84%BC%ED%84%B0_20130523_075211.jpg"
+ },
+ "POI078": {
+  "page": "인사동",
+  "file": "Seoul,_Jongno_District,_Insa-dong,_Insadong-gil.jpg",
+  "credit": "Dr. Thomas Liptak",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Seoul,_Jongno_District,_Insa-dong,_Insadong-gil.jpg"
+ },
+ "POI080": {
+  "page": "청담동",
+  "file": "Cheongdam-dong_Community_Service_Center_20140615_100412.jpg",
+  "credit": "안우석",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Cheongdam-dong_Community_Service_Center_20140615_100412.jpg"
+ },
+ "POI081": {
+  "page": "경동시장",
+  "file": "Korea-Seoul-Gyeongdong_Market-02.jpg",
+  "credit": "Gaël Chardon",
+  "license": "CC BY-SA 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Korea-Seoul-Gyeongdong_Market-02.jpg"
+ },
+ "POI082": {
+  "page": "해방촌",
+  "file": "Seoul_Yongsan_Haebangchon_20250206.jpg",
+  "credit": "서울관광재단",
+  "license": "KOGL Type 1",
+  "source": "https://commons.wikimedia.org/wiki/File:Seoul_Yongsan_Haebangchon_20250206.jpg"
+ },
+ "POI086": {
+  "page": "고척스카이돔",
+  "file": "고척스카이돔.jpg",
+  "credit": "메이",
+  "license": "CC-BY-SA-1.0",
+  "source": "https://ko.wikipedia.org/wiki/%ED%8C%8C%EC%9D%BC:%EA%B3%A0%EC%B2%99%EC%8A%A4%EC%B9%B4%EC%9D%B4%EB%8F%94.jpg"
+ },
+ "POI088": {
+  "page": "광화문광장",
+  "file": "Nightview_of_the_Gwanghwamun_Square_2024.jpg",
+  "credit": "Seoul Tourism Organization",
+  "license": "KOGL Type 1",
+  "source": "https://commons.wikimedia.org/wiki/File:Nightview_of_the_Gwanghwamun_Square_2024.jpg"
+ },
+ "POI089": {
+  "page": "국립중앙박물관",
+  "file": "National_Museum_of_Korea,_Seoul_(2)_(40236586235).jpg",
+  "credit": "Richard Mortel from Riyadh, Saudi Arabia",
+  "license": "CC BY 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:National_Museum_of_Korea,_Seoul_(2)_(40236586235).jpg"
+ },
+ "POI090": {
+  "page": "난지한강공원",
+  "file": "난지한강공원.jpg",
+  "credit": "JKD",
+  "license": "CC BY 2.0 kr",
+  "source": "https://commons.wikimedia.org/wiki/File:%EB%82%9C%EC%A7%80%ED%95%9C%EA%B0%95%EA%B3%B5%EC%9B%90.jpg"
+ },
+ "POI091": {
+  "page": "장충단공원",
+  "file": "Seoul_supyo_gyo_001.jpg",
+  "credit": "원래 올린이는 한국어 위키백과의 Jtm71",
+  "license": "CC BY-SA 2.0 kr",
+  "source": "https://commons.wikimedia.org/wiki/File:Seoul_supyo_gyo_001.jpg"
+ },
+ "POI092": {
+  "page": "노들섬",
+  "file": "Nodeulseom_(14005438206).jpg",
+  "credit": "travel oriented from Seoul, South Korea",
+  "license": "CC BY-SA 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Nodeulseom_(14005438206).jpg"
+ },
+ "POI093": {
+  "page": "뚝섬한강공원",
+  "file": "Ttukseom_Hangang_Park_20260416_6.jpg",
+  "credit": "Motoko C. K.",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Ttukseom_Hangang_Park_20260416_6.jpg"
+ },
+ "POI095": {
+  "page": "반포대교",
+  "file": "반포&잠수.jpg",
+  "credit": "원래 올린이는 한국어 위키백과의 Pectus Solentis",
+  "license": "CC BY-SA 2.0 kr",
+  "source": "https://commons.wikimedia.org/wiki/File:%EB%B0%98%ED%8F%AC%26%EC%9E%A0%EC%88%98.jpg"
+ },
+ "POI096": {
+  "page": "북서울 꿈의숲",
+  "file": "North_Seoul_dream_forest.jpg",
+  "credit": "Sim1992",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:North_Seoul_dream_forest.jpg"
+ },
+ "POI100": {
+  "page": "서울대공원",
+  "file": "20150203서울대공원183.jpg",
+  "credit": "최광모",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:20150203%EC%84%9C%EC%9A%B8%EB%8C%80%EA%B3%B5%EC%9B%90183.jpg"
+ },
+ "POI101": {
+  "page": "서울숲",
+  "file": "Seoul_Forest_서울숲.jpg",
+  "credit": "Christian Bolz",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Seoul_Forest_%EC%84%9C%EC%9A%B8%EC%88%B2.jpg"
+ },
+ "POI102": {
+  "page": "아차산",
+  "file": "AchasanPost.jpg",
+  "credit": "Kang Byeong Kee",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:AchasanPost.jpg"
+ },
+ "POI104": {
+  "page": "서울어린이대공원",
+  "file": "Seoul_Childrens_Grand_Park_Main_Gate.jpg",
+  "credit": "Integral",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Seoul_Childrens_Grand_Park_Main_Gate.jpg"
+ },
+ "POI105": {
+  "page": "여의도공원",
+  "file": "한강여의도공원_광장_2025.jpg",
+  "credit": "Narubaru7",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B0%95%EC%97%AC%EC%9D%98%EB%8F%84%EA%B3%B5%EC%9B%90_%EA%B4%91%EC%9E%A5_2025.jpg"
+ },
+ "POI106": {
+  "page": "월드컵공원",
+  "file": "View_Photo_of_Winter_of_Worldcup_Park.jpg",
+  "credit": "사용자:유민",
+  "license": "CC-BY-SA-3.0",
+  "source": "https://ko.wikipedia.org/wiki/%ED%8C%8C%EC%9D%BC:View_Photo_of_Winter_of_Worldcup_Park.jpg"
+ },
+ "POI107": {
+  "page": "응봉산 (서울)",
+  "file": "서울시지식공유095.JPG",
+  "credit": "서울시",
+  "license": "PD",
+  "source": "https://ko.wikipedia.org/wiki/%ED%8C%8C%EC%9D%BC:%EC%84%9C%EC%9A%B8%EC%8B%9C%EC%A7%80%EC%8B%9D%EA%B3%B5%EC%9C%A0095.JPG"
+ },
+ "POI109": {
+  "page": "서울종합운동장",
+  "file": "Seoul_Sports_Complex.jpg",
+  "credit": "Seoul Institute",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Seoul_Sports_Complex.jpg"
+ },
+ "POI111": {
+  "page": "잠원한강공원",
+  "file": "잠원한강공원_03.jpg",
+  "credit": "Aspere",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EC%9E%A0%EC%9B%90%ED%95%9C%EA%B0%95%EA%B3%B5%EC%9B%90_03.jpg"
+ },
+ "POI112": {
+  "page": "청계산 (경기/서울)",
+  "file": "Maebawi_of_Cheong_gye_Mt_Seoul.JPG",
+  "credit": "위키미디어 공용",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Maebawi_of_Cheong_gye_Mt_Seoul.JPG"
+ },
+ "POI114": {
+  "page": "소공동",
+  "file": "P00250518_081610125_소공동주민센터.JPG",
+  "credit": "안우석",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:P00250518_081610125_%EC%86%8C%EA%B3%B5%EB%8F%99%EC%A3%BC%EB%AF%BC%EC%84%BC%ED%84%B0.JPG"
+ },
+ "POI115": {
+  "page": "남대문시장",
+  "file": "Namdaemun_market(2).jpg",
+  "credit": "Jocelyndurrey",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Namdaemun_market(2).jpg"
+ },
+ "POI116": {
+  "page": "익선동",
+  "file": "View_of_Ikseon-dong_from_National_Tax_Service_Jongno_District_Office.jpg",
+  "credit": "오모군",
+  "license": "CC BY 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:View_of_Ikseon-dong_from_National_Tax_Service_Jongno_District_Office.jpg"
+ },
+ "POI120": {
+  "page": "석촌호수공원",
+  "file": "석촌_호수공원_(1).jpg",
+  "credit": "Jocelyndurrey",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EC%84%9D%EC%B4%8C_%ED%98%B8%EC%88%98%EA%B3%B5%EC%9B%90_(1).jpg"
+ },
+ "POI122": {
+  "page": "신촌역 (경의선)",
+  "file": "Q59840_Sinchon_A02.jpg",
+  "credit": "분당선M",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Q59840_Sinchon_A02.jpg"
+ },
+ "POI123": {
+  "page": "보라매공원",
+  "file": "20240908_보라매공원.jpg",
+  "credit": "Striker9498",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:20240908_%EB%B3%B4%EB%9D%BC%EB%A7%A4%EA%B3%B5%EC%9B%90.jpg"
+ },
+ "POI124": {
+  "page": "서대문독립공원",
+  "file": "서대문독립공원의_모습.jpg",
+  "credit": "유자차",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EC%84%9C%EB%8C%80%EB%AC%B8%EB%8F%85%EB%A6%BD%EA%B3%B5%EC%9B%90%EC%9D%98_%EB%AA%A8%EC%8A%B5.jpg"
+ },
+ "POI125": {
+  "page": "가산디지털단지역",
+  "file": "Gasan_digital_complex_station.jpg",
+  "credit": "ko:User:WaffenSS",
+  "license": "CC BY-SA 3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Gasan_digital_complex_station.jpg"
+ },
+ "POI126": {
+  "page": "여의서로",
+  "file": "여의서로_한강공원측면_2025.jpg",
+  "credit": "Narubaru7",
+  "license": "CC BY 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EC%97%AC%EC%9D%98%EC%84%9C%EB%A1%9C_%ED%95%9C%EA%B0%95%EA%B3%B5%EC%9B%90%EC%B8%A1%EB%A9%B4_2025.jpg"
+ },
+ "POI127": {
+  "page": "올림픽공원 (서울)",
+  "file": "Seoul_Olympic_Park_from_Lotte_World_Tower.jpg",
+  "credit": "Tristan Surtel",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Seoul_Olympic_Park_from_Lotte_World_Tower.jpg"
+ },
+ "POI131": {
+  "page": "숭례문",
+  "file": "서울_숭례문_측면_전경_(2015년).jpg",
+  "credit": "Vichycombo",
+  "license": "CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%EC%84%9C%EC%9A%B8_%EC%88%AD%EB%A1%80%EB%AC%B8_%EC%B8%A1%EB%A9%B4_%EC%A0%84%EA%B2%BD_(2015%EB%85%84).jpg"
+ },
+ "POI083": {
+  "page": "동대문 디자인 플라자",
+  "file": "Dongdaemun_Design_Plaza_at_night,_Seoul,_Korea.jpg",
+  "credit": "Eugene Lim",
+  "license": "CC BY 2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Dongdaemun_Design_Plaza_at_night,_Seoul,_Korea.jpg"
+ }
+}
