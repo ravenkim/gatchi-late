@@ -20,7 +20,8 @@
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",
     "preview": "vite preview --port 4173",
     "preview:offline": "GATCHI_STORE=memory vite preview --port 4173 --host",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deck:pdf": "node scripts/export-deck.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

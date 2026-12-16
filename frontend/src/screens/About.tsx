@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { renderSVG } from "uqr";
 import { Button } from "@/components/ui/button";
 import { Mark } from "@/app/Shell";
-import { Mascot } from "@/app/Mascot";
+import { Mascot, type Pose } from "@/app/Mascot";
 import { ThemePicker } from "@/app/ThemePicker";
 import { cn } from "@/lib/utils";
 import { pct } from "../lib/model";
@@ -38,6 +38,16 @@ const Big = ({ n, label, lit }: { n: ReactNode; label: ReactNode; lit?: boolean 
     <p className="mt-4 text-[32px] text-muted-foreground">{label}</p>
   </div>
 );
+
+// 반디 포즈 6종과 나오는 곳 — docs/design-system.md §2.2
+const POSES: [Pose, string, string][] = [
+  ["wave", "손 흔들기", "대문 · 참여 화면"],
+  ["think", "동전 안고 고민", "사장님 — 모이는 중"],
+  ["cheer", "두 팔 들고 환호", "약속 성립 · 발표 화면"],
+  ["map", "지도 펼쳐 보기", "손님 — 검색 결과 없음"],
+  ["watch", "망원경으로 보기", "서울시 3D 관제"],
+  ["sleep", "불빛 안고 졸기", "빈 화면 · 오프라인"],
+];
 
 const Arrow = () => <ArrowRight className="size-14 shrink-0 text-muted-foreground" aria-hidden />;
 
@@ -85,6 +95,39 @@ function slides(origin: string): Slide[] {
             <Box2 className="flex-1 border-lit glow-lit" icon={<MoonStar />} title="손님에게 켜진 골목만">오늘 밤 갈 곳이 생긴다</Box2>
           </div>
           <p className="text-[32px] text-muted-foreground">먼저 여는 사람이 손해 보지 않으니, 누구나 누를 수 있다.</p>
+        </div>
+      ),
+    },
+    {
+      title: "마스코트",
+      body: (
+        <div className="grid h-full grid-cols-[1fr_1.3fr] items-center gap-16">
+          <div className="flex h-full flex-col justify-between">
+            <Title kicker="마스코트">반딧불이 정령, 반디</Title>
+            <p className="text-[44px] leading-[60px] font-semibold">
+              한 마리 불빛은 작지만<br />
+              <span className="text-lit">여럿이 모이면 밤이 환해져요.</span>
+            </p>
+            <ul className="grid gap-6 text-[28px] leading-[38px] text-muted-foreground">
+              {[
+                ["‘같이 늦게’의 뜻 그대로", "가게 하나하나가 반딧불, 모이면 골목이 켜진다"],
+                ["늘 등불을 든 아이", "앰버색 종이 등불 · 한복풍 저고리 · 빛나는 더듬이"],
+                ["상황마다 다른 몸짓", "한 화면에 하나만, 정보는 가리지 않게"],
+              ].map(([k, v]) => (
+                <li key={k}><b className="block text-[32px] leading-[42px] text-foreground">{k}</b>{v}</li>
+              ))}
+            </ul>
+            <p className="text-[24px] text-muted-foreground">FLUX.1 schnell로 만든 오리지널 · 같은 프롬프트·시드에 포즈만 바꿔 6장</p>
+          </div>
+          <ul className="grid grid-cols-3 gap-6">
+            {POSES.map(([pose, what, where]) => (
+              <li key={pose} className="flex flex-col items-center rounded-[32px] border-2 border-border bg-card px-4 pt-4 pb-6 text-center">
+                <Mascot pose={pose} eager className="size-[230px]" />
+                <p className="mt-2 text-[28px] leading-[36px] font-bold">{what}</p>
+                <p className="mt-1 text-[22px] leading-[30px] text-muted-foreground">{where}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       ),
     },
@@ -199,7 +242,7 @@ function slides(origin: string): Slide[] {
               ["서버", "Vercel Functions (서울 icn1)"],
               ["저장소", "Upstash Redis (무료 등급)"],
               ["마스코트", "FLUX.1 schnell (사내 ComfyUI) → 배경 제거"],
-              ["검증", "Vitest 61개 · 기기 20대 동시 점검"],
+              ["검증", "Vitest 62개 · 기기 20대 동시 · 실제 GPU로 3D 확인"],
             ].map(([k, v]) => (
               <div key={k} className="border-t-2 border-border pt-5">
                 <p className="text-[26px] text-muted-foreground">{k}</p>
