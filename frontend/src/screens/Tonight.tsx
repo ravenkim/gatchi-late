@@ -1,4 +1,5 @@
-// 손님 — "오늘 밤 어디 가지?"  다섯 탭: 오늘 밤 골목 · 핫플 · 축제 · 야경 · 늦게까지
+// 손님 — "오늘 밤 어디 가지?"  다섯 기능 탭(주소 ?tab=): 오늘 밤 골목 · 막차 · 핫플(+늦게까지 상권) · 축제 · 야경
+// 탭 줄은 Shell이 그린다 (src/app/nav.ts)
 // 기획: docs/product-plan.md §5.3 · 화면: docs/design-system.md §8.4
 import { Box, CalendarDays, ChevronRight, Clock, Flame, LocateFixed, Map as MapIcon, MapPin, MoonStar, PartyPopper, Search, Sparkles, Thermometer, TrainFront, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
 import { Dot, Empty, NaverLink, OutLink, Page, Panel } from "@/app/bits";
 import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
@@ -22,65 +22,84 @@ import { search } from "../lib/search";
 import type { POI, ShopView } from "../twin/scene";
 import { Alley3D } from "../ui/Alley3D";
 import { demo, shopById } from "../store";
-import { useSync } from "../sync";
+import { href, useSync } from "../sync";
 import { hotspots, searchHotspots, useArea, useEvents, type CityEvent, type Hotspot, type Live } from "../useCity";
 import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
 import { useWidth } from "../ui/useWidth";
 
-const TABS = [
-  { id: "alley", label: "오늘 밤", icon: MoonStar },
-  { id: "hot", label: "핫플", icon: Flame },
-  { id: "fest", label: "축제", icon: PartyPopper },
-  { id: "night", label: "야경", icon: Sparkles },
-  { id: "late", label: "늦게까지", icon: Clock },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
+type TabId = "alley" | "train" | "hot" | "fest" | "night";
 
-// 탭은 주소에 남긴다: #/tonight?tab=fest&room=K7QX
-function readTab(): TabId {
-  const t = new URLSearchParams(location.hash.split("?")[1] ?? "").get("tab");
-  return TABS.some((x) => x.id === t) ? (t as TabId) : "alley";
-}
-function writeTab(t: TabId) {
-  const [path, q = ""] = location.hash.replace(/^#/, "").split("?");
-  const p = new URLSearchParams(q);
-  if (t === "alley") p.delete("tab");
-  else p.set("tab", t);
-  const s = p.toString();
-  history.replaceState(null, "", `#${path}${s ? `?${s}` : ""}`);
-}
-
-export function Tonight() {
-  const [tab, setTab] = useState<TabId>(readTab);
-  const change = (t: TabId) => {
-    setTab(t);
-    writeTab(t);
+export function Tonight({ tab }: { tab: string | null }) {
+  const sync = useSync();
+  const go = (t: TabId) => {
+    location.hash = href("/tonight", sync.room, t === "alley" ? null : t);
   };
+  // 탭 사이에서 이어지는 것: 지금 시각·가까운 역, 고른 목적지, 3D에 켤 것
+  const nowMs = useMinute();
+  const st = useMemo(() => stationsNow(nowMs), [nowMs]);
+  const [dest, setDest] = useState<string>(() => recentDest()[0] ?? "");
+  const route = useMemo(() => (dest ? routeTo(dest, nowMs, st) : null), [dest, nowMs, st]);
+  const [show, setShow] = useState<Record<ShowKey, boolean>>({ shops: true, subway: true, event: true, night: true });
+  const [stOn, setStOn] = useState<Set<string>>(() => new Set(stationsNow().slice(0, 2).map((x) => x.st.id)));
+  const pickDest = (d: string) => {
+    setDest(d);
+    if (!d) return;
+    saveDest(d);
+    // 갈 수 있는 역 표지판을 3D에 켠다
+    const ids = routeTo(d, nowMs, st)?.routes.map((r) => r.from.st.id) ?? [];
+    if (ids.length) setStOn((cur) => new Set([...cur, ...ids]));
+  };
+  const toggleSt = (id: string) =>
+    setStOn((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  /** 막차 탭 → 그 역 표지판을 켜고 3D로 */
+  const seeIn3D = (id: string) => {
+    setStOn((cur) => new Set([...cur, id]));
+    setShow((cur) => ({ ...cur, subway: true }));
+    go("alley");
+  };
+  const trip: Trip = { nowMs, st, dest, route, show, setShow, stOn, toggleSt };
+
   return (
     <Page>
-      <Tabs value={tab} onValueChange={(v) => change(v as TabId)}>
-        <h1 className="sr-only">오늘 밤</h1>
-        <TabsList className="sticky top-[4.5rem] z-20 mb-5 flex w-full rounded-3xl sm:rounded-full md:self-start bg-card/90 shadow-lg shadow-background/60 backdrop-blur md:static md:w-auto md:shadow-none">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger key={id} value={id} className="h-12 flex-col gap-0.5 rounded-2xl px-1 text-[12px] sm:h-11 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:text-[15px] md:px-5">
-              <Icon className="size-4" aria-hidden />
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="alley"><AlleyTab go={change} /></TabsContent>
-        <TabsContent value="hot"><HotTab /></TabsContent>
-        <TabsContent value="fest"><FestTab /></TabsContent>
-        <TabsContent value="night"><NightTab go={() => change("alley")} /></TabsContent>
-        <TabsContent value="late"><LateTab go={() => change("alley")} /></TabsContent>
-      </Tabs>
+      <h1 className="sr-only">손님 — {tab === "train" ? "막차" : tab === "hot" ? "핫플" : tab === "fest" ? "축제" : tab === "night" ? "야경" : "오늘 밤"}</h1>
+      {tab === "train" ? (
+        <TrainTab trip={trip} onDest={pickDest} seeIn3D={seeIn3D} />
+      ) : tab === "hot" ? (
+        <>
+          <HotTab />
+          <LateTab go={() => go("alley")} />
+        </>
+      ) : tab === "fest" ? (
+        <FestTab />
+      ) : tab === "night" ? (
+        <NightTab go={() => go("alley")} />
+      ) : (
+        <AlleyTab go={go} trip={trip} />
+      )}
     </Page>
   );
 }
 
+type Trip = {
+  nowMs: number;
+  st: StationNow[];
+  dest: string;
+  route: RouteResult | null;
+  show: Record<ShowKey, boolean>;
+  setShow: React.Dispatch<React.SetStateAction<Record<ShowKey, boolean>>>;
+  stOn: Set<string>;
+  toggleSt: (id: string) => void;
+};
+
 // ── 탭 1. 오늘 밤 골목 ────────────────────────────────────────────────────
-function AlleyTab({ go }: { go: (t: TabId) => void }) {
+function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
+  const { nowMs, st, route, show, setShow, stOn } = trip;
   const sync = useSync();
   const live = useLive();
   const pledges = sync.pledges;
@@ -90,30 +109,8 @@ function AlleyTab({ go }: { go: (t: TabId) => void }) {
   const [mapRef, mapW] = useWidth<HTMLDivElement>(720);
   const pendingHours = [...new Set(pledges.flatMap((p) => p.tiers.map((t) => t.until)))].filter((h) => waiting(pledges, now, h).length > 0);
   const [view, setView] = useState<"3d" | "map">("3d");
-  const nowMs = useMinute();
   const { data: evData } = useEvents();
-  const st = useMemo(() => stationsNow(nowMs), [nowMs]);
-  // 목적지별 막차 — 지난번에 고른 목적지가 있으면 그대로
-  const [dest, setDest] = useState<string>(() => recentDest()[0] ?? "");
-  const route = useMemo(() => (dest ? routeTo(dest, nowMs, st) : null), [dest, nowMs, st]);
   const goal = route?.routes[0];
-  const pickDest = (d: string) => {
-    setDest(d);
-    if (!d) return;
-    saveDest(d);
-    // 갈 수 있는 역 표지판을 3D에 켠다
-    const ids = routeTo(d, nowMs, st)?.routes.map((r) => r.from.st.id) ?? [];
-    if (ids.length) setStOn((cur) => new Set([...cur, ...ids]));
-  };
-  // 3D에 보일 것 — 종류별 토글 + 역별 토글(기본: 가까운 두 역)
-  const [show, setShow] = useState<Record<ShowKey, boolean>>({ shops: true, subway: true, event: true, night: true });
-  const [stOn, setStOn] = useState<Set<string>>(() => new Set(stationsNow().slice(0, 2).map((x) => x.st.id)));
-  const toggleSt = (id: string) => setStOn((cur) => {
-    const next = new Set(cur);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
   const pois = useMemo(
     () => tonightPOIs(st.filter((x) => stOn.has(x.st.id)), evData?.events ?? [], nowMs, route).filter((p) => show[p.kind]),
     [st, stOn, evData, nowMs, show, route],
@@ -144,7 +141,7 @@ function AlleyTab({ go }: { go: (t: TabId) => void }) {
             </p>
             <button
               type="button"
-              onClick={() => document.getElementById("h-home")?.scrollIntoView({ block: "start", behavior: "smooth" })}
+              onClick={() => go("train")}
               className="press mt-1 flex min-h-8 items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
             >
               <TrainFront className="size-4 shrink-0" aria-hidden />
@@ -203,8 +200,8 @@ function AlleyTab({ go }: { go: (t: TabId) => void }) {
         )}
       </div>
 
-      {/* 모바일 순서: 3D → 켜진 가게 → 집에 가는 길 → 북촌 지금 / PC: 오른쪽 단에 켜진 가게 + 북촌 지금 */}
-      <div className="contents lg:order-2 lg:col-span-4 lg:row-span-2 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
+      {/* 모바일 순서: 3D → 켜진 가게 → 내 근처 → 북촌 지금 / PC: 오른쪽 단 */}
+      <div className="contents lg:order-2 lg:col-span-4 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
         <div className="order-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         {gs.length === 0 && <Empty title="아직 켜진 골목이 없어요">사장님들이 약속하면 오후 5시에 정해져요</Empty>}
         {gs.map((g) => (
@@ -243,9 +240,6 @@ function AlleyTab({ go }: { go: (t: TabId) => void }) {
         {live && <div className="order-4 min-w-0"><LiveStrip live={live} /></div>}
       </div>
 
-      <div className="order-3 min-w-0 lg:col-span-8">
-        <HomeWay st={st} on={stOn} toggle={view === "3d" && show.subway ? toggleSt : undefined} dest={dest} route={route} onDest={pickDest} />
-      </div>
     </div>
   );
 }
@@ -449,13 +443,23 @@ const SHOW: { key: ShowKey; label: string; dot: string }[] = [
   { key: "night", label: "야경", dot: "bg-[#8fd3ff]" },
 ];
 
-/** 집에 가는 길 — 가까운 역의 방향별 막차 (행선지마다 마지막 열차). toggle이 있으면 역 카드를 눌러 3D 표지판을 켜고 끈다 */
-function HomeWay({ st, on, toggle, dest, route, onDest }: { st: StationNow[]; on: Set<string>; toggle?: (id: string) => void; dest: string; route: RouteResult | null; onDest: (d: string) => void }) {
+// ── 탭 2. 막차 — 목적지까지 막차와 나설 시각, 가까운 역 시간표 ─────────────────────
+function TrainTab({ trip, onDest, seeIn3D }: { trip: Trip; onDest: (d: string) => void; seeIn3D: (id: string) => void }) {
+  return (
+<HomeWay st={trip.st} on={trip.stOn} see={seeIn3D} dest={trip.dest} route={trip.route} onDest={onDest} />
+  );
+}
+
+/** 집에 가는 길 — 가까운 역의 방향별 막차 (행선지마다 마지막 열차). see: 그 역 표지판을 켜고 3D로 */
+function HomeWay({ st, on, see, dest, route, onDest }: { st: StationNow[]; on: Set<string>; see: (id: string) => void; dest: string; route: RouteResult | null; onDest: (d: string) => void }) {
   const best = lastBest(st);
   return (
     <section aria-labelledby="h-home" className="scroll-mt-36 rounded-3xl border border-border bg-card p-5">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="h-home" className="flex items-center gap-2 text-[17px] font-semibold"><TrainFront className="size-4 text-muted-foreground" aria-hidden /> 집에 가는 길</h2>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="h-home" className="flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl"><TrainFront className="size-5 text-lit" aria-hidden /> 집에 가는 막차</h2>
+          <p className="mt-1 text-[15px] text-muted-foreground">목적지를 넣으면 어느 역에서 몇 시에 나서면 되는지 알려 드려요.</p>
+        </div>
         <span className="text-xs text-muted-foreground">{transitSource.split(" · ")[0]}</span>
       </div>
       <DestPicker value={dest} onPick={onDest} />
@@ -471,22 +475,19 @@ function HomeWay({ st, on, toggle, dest, route, onDest }: { st: StationNow[]; on
       ) : null}
       <ul className="grid gap-3 md:grid-cols-3">
         {st.map((s) => (
-          <li key={s.st.id} className={cn("rounded-2xl bg-secondary p-3", toggle && on.has(s.st.id) && "ring-1 ring-foreground/30")}>
+          <li key={s.st.id} className="rounded-2xl bg-secondary p-3">
             <p className="flex items-center gap-2 font-semibold">
               <span className="rounded-md px-1.5 text-[11px] font-bold text-white" style={{ background: LINE_COLOR[s.st.line] }}>{s.st.line}</span>
               {s.st.name}역
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">걸어서 {s.walk}분</span>
             </p>
-            {toggle && (
-              <button
-                type="button"
-                aria-pressed={on.has(s.st.id)}
-                onClick={() => toggle(s.st.id)}
-                className={cn("press mt-2 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold", on.has(s.st.id) ? "border-foreground/30 bg-background/60" : "border-border text-muted-foreground")}
-              >
-                <Box className="size-3.5" aria-hidden /> {on.has(s.st.id) ? "3D에 표시 중" : "3D에 표시"}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => see(s.st.id)}
+              className="press mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+            >
+              <Box className="size-3.5" aria-hidden /> 3D 골목에서 보기{on.has(s.st.id) && <span className="sr-only"> (표시 중)</span>}
+            </button>
             {s.dirs.map((d) => (
               <p key={d.name} className="mt-1.5 text-sm leading-snug">
                 <span className="text-muted-foreground">{d.name}</span>{" "}

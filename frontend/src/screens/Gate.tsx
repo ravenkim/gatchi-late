@@ -1,21 +1,17 @@
-// 대문 — 누가 쓰는지 고르는 세 개의 문 + 관제 · 발표 소개
-import { ArrowRight, Landmark, MoonStar, Presentation, Radar, Store } from "lucide-react";
+// 대문 — 기능 지도: 역할 세 문 안에 그 역할의 기능 탭을 칩으로 다 보여 준다 + 발표 소개
+// 메뉴 지도는 src/app/nav.ts 한 곳
+import { ArrowRight, Presentation } from "lucide-react";
 import type { CSSProperties } from "react";
 import Aurora from "@/components/Aurora";
 import BlurText from "@/components/BlurText";
 import CountUp from "@/components/CountUp";
 import SpotlightCard from "@/components/SpotlightCard";
 import { Mascot } from "@/app/Mascot";
+import { ROLES } from "@/app/nav";
 import { resolve } from "@/lib/match";
 import { demo } from "@/store";
 import { href, useSync } from "@/sync";
 import { useReducedMotion, useTheme } from "@/theme";
-
-const DOORS = [
-  { path: "/owner", icon: Store, who: "사장님", line: "같이 열면 남는지 보고 약속" },
-  { path: "/tonight", icon: MoonStar, who: "손님", line: "핫플 · 축제 · 늦게 여는 곳" },
-  { path: "/seoul", icon: Landmark, who: "서울시", line: "닫히는 골목 찾기" },
-] as const;
 
 const cardVars = { "--spotlight-card-surface": "var(--card)", "--spotlight-card-border": "var(--border)", "--spotlight-card-shadow": "none" } as CSSProperties;
 
@@ -33,7 +29,7 @@ export function Gate({ room }: { room: string | null }) {
         </div>
       )}
 
-      <section className="relative mx-auto max-w-6xl px-4 pt-14 pb-10 md:px-6 md:pt-24 md:pb-14">
+      <section className="relative mx-auto max-w-6xl px-4 pt-14 pb-10 md:px-6 md:pt-16 md:pb-12">
         <Mascot pose="wave" eager className="enter-3 absolute top-6 right-2 w-28 drop-shadow-[0_0_32px_var(--lit-soft)] sm:w-36 md:top-14 md:right-6 md:w-56" />
         <p className="enter inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-sm font-medium text-muted-foreground backdrop-blur">
           <span className="relative flex size-2" aria-hidden>
@@ -54,39 +50,50 @@ export function Gate({ room }: { room: string | null }) {
         </p>
       </section>
 
-      <section aria-label="누구세요?" className="mx-auto grid max-w-6xl gap-3 px-4 md:grid-cols-3 md:gap-4 md:px-6">
-        {DOORS.map(({ path, icon: Icon, who, line }, i) => (
-          <a key={path} href={href(path, room)} className={`lift group block rounded-3xl focus-visible:outline-offset-4 enter${i ? `-${Math.min(i + 1, 3)}` : ""}`} aria-label={`${who} — ${line}`}>
-            <SpotlightCard spotlightColor="var(--lit)" intensity={0.22} theme={theme.light ? "light" : "dark"} className="h-full border-0 p-5 md:p-7" style={cardVars}>
-              <div className="flex items-center gap-4 md:block">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-lit transition-colors group-hover:bg-lit group-hover:text-lit-foreground md:size-14">
-                  <Icon className="size-6 md:size-7" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1 md:mt-12 md:block">
-                  <span className="block text-xl font-bold tracking-tight md:text-2xl">{who}</span>
-                  <span className="mt-0.5 block text-[15px] text-muted-foreground">{line}</span>
-                </span>
-                <ArrowRight className="size-5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-[3px] group-hover:text-foreground md:absolute md:top-7 md:right-7" aria-hidden />
-              </div>
-            </SpotlightCard>
-          </a>
+      <section aria-label="누가 쓰나 — 할 수 있는 것" className="mx-auto grid max-w-6xl gap-3 px-4 md:gap-4 md:px-6 lg:grid-cols-3">
+        {ROLES.map((r, i) => (
+          <SpotlightCard
+            key={r.key}
+            spotlightColor="var(--lit)"
+            intensity={0.22}
+            theme={theme.light ? "light" : "dark"}
+            className={`h-full border-0 p-5 md:p-6 enter${i ? `-${Math.min(i + 1, 3)}` : ""}`}
+            style={cardVars}
+          >
+            <a href={href(r.path, room)} className="press group -m-2 flex items-center gap-4 rounded-2xl p-2 focus-visible:outline-offset-2">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-lit transition-colors group-hover:bg-lit group-hover:text-lit-foreground">
+                <r.icon className="size-6" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xl font-bold tracking-tight md:text-2xl">{r.label}</span>
+                <span className="mt-0.5 block text-[15px] text-muted-foreground">{r.line}</span>
+              </span>
+              <ArrowRight className="size-5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-[3px] group-hover:text-foreground" aria-hidden />
+            </a>
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label={`${r.label} 기능`}>
+              {r.tabs.map((t) => (
+                <li key={t.label}>
+                  <a
+                    href={href(t.path, room, t.id)}
+                    title={t.hint}
+                    className="press flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/40 px-3.5 text-sm font-semibold hover:border-foreground/30 hover:bg-accent"
+                  >
+                    <t.icon className="size-4 text-muted-foreground" aria-hidden />
+                    {t.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </SpotlightCard>
         ))}
       </section>
 
-      <section aria-label="더 보기" className="mx-auto mt-3 grid max-w-6xl gap-3 px-4 sm:grid-cols-2 md:mt-4 md:gap-4 md:px-6">
-        <a href={href("/twin", room)} className="lift press flex min-h-16 items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4 hover:border-foreground/30">
-          <Radar className="size-6 text-lit" aria-hidden />
-          <span className="flex-1">
-            <span className="block font-semibold">3D 관제</span>
-            <span className="block text-sm text-muted-foreground">삼청로 디지털 트윈</span>
-          </span>
-          <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
-        </a>
+      <section aria-label="더 보기" className="mx-auto mt-3 max-w-6xl px-4 md:mt-4 md:px-6">
         <a href="#/about" className="lift press flex min-h-16 items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4 hover:border-foreground/30">
           <Presentation className="size-6 text-lit" aria-hidden />
           <span className="flex-1">
             <span className="block font-semibold">서비스 소개</span>
-            <span className="block text-sm text-muted-foreground">데이터 · 구성 · 기술 — 발표 슬라이드</span>
+            <span className="block text-sm text-muted-foreground">문제 · 해결 · 마스코트 · 데이터 · 사업성 — 발표 슬라이드</span>
           </span>
           <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
         </a>

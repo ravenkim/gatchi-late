@@ -135,11 +135,11 @@ function slides(origin: string): Slide[] {
       title: "세 사용자",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="누가 쓰나">한 서비스, 세 개의 문</Title>
+          <Title kicker="누가 쓰나">한 서비스, 세 개의 문 — 문마다 기능 탭</Title>
           <div className="grid grid-cols-3 gap-8">
-            <Box2 icon={<Store />} title="사장님">같이 열면 얼마 남는지 · 오늘 근처 행사 보고 약속 · 폰</Box2>
-            <Box2 icon={<MoonStar />} title="손님">켜진 골목 3D · 목적지까지 막차 · 내 근처 행사·야경·핫플</Box2>
-            <Box2 icon={<Landmark />} title="서울시">닫히는 골목 찾기 · 3D 디지털 트윈 관제</Box2>
+            <Box2 icon={<Store />} title="사장님">약속하기 · 근처 행사 · 우리 골목 · 계산 근거</Box2>
+            <Box2 icon={<MoonStar />} title="손님">오늘 밤 3D · 막차 · 핫플 · 축제 · 야경</Box2>
+            <Box2 icon={<Landmark />} title="서울시">닫히는 골목 · 3D 관제(디지털 트윈)</Box2>
           </div>
           <p className="text-[28px] text-muted-foreground">모바일·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
         </div>
@@ -242,7 +242,7 @@ function slides(origin: string): Slide[] {
               ["서버", "Vercel Functions (서울 icn1)"],
               ["저장소", "Upstash Redis (무료 등급)"],
               ["마스코트", "FLUX.1 schnell (사내 ComfyUI) → 배경 제거"],
-              ["검증", "Vitest 62개 · 기기 20대 동시 · 실제 GPU로 3D 확인"],
+              ["검증", "Vitest 65개 · 기기 20대 동시 · 실제 GPU로 3D 확인"],
             ].map(([k, v]) => (
               <div key={k} className="border-t-2 border-border pt-5">
                 <p className="text-[26px] text-muted-foreground">{k}</p>

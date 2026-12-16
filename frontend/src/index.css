@@ -318,3 +318,9 @@ h1, h2, h3 { text-wrap: balance; }
 .mascot { filter: drop-shadow(0 6px 22px color-mix(in oklab, var(--lit) 30%, transparent)); }
 [data-theme="day"] .mascot { filter: drop-shadow(0 8px 16px rgb(60 40 20 / 0.14)); }
 [data-theme="contrast"] .mascot { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+
+/* 기능 탭 줄 — 모바일에서 가로로 밀리되 막대는 숨긴다 */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}

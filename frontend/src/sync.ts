@@ -27,14 +27,27 @@ const CLIENT_KEY = "gatchi-late-client";
 export const seedPledges: RoomPledge[] = demo.pledges.map((p, i) => ({ shop: p.shop, tiers: [{ until: p.until, minShops: p.minShops }], by: "seed", at: i }));
 
 // ── 주소 ───────────────────────────────────────────────────────────────
-export type Route = { path: string; room: string | null };
+export type Route = { path: string; room: string | null; tab: string | null };
 export function parseHash(hash: string): Route {
   const h = hash.replace(/^#/, "") || "/";
   const [path, q = ""] = h.split("?");
-  const room = new URLSearchParams(q).get("room");
-  return { path: path || "/", room: room && /^[A-HJ-NP-Z2-9]{4}$/.test(room.toUpperCase()) ? room.toUpperCase() : null };
+  const sp = new URLSearchParams(q);
+  const room = sp.get("room");
+  const tab = sp.get("tab");
+  return {
+    path: path || "/",
+    room: room && /^[A-HJ-NP-Z2-9]{4}$/.test(room.toUpperCase()) ? room.toUpperCase() : null,
+    tab: tab && /^[a-z]{2,10}$/.test(tab) ? tab : null,
+  };
 }
-export const href = (path: string, room: string | null) => `#${path}${room ? `?room=${room}` : ""}`;
+/** 화면 주소 — 기능 탭(tab)과 방(room)을 붙인다. #/tonight?tab=train&room=K7QX */
+export function href(path: string, room: string | null, tab?: string | null): string {
+  const q = new URLSearchParams();
+  if (tab) q.set("tab", tab);
+  if (room) q.set("room", room);
+  const s = q.toString();
+  return `#${path}${s ? `?${s}` : ""}`;
+}
 
 // ── 기기 ID ────────────────────────────────────────────────────────────
 export function clientId(): string {

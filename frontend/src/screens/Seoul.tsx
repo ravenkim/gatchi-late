@@ -1,5 +1,5 @@
 // 서울시·자치구 — "어느 골목이 사람은 남는데 가게가 닫히나?"
-import { ArrowRight, Download, Landmark, Radar } from "lucide-react";
+import { ArrowRight, Download, Landmark } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,9 +37,6 @@ export function Seoul() {
         sub={<>사람은 남는데 매출은 절반도 안 남는 곳 <span className="font-semibold text-lit tabular-nums">{S.closed}곳</span></>}
         right={
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <a href="#/twin"><Radar className="size-4" aria-hidden /> 3D 관제</a>
-            </Button>
             <Button onClick={csv}>
               <Download className="size-4" aria-hidden /> CSV
             </Button>

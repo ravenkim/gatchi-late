@@ -324,7 +324,7 @@ export function Twin() {
 
   if (state === "nogl")
     return (
-      <div className="grid h-[calc(100dvh-56px)] w-full place-items-center bg-background p-6 text-foreground">
+      <div className="grid h-[calc(100dvh-102px)] w-full place-items-center bg-background p-6 text-foreground">
         <div className={cn(GLASS, "max-w-sm p-6 text-center")}>
           <Building className="mx-auto mb-3 size-8 text-muted-foreground" aria-hidden="true" />
           <p className="text-base font-semibold">3D를 지원하지 않는 기기예요</p>
@@ -346,7 +346,7 @@ export function Twin() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div ref={rootRef} className="relative h-[calc(100dvh-56px)] w-full overflow-hidden bg-background text-foreground [&:fullscreen]:h-dvh">
+      <div ref={rootRef} className="relative h-[calc(100dvh-102px)] w-full overflow-hidden bg-background text-foreground [&:fullscreen]:h-dvh">
         {/* 3D */}
         <div ref={mapRef} role="application" aria-label={summary} tabIndex={0} className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" />
         {state === "loading" && (

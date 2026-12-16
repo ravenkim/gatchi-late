@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { tabOf } from "./app/nav";
 import { Shell } from "./app/Shell";
 import { Gate } from "./screens/Gate";
 import { Join } from "./screens/Join";
@@ -63,7 +64,7 @@ function Loading() {
 }
 
 function App() {
-  const { path, room } = useRoute();
+  const { path, room, tab } = useRoute();
   useEffect(() => {
     document.title = TITLES[path] ?? TITLES["/"];
   }, [path]);
@@ -77,8 +78,8 @@ function App() {
     );
 
   const page =
-    path === "/owner" ? <Merchant />
-    : path === "/tonight" ? <Tonight />
+    path === "/owner" ? <Merchant tab={tabOf(path, tab)} />
+    : path === "/tonight" ? <Tonight tab={tabOf(path, tab)} />
     : path === "/seoul" ? <Seoul />
     : path === "/join" ? <Join />
     : path === "/twin" ? (
@@ -89,7 +90,7 @@ function App() {
     : <Gate room={room} />;
 
   return (
-    <Shell path={path} room={room} bare={path === "/twin"}>
+    <Shell path={path} tab={tab} room={room} bare={path === "/twin"}>
       {page}
     </Shell>
   );
