@@ -106,7 +106,7 @@ function slides(origin: string): Slide[] {
       title: "데이터",
       body: (
         <div className="flex h-full flex-col gap-10">
-          <Title kicker="데이터">서울 열린데이터광장 6종 + 3D·사진 데이터</Title>
+          <Title kicker="데이터">서울 열린데이터광장 7종 + 3D·사진 데이터</Title>
           <table className="w-full text-[28px] leading-[40px]">
             <thead className="text-left text-[24px] text-muted-foreground">
               <tr><th className="pb-4 font-medium">데이터</th><th className="pb-4 font-medium">어디에</th><th className="pb-4 font-medium">주기</th></tr>
@@ -117,6 +117,7 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
               <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 사장님 &lsquo;근처 행사라 늦게 열 이유&rsquo;</td><td className="text-muted-foreground">30분</td></tr>
               <tr><td className="font-semibold">야경명소 정보 (51곳)</td><td>손님 야경 탭 · 야경→행사→골목 코스</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold">지하철 막차 · 역사마스터</td><td>손님 3D 역 표지판 · 집에 가는 길</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold">생활인구 (250m)</td><td>실증 KPI — 성립한 밤 vs 아닌 밤</td><td className="text-muted-foreground">실증</td></tr>
               <tr><td className="font-semibold">+ 3D·사진 데이터 4종</td><td>건물·지형·도로·장소 사진 — 다음 장</td><td className="text-muted-foreground">빌드</td></tr>
             </tbody>

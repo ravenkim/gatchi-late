@@ -69,8 +69,30 @@ export type TwinScene = {
   setOrbit(on: boolean): void;
   /** 오른쪽 패널이 가리는 폭(px) — 장면 중심을 그만큼 왼쪽으로 */
   setInset(px: number): void;
+  /** 골목 밖 지하철역·행사·야경명소 — 받침대 안이면 제자리, 밖이면 그 방향 가장자리에 표지판으로 */
+  setPOIs(pois: POI[]): void;
+  /** 끄면 드래그·확대를 받지 않아 페이지 스크롤이 지나간다 (손님 화면 모바일) */
+  setInteractive(on: boolean): void;
   destroy(): void;
 };
+
+export type POI = {
+  id: string;
+  kind: "subway" | "event" | "night";
+  lat: number;
+  lon: number;
+  /** 굵은 첫 줄 — 예: "안국역" */
+  title: string;
+  /** 작은 줄들 — 예: ["막차 00:56 독립문행", "대화행 23:52 · 오금행 00:01"] */
+  lines: string[];
+  /** 앞에 붙는 작은 딱지 — 예: "3호선", "공연" */
+  tag?: string;
+  /** 딱지·기둥 색 (#rrggbb). 없으면 종류별 기본색 */
+  color?: string;
+  /** 골목 가운데에서 거리(m) — 표지판에 "남쪽 1.0km"로 */
+  dist?: number;
+};
+const POI_COLOR: Record<POI["kind"], string> = { subway: "#3aa0ff", event: "#ff5fa2", night: "#8fd3ff" };
 
 type Opts = {
   credits: HTMLElement;
@@ -798,6 +820,122 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     fireflies.visible = layers.fireflies;
   }
 
+  // ── 주변: 지하철역·행사·야경명소 ──
+  // 받침대 안에 있으면 제자리에 기둥, 밖이면 골목 가운데에서 그 방향으로 가장자리에 표지판을 세운다.
+  // 같은 자리에 겹치는 것(같은 박물관의 전시 둘 등)은 한 표지판에 줄로 합친다.
+  const poiGroup = new Group();
+  scene.add(poiGroup);
+  const poiCards: HTMLElement[] = [];
+  const COMPASS = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+  const compass = (x: number, n: number) => COMPASS[Math.round(((Math.atan2(x, n) * 180) / Math.PI + 360) / 45) % 8];
+  const km = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`);
+  function styleCard(el: HTMLElement) {
+    const t = theme;
+    const bg = t ? t.background : ([14, 13, 12, 255] as RGBA);
+    const fg = t ? t.foreground : ([250, 250, 249, 255] as RGBA);
+    const bd = t ? t.border : ([46, 43, 40, 255] as RGBA);
+    Object.assign(el.style, {
+      background: `rgba(${bg.slice(0, 3).join(",")},0.86)`,
+      color: `rgb(${fg.slice(0, 3).join(",")})`,
+      border: `1px solid rgb(${bd.slice(0, 3).join(",")})`,
+    });
+  }
+  function setPOIs(pois: POI[]) {
+    for (const c of [...poiGroup.children]) {
+      poiGroup.remove(c); // CSS2DObject는 빠질 때 DOM도 치운다
+      c.traverse((o) => {
+        const m = o as Mesh;
+        m.geometry?.dispose();
+        (m.material as MeshBasicMaterial | undefined)?.dispose?.();
+      });
+    }
+    poiCards.length = 0;
+    const EDGE_X = W / 2 - 5, EDGE_N = D / 2 - 5;
+    type Spot = { x: number; n: number; edge: boolean; items: POI[] };
+    const spots: Spot[] = [];
+    for (const p of pois) {
+      let x = toX(p.lon), n = toN(p.lat);
+      const edge = Math.abs(x) > EDGE_X || Math.abs(n) > EDGE_N;
+      if (edge) {
+        const k = Math.min(EDGE_X / Math.max(1e-6, Math.abs(x)), EDGE_N / Math.max(1e-6, Math.abs(n)));
+        x *= k;
+        n *= k;
+      }
+      // 가장자리 표지판은 넓게 합친다 (남쪽 역·행사가 한 변에 몰린다)
+      const near = spots.find((sp) => sp.edge === edge && Math.hypot(sp.x - x, sp.n - n) < (edge ? 110 : 22));
+      if (near) near.items.push(p);
+      else spots.push({ x, n, edge, items: [p] });
+    }
+    for (const sp of spots) {
+      const first = sp.items[0];
+      const col = new Color(first.color ?? POI_COLOR[first.kind]);
+      const y0 = ground(sp.x, sp.n);
+      const H = sp.edge ? 34 : 44;
+      const g = new Group();
+      const pole = new Mesh(new CylinderGeometry(0.7, 0.7, H, 6), new MeshBasicMaterial({ color: col.clone().multiplyScalar(0.8), toneMapped: false }));
+      pole.position.set(sp.x, y0 + H / 2, -sp.n);
+      const head = new Mesh(new SphereGeometry(sp.edge ? 3.4 : 3, 16, 12), new MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false }));
+      head.position.set(sp.x, y0 + H, -sp.n);
+      const base = new Mesh(new RingGeometry(4, 6.5, 28), new MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: DoubleSide, depthWrite: false, toneMapped: false }));
+      base.rotation.x = -Math.PI / 2;
+      base.position.set(sp.x, y0 + 0.4, -sp.n);
+      g.add(pole, head, base);
+
+      const card = document.createElement("div");
+      Object.assign(card.style, {
+        font: "500 11px/1.35 'Pretendard Variable', Pretendard, system-ui, sans-serif",
+        padding: "5px 8px",
+        borderRadius: "10px",
+        maxWidth: mobile ? "150px" : "190px",
+        transform: "translateY(-58%)",
+        boxShadow: "0 4px 14px rgba(0,0,0,0.25)",
+        pointerEvents: "none",
+      });
+      styleCard(card);
+      for (const [i, p] of sp.items.slice(0, 4).entries()) {
+        const row = document.createElement("div");
+        if (i) Object.assign(row.style, { marginTop: "4px", paddingTop: "4px", borderTop: "1px solid rgba(128,128,128,0.25)" });
+        const head = document.createElement("div");
+        Object.assign(head.style, { display: "flex", alignItems: "center", gap: "5px", fontWeight: "700", fontSize: "12px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+        if (p.tag) {
+          const tag = document.createElement("span");
+          tag.textContent = p.tag;
+          Object.assign(tag.style, { background: p.color ?? POI_COLOR[p.kind], color: "#fff", borderRadius: "6px", padding: "0 5px", fontSize: "10px", flexShrink: "0" });
+          head.append(tag);
+        }
+        const name = document.createElement("span");
+        Object.assign(name.style, { overflow: "hidden", textOverflow: "ellipsis" });
+        name.textContent = p.title;
+        head.append(name);
+        row.append(head);
+        for (const l of p.lines) {
+          const d = document.createElement("div");
+          d.textContent = l;
+          Object.assign(d.style, { opacity: "0.82", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+          row.append(d);
+        }
+        card.append(row);
+      }
+      if (sp.items.length > 4) {
+        const more = document.createElement("div");
+        more.textContent = `외 ${sp.items.length - 4}곳`;
+        more.style.opacity = "0.7";
+        card.append(more);
+      }
+      if (sp.edge && first.dist !== undefined) {
+        const dir = document.createElement("div");
+        dir.textContent = `→ ${compass(toX(first.lon), toN(first.lat))}쪽 ${km(first.dist)}`;
+        Object.assign(dir.style, { marginTop: "3px", fontSize: "10px", fontWeight: "700", color: first.color ?? POI_COLOR[first.kind] });
+        card.append(dir);
+      }
+      poiCards.push(card);
+      const o = new CSS2DObject(card);
+      o.position.set(sp.x, y0 + H + 6, -sp.n);
+      g.add(o);
+      poiGroup.add(g);
+    }
+  }
+
   // ── 카메라 ──
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -975,6 +1113,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       litColor = rgb(t.lit);
       applyMood();
       applyShops();
+      poiCards.forEach(styleCard);
     },
     setShops(v, h) {
       const hourChanged = h !== hour;
@@ -998,6 +1137,11 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       if (px === inset) return;
       inset = px;
       resize();
+    },
+    setPOIs,
+    setInteractive(on) {
+      controls.enabled = on;
+      renderer.domElement.style.touchAction = on ? "none" : "auto";
     },
     destroy() {
       if (destroyed) return;

@@ -1,6 +1,6 @@
 // 손님 — "오늘 밤 어디 가지?"  다섯 탭: 오늘 밤 골목 · 핫플 · 축제 · 야경 · 늦게까지
 // 기획: docs/product-plan.md §5.3 · 화면: docs/design-system.md §8.4
-import { CalendarDays, ChevronRight, Clock, Flame, MapPin, MoonStar, PartyPopper, Search, Sparkles, Thermometer, TrainFront, Users, X } from "lucide-react";
+import { Box, CalendarDays, ChevronRight, Clock, Flame, Map as MapIcon, MapPin, MoonStar, PartyPopper, Search, Sparkles, Thermometer, TrainFront, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,10 @@ import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
 import { cn } from "@/lib/utils";
 import { groups, openAtLeast, resolve, waiting } from "../lib/match";
 import { hourLabel, pct } from "../lib/model";
-import { distLabel, isEvening, lateSpot, nearbyEvents, nearbySpots, nightSource, walkMin, type NightSpot } from "../lib/nearby";
+import { distLabel, isEvening, latestHour, latestHourOn, lateSpot, nearbyEvents, nearbySpots, nightSource, walkMin, type NightSpot } from "../lib/nearby";
+import { clock, leftLabel, LINE_COLOR, stationsNow, transitSource, type StationNow } from "../lib/transit";
+import type { POI, ShopView } from "../twin/scene";
+import { Alley3D } from "../ui/Alley3D";
 import { demo, shopById } from "../store";
 import { useSync } from "../sync";
 import { hotspots, searchHotspots, useArea, useEvents, type CityEvent, type Hotspot, type Live } from "../useCity";
@@ -83,6 +86,25 @@ function AlleyTab() {
   const [selected, setSelected] = useState<string | null>(null);
   const [mapRef, mapW] = useWidth<HTMLDivElement>(720);
   const pendingHours = [...new Set(pledges.flatMap((p) => p.tiers.map((t) => t.until)))].filter((h) => waiting(pledges, now, h).length > 0);
+  const [view, setView] = useState<"3d" | "map">("3d");
+  const nowMs = useMinute();
+  const { data: evData } = useEvents();
+  const st = useMemo(() => stationsNow(nowMs), [nowMs]);
+  const pois = useMemo(() => tonightPOIs(st, evData?.events ?? [], nowMs), [st, evData, nowMs]);
+  const views = useMemo(() => {
+    const pledged = new Set(pledges.map((p) => p.shop));
+    const m = new Map<string, ShopView>();
+    for (const s of demo.alley.shops) {
+      const u = now.get(s.id);
+      m.set(s.id, u !== undefined ? { status: "lit", until: u } : { status: pledged.has(s.id) ? "waiting" : "none" });
+    }
+    return m;
+  }, [now, pledges]);
+  const map2d = (
+    <div ref={mapRef} className="rounded-3xl border border-border bg-card p-2">
+      <AlleyMap result={now} width={mapW - 16} height={mapW < 500 ? Math.round(mapW * 1.05) : 460} focus={pledges.map((p) => p.shop)} selected={selected} />
+    </div>
+  );
 
   return (
     <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
@@ -91,15 +113,36 @@ function AlleyTab() {
           <p className="text-2xl font-bold tracking-tight md:text-[28px]" aria-live="polite">
             삼청동 <span className="text-lit tabular-nums">{now.size}곳</span> 켜짐
           </p>
-          <span className="text-sm text-muted-foreground">{sync.room && !sync.locked ? "오후 5시 확정 전" : "확정"}</span>
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            {sync.room && !sync.locked ? "오후 5시 확정 전" : "확정"}
+            <span className="flex rounded-full border border-border p-0.5" role="group" aria-label="보기">
+              <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")} className={cn("flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold", view === "3d" ? "bg-foreground text-background" : "text-muted-foreground")}>
+                <Box className="size-3.5" aria-hidden /> 3D
+              </button>
+              <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")} className={cn("flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold", view === "map" ? "bg-foreground text-background" : "text-muted-foreground")}>
+                <MapIcon className="size-3.5" aria-hidden /> 지도
+              </button>
+            </span>
+          </span>
         </div>
-        <div ref={mapRef} className="rounded-3xl border border-border bg-card p-2">
-          <AlleyMap result={now} width={mapW - 16} height={mapW < 500 ? Math.round(mapW * 1.05) : 460} focus={pledges.map((p) => p.shop)} selected={selected} />
-        </div>
-        <p className="mt-2 flex gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><Dot className="bg-lit" />같이 늦게</span>
-          <span className="flex items-center gap-1.5"><Dot className="bg-dot" />그 밖의 음식점</span>
+        {view === "3d" ? (
+          <Alley3D views={views} pois={pois} selected={selected} onPick={setSelected} className="h-[440px] md:h-[520px]" fallback={map2d} />
+        ) : (
+          map2d
+        )}
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><Dot className="bg-lit" />같이 늦게 (빛기둥 높이 = 마감)</span>
+          {view === "3d" ? (
+            <>
+              <span className="flex items-center gap-1.5"><Dot className="bg-[#ef7c1c]" />지하철 막차</span>
+              <span className="flex items-center gap-1.5"><Dot className="bg-[#ff5fa2]" />오늘 행사</span>
+              <span className="flex items-center gap-1.5"><Dot className="bg-[#8fd3ff]" />야경</span>
+            </>
+          ) : (
+            <span className="flex items-center gap-1.5"><Dot className="bg-dot" />그 밖의 음식점</span>
+          )}
         </p>
+        <HomeWay st={st} />
       </div>
 
       <div className="grid gap-4 lg:col-span-4">
@@ -138,6 +181,92 @@ function AlleyTab() {
         ))}
       </div>
     </div>
+  );
+}
+
+const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+
+/** 1분마다 바뀌는 지금 시각 (막차까지 남은 시간) */
+function useMinute() {
+  const [t, setT] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setT(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return t;
+}
+
+/** 3D에 띄울 것: 가까운 지하철역 막차 · 오늘 저녁 행사 · 밤에도 열린 야경명소 */
+function tonightPOIs(st: StationNow[], events: CityEvent[], ms: number): POI[] {
+  const out: POI[] = [];
+  // 3D 카드는 한 줄씩만 — 자세한 시간표는 아래 '집에 가는 길'
+  for (const s of st.slice(0, 2)) {
+    out.push({
+      id: `st-${s.st.id}`,
+      kind: "subway",
+      lat: s.st.lat,
+      lon: s.st.lon,
+      title: `${s.st.name}역`,
+      tag: s.st.line,
+      color: LINE_COLOR[s.st.line],
+      dist: s.m,
+      lines: [s.latest ? `막차 ${clock(s.latest.t)}${s.latest.left <= 300 ? ` · ${leftLabel(s.latest.left)} 남음` : ` ${s.latest.dest}행`}` : "오늘 막차 끝"],
+    });
+  }
+  const dow = new Date(ms + 9 * 3600_000).getUTCDay();
+  const ev = nearbyEvents(events, undefined, 1500, dow);
+  const pick = ev.filter((x) => isEvening(x.item, dow) || x.item.festival).slice(0, 2);
+  for (const { item: e, m } of pick.length ? pick : ev.slice(0, 1)) {
+    const end = latestHourOn(e.time, dow);
+    out.push({ id: `ev-${e.id}`, kind: "event", lat: e.lat!, lon: e.lon!, title: e.title.replace(/^\[[^\]]*\]\s*/, ""), tag: e.festival ? "축제" : e.cat.split(/[-/]/)[0], dist: m, lines: [end ? `${e.place.split(/\s/)[0]} · ~${hhmm(end)}` : e.place] });
+  }
+  for (const { item: n, m } of nearbySpots(undefined, 2000).filter((x) => lateSpot(x.item)).slice(0, 1)) {
+    const end = latestHour(n.hours);
+    out.push({ id: `nv-${n.id}`, kind: "night", lat: n.lat, lon: n.lon, title: n.name, tag: "야경", dist: m, lines: [end ? `~${hhmm(end)}` : n.hours.slice(0, 14)] });
+  }
+  return out;
+}
+
+/** 집에 가는 길 — 가까운 역의 방향별 막차 (행선지마다 마지막 열차) */
+function HomeWay({ st }: { st: StationNow[] }) {
+  const best = st.filter((s) => s.latest).sort((a, b) => b.latest!.left - a.latest!.left)[0];
+  return (
+    <section aria-labelledby="h-home" className="mt-4 rounded-3xl border border-border bg-card p-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="h-home" className="flex items-center gap-2 text-[17px] font-semibold"><TrainFront className="size-4 text-muted-foreground" aria-hidden /> 집에 가는 길</h2>
+        <span className="text-xs text-muted-foreground">{transitSource.split(" · ")[0]}</span>
+      </div>
+      {best ? (
+        <p className="mb-3 text-[15px]">
+          가장 늦게 타는 막차 <b className="text-lit tabular-nums">{clock(best.latest!.t)}</b> — {best.st.name}역 {best.latest!.dest}행
+          {best.latest!.left <= 300 && <span className="text-muted-foreground"> · {leftLabel(best.latest!.left)} 남음</span>}
+        </p>
+      ) : (
+        <p className="mb-3 text-[15px]">오늘 막차가 모두 끝났어요 — 심야버스·택시를 이용하세요</p>
+      )}
+      <ul className="grid gap-3 md:grid-cols-3">
+        {st.map((s) => (
+          <li key={s.st.id} className="rounded-2xl bg-secondary p-3">
+            <p className="flex items-center gap-2 font-semibold">
+              <span className="rounded-md px-1.5 text-[11px] font-bold text-white" style={{ background: LINE_COLOR[s.st.line] }}>{s.st.line}</span>
+              {s.st.name}역
+              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">걸어서 {s.walk}분</span>
+            </p>
+            {s.dirs.map((d) => (
+              <p key={d.name} className="mt-1.5 text-sm leading-snug">
+                <span className="text-muted-foreground">{d.name}</span>{" "}
+                {d.trains.map((t, i) => (
+                  <span key={t.dest} className={cn("tabular-nums", t.left < 0 && "text-muted-foreground line-through")}>
+                    {i > 0 && " · "}{t.dest} {clock(t.t)}
+                  </span>
+                ))}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">행선지마다 마지막 열차 · 평일·토·휴일 시간표 (공휴일은 반영 안 됨)</p>
+    </section>
   );
 }
 

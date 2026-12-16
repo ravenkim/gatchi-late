@@ -122,3 +122,27 @@ describe("nearby — 골목 근처 오늘 밤", async () => {
     expect(walkMin(1000)).toBe(19);
   });
 });
+
+describe("transit — 근처 역 막차", async () => {
+  const { serviceNow, stationNow, stations, clock, leftLabel } = await import("./transit");
+  // 2026-12-16(수) KST
+  const at = (hhmm: string, day = "2026-12-16") => Date.parse(`${day}T${hhmm}:00+09:00`);
+  it("새벽 4시 전은 전날 시간표의 24시 넘은 시각으로 본다", () => {
+    expect(serviceNow(at("23:00"))).toEqual({ dow: "1", min: 23 * 60 });
+    expect(serviceNow(at("00:30", "2026-12-17"))).toEqual({ dow: "1", min: 24 * 60 + 30 });
+    expect(serviceNow(at("01:00", "2026-12-20")).dow).toBe("2"); // 일요일 새벽 = 토요일 밤
+    expect(serviceNow(at("22:00", "2026-12-20")).dow).toBe("3");
+  });
+  it("안국역 평일 — 행선지마다 마지막 열차, 남은 분", () => {
+    const an = stations.find((s) => s.name === "안국")!;
+    const n = stationNow(an, at("23:30"));
+    expect(n.dirs).toHaveLength(2);
+    expect(n.latest).not.toBeNull();
+    expect(n.latest!.left).toBe(+n.latest!.t.slice(0, 2) * 60 + +n.latest!.t.slice(3) - (23 * 60 + 30));
+    expect(n.dirs.every((d) => d.trains.every((t, i, a) => !i || a[i - 1].t <= t.t))).toBe(true);
+    expect(stationNow(an, at("03:30", "2026-12-17")).latest).toBeNull();
+    expect(clock("24:56")).toBe("00:56");
+    expect(leftLabel(72)).toBe("1시간 12분");
+    expect(leftLabel(-1)).toBe("지났어요");
+  });
+});
