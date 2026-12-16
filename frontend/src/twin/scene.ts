@@ -18,6 +18,7 @@ import {
   HalfFloatType,
   HemisphereLight,
   LineBasicMaterial,
+  Line,
   LineLoop,
   Mesh,
   MeshBasicMaterial,
@@ -129,7 +130,7 @@ const hash = (n: number) => {
 
 // ── 건물: 윤곽 → 모서리 둥근 돌출, 하나로 합친다 ─────────────────────────
 /** kind 0 평지붕 · 1 한옥(목구조, 기와지붕) · 2 높이 추정. body = 벽 꼭짓점 수(그 뒤가 지붕) */
-type Bld = { h: number; ring: number[][]; kind: number; cx: number; cy: number; start: number; count: number; body: number };
+type Bld = { h: number; ring: number[][]; kind: number; cx: number; cy: number; start: number; count: number; body: number; top: number };
 const BLDS: Bld[] = [];
 for (const [h, ring, kind = 0] of buildings.b as [number, number[][], number?][]) {
   let cx = 0, cy = 0;
@@ -138,7 +139,7 @@ for (const [h, ring, kind = 0] of buildings.b as [number, number[][], number?][]
   cy /= ring.length;
   // 받침대 밖은 버린다
   if (Math.abs(toX(cx)) > HALF_W || Math.abs(toN(cy)) > HALF_D) continue;
-  BLDS.push({ h, ring, kind, cx, cy, start: 0, count: 0, body: 0 });
+  BLDS.push({ h, ring, kind, cx, cy, start: 0, count: 0, body: 0, top: 0 });
 }
 /** 가게가 들어 있는 건물(없으면 15m 안 가장 가까운 건물) */
 const shopBuilding = new Map<string, number>();
@@ -225,11 +226,13 @@ function buildingGeometry() {
       roof.translate(0, H + base, 0);
       body.translate(0, base, 0);
       b.count = b.body + rn;
+      b.top = base + H + rise;
       parts.push(body, roof);
     } else {
       const bevel = Math.min(0.9, H * 0.08);
       const g = new ExtrudeGeometry(shape, { depth: H - bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelOffset: -bevel * 0.7, bevelSegments: 2, curveSegments: 1 });
       b.count = b.body = withAttrs(g, amb);
+      b.top = base + H + bevel;
       g.translate(0, bevel + base, 0);
       parts.push(g);
     }
@@ -495,7 +498,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const shopGroup = new Group();
   const pillarGroup = new Group();
   scene.add(shopGroup, pillarGroup);
-  const dotGeo = new SphereGeometry(2.6, 16, 12);
+  const dotGeo = new SphereGeometry(3, 16, 12);
   const ringGeo = new RingGeometry(3.4, 4.6, 32);
   ringGeo.rotateX(-Math.PI / 2);
   const selRingGeo = new RingGeometry(6.5, 7.6, 40);
@@ -515,24 +518,30 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       blending: AdditiveBlending,
       side: DoubleSide,
     });
-  type ShopObj = { pos: Vector3; dot: Mesh; ring: Mesh; sel: Mesh; pillar: Mesh; halo: Mesh; top: Mesh; until?: number; status?: Status };
+  type ShopObj = { pos: Vector3; dot: Mesh; ring: Mesh; sel: Mesh; stem: Line; pillar: Mesh; halo: Mesh; top: Mesh; until?: number; status?: Status };
   const shopObjs = new Map<string, ShopObj>();
   for (const s of SHOPS) {
     const pos = new Vector3(toX(s.lon), ground(toX(s.lon), toN(s.lat)), -toN(s.lat));
     const dot = new Mesh(dotGeo, new MeshBasicMaterial({ toneMapped: false }));
-    dot.position.copy(pos).setY(pos.y + 2.6);
+    // 점은 가게 건물 지붕보다 7m 위에 띄우고, 땅까지 가는 가는 선을 단다 (건물 사이에 묻히지 않게)
+    const bi = shopBuilding.get(s.id);
+    const floatY = Math.max(bi !== undefined ? BLDS[bi].top : 0, pos.y + 12) + 7;
+    dot.position.copy(pos).setY(floatY);
+    const stemGeo = new BufferGeometry();
+    stemGeo.setAttribute("position", new Float32BufferAttribute([pos.x, pos.y, pos.z, pos.x, floatY, pos.z], 3));
+    const stem = new Line(stemGeo, new LineBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
     const ring = new Mesh(ringGeo, new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false }));
-    ring.position.copy(pos).setY(pos.y + 0.4);
+    ring.position.copy(pos).setY(floatY);
     const sel = new Mesh(selRingGeo, new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false }));
-    sel.position.copy(pos).setY(pos.y + 0.5);
+    sel.position.copy(pos).setY(floatY);
     const pillar = new Mesh(pillarGeo, pillarShader(1));
     const halo = new Mesh(haloGeo, pillarShader(0.22));
     pillar.position.copy(pos);
     halo.position.copy(pos);
     const top = new Mesh(dotGeo, new MeshBasicMaterial({ toneMapped: false }));
-    shopGroup.add(dot, ring, sel);
+    shopGroup.add(dot, ring, sel, stem);
     pillarGroup.add(pillar, halo, top);
-    shopObjs.set(s.id, { pos, dot, ring, sel, pillar, halo, top });
+    shopObjs.set(s.id, { pos, dot, ring, sel, stem, pillar, halo, top });
   }
   // 새로 불 켜진 가게: 바닥에서 퍼지는 고리
   const pulseGeo = new RingGeometry(0.82, 1, 48);
@@ -733,19 +742,23 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       o.dot.visible = layers.shops || isSel;
       o.ring.visible = (layers.shops || isSel) && v.status === "waiting";
       o.sel.visible = isSel;
+      o.stem.visible = o.dot.visible;
+      const stm = o.stem.material as LineBasicMaterial;
+      stm.color.copy(v.status === "lit" ? litColor : mutedC);
+      stm.opacity = v.status === "lit" ? 0.75 : isSel ? 0.7 : 0.35;
       sm.color.copy(fg);
       sm.opacity = 0.9;
       if (v.status === "lit") {
         dm.color.copy(litColor).multiplyScalar(t.light ? 1 : 1.6);
-        o.dot.scale.setScalar(isSel ? 1.6 : 1.25);
+        o.dot.scale.setScalar(isSel ? 1.7 : 1.35);
       } else if (v.status === "waiting") {
         dm.color.copy(mutedC).multiplyScalar(0.6);
-        o.dot.scale.setScalar(isSel ? 1.1 : 0.7);
+        o.dot.scale.setScalar(isSel ? 1.2 : 0.85);
         rm.color.copy(mutedC);
         rm.opacity = 0.9;
       } else {
         dm.color.copy(dotC);
-        o.dot.scale.setScalar(isSel ? 1.2 : 0.75);
+        o.dot.scale.setScalar(isSel ? 1.3 : 0.9);
       }
       // 새로 켜짐 → 퍼지는 고리
       if (v.status === "lit" && o.status !== undefined && o.status !== "lit" && !opts.reducedMotion) {
