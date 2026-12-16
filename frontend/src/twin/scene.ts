@@ -842,8 +842,10 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   }
   function setPOIs(pois: POI[]) {
     for (const c of [...poiGroup.children]) {
-      poiGroup.remove(c); // CSS2DObject는 빠질 때 DOM도 치운다
+      poiGroup.remove(c);
       c.traverse((o) => {
+        // CSS2DObject는 자기 자신이 빠질 때만 DOM을 치운다 — 부모 묶음째 빼면 직접 지워야 한다
+        if (o instanceof CSS2DObject) o.element.remove();
         const m = o as Mesh;
         m.geometry?.dispose();
         (m.material as MeshBasicMaterial | undefined)?.dispose?.();

@@ -90,7 +90,19 @@ function AlleyTab() {
   const nowMs = useMinute();
   const { data: evData } = useEvents();
   const st = useMemo(() => stationsNow(nowMs), [nowMs]);
-  const pois = useMemo(() => tonightPOIs(st, evData?.events ?? [], nowMs), [st, evData, nowMs]);
+  // 3D에 보일 것 — 종류별 토글 + 역별 토글(기본: 가까운 두 역)
+  const [show, setShow] = useState<Record<ShowKey, boolean>>({ shops: true, subway: true, event: true, night: true });
+  const [stOn, setStOn] = useState<Set<string>>(() => new Set(stationsNow().slice(0, 2).map((x) => x.st.id)));
+  const toggleSt = (id: string) => setStOn((cur) => {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  const pois = useMemo(
+    () => tonightPOIs(st.filter((x) => stOn.has(x.st.id)), evData?.events ?? [], nowMs).filter((p) => show[p.kind]),
+    [st, stOn, evData, nowMs, show],
+  );
   const views = useMemo(() => {
     const pledged = new Set(pledges.map((p) => p.shop));
     const m = new Map<string, ShopView>();
@@ -126,23 +138,31 @@ function AlleyTab() {
           </span>
         </div>
         {view === "3d" ? (
-          <Alley3D views={views} pois={pois} selected={selected} onPick={setSelected} className="h-[440px] md:h-[520px]" fallback={map2d} />
+          <Alley3D views={views} pois={pois} shops={show.shops} selected={selected} onPick={setSelected} className="h-[440px] md:h-[520px]" fallback={map2d} />
         ) : (
           map2d
         )}
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><Dot className="bg-lit" />같이 늦게 (빛기둥 높이 = 마감)</span>
-          {view === "3d" ? (
-            <>
-              <span className="flex items-center gap-1.5"><Dot className="bg-[#ef7c1c]" />지하철 막차</span>
-              <span className="flex items-center gap-1.5"><Dot className="bg-[#ff5fa2]" />오늘 행사</span>
-              <span className="flex items-center gap-1.5"><Dot className="bg-[#8fd3ff]" />야경</span>
-            </>
-          ) : (
+        {view === "3d" ? (
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="3D에 보일 것">
+            {SHOW.map(({ key, label, dot }) => (
+              <Toggle
+                key={key}
+                pressed={show[key]}
+                onPressedChange={(on) => setShow((cur) => ({ ...cur, [key]: on }))}
+                className="h-9 gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-muted-foreground data-[state=on]:border-foreground/40 data-[state=on]:bg-secondary data-[state=on]:text-foreground"
+              >
+                <Dot className={cn(dot, !show[key] && "opacity-30")} />
+                {label}
+              </Toggle>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><Dot className="bg-lit" />같이 늦게</span>
             <span className="flex items-center gap-1.5"><Dot className="bg-dot" />그 밖의 음식점</span>
-          )}
-        </p>
-        <HomeWay st={st} />
+          </p>
+        )}
+        <HomeWay st={st} on={stOn} toggle={view === "3d" && show.subway ? toggleSt : undefined} />
       </div>
 
       <div className="grid gap-4 lg:col-span-4">
@@ -200,7 +220,7 @@ function useMinute() {
 function tonightPOIs(st: StationNow[], events: CityEvent[], ms: number): POI[] {
   const out: POI[] = [];
   // 3D 카드는 한 줄씩만 — 자세한 시간표는 아래 '집에 가는 길'
-  for (const s of st.slice(0, 2)) {
+  for (const s of st) {
     out.push({
       id: `st-${s.st.id}`,
       kind: "subway",
@@ -227,8 +247,16 @@ function tonightPOIs(st: StationNow[], events: CityEvent[], ms: number): POI[] {
   return out;
 }
 
-/** 집에 가는 길 — 가까운 역의 방향별 막차 (행선지마다 마지막 열차) */
-function HomeWay({ st }: { st: StationNow[] }) {
+type ShowKey = POI["kind"] | "shops";
+const SHOW: { key: ShowKey; label: string; dot: string }[] = [
+  { key: "shops", label: "같이 늦게 가게", dot: "bg-lit" },
+  { key: "subway", label: "지하철 막차", dot: "bg-[#ef7c1c]" },
+  { key: "event", label: "오늘 행사", dot: "bg-[#ff5fa2]" },
+  { key: "night", label: "야경", dot: "bg-[#8fd3ff]" },
+];
+
+/** 집에 가는 길 — 가까운 역의 방향별 막차 (행선지마다 마지막 열차). toggle이 있으면 역 카드를 눌러 3D 표지판을 켜고 끈다 */
+function HomeWay({ st, on, toggle }: { st: StationNow[]; on: Set<string>; toggle?: (id: string) => void }) {
   const best = st.filter((s) => s.latest).sort((a, b) => b.latest!.left - a.latest!.left)[0];
   return (
     <section aria-labelledby="h-home" className="mt-4 rounded-3xl border border-border bg-card p-5">
@@ -246,12 +274,22 @@ function HomeWay({ st }: { st: StationNow[] }) {
       )}
       <ul className="grid gap-3 md:grid-cols-3">
         {st.map((s) => (
-          <li key={s.st.id} className="rounded-2xl bg-secondary p-3">
+          <li key={s.st.id} className={cn("rounded-2xl bg-secondary p-3", toggle && on.has(s.st.id) && "ring-1 ring-foreground/30")}>
             <p className="flex items-center gap-2 font-semibold">
               <span className="rounded-md px-1.5 text-[11px] font-bold text-white" style={{ background: LINE_COLOR[s.st.line] }}>{s.st.line}</span>
               {s.st.name}역
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">걸어서 {s.walk}분</span>
             </p>
+            {toggle && (
+              <button
+                type="button"
+                aria-pressed={on.has(s.st.id)}
+                onClick={() => toggle(s.st.id)}
+                className={cn("press mt-2 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold", on.has(s.st.id) ? "border-foreground/30 bg-background/60" : "border-border text-muted-foreground")}
+              >
+                <Box className="size-3.5" aria-hidden /> {on.has(s.st.id) ? "3D에 표시 중" : "3D에 표시"}
+              </button>
+            )}
             {s.dirs.map((d) => (
               <p key={d.name} className="mt-1.5 text-sm leading-snug">
                 <span className="text-muted-foreground">{d.name}</span>{" "}

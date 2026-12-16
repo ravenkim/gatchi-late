@@ -9,6 +9,7 @@ import { readTheme, webglOK } from "../twin/theme";
 export function Alley3D({
   views,
   pois,
+  shops = true,
   selected,
   onPick,
   className,
@@ -16,6 +17,8 @@ export function Alley3D({
 }: {
   views: Map<string, ShopView>;
   pois: POI[];
+  /** 끄면 가게 점·빛기둥을 숨긴다 */
+  shops?: boolean;
   selected: string | null;
   onPick(id: string | null): void;
   className?: string;
@@ -69,12 +72,12 @@ export function Alley3D({
     apply();
     const mo = new MutationObserver(() => requestAnimationFrame(apply));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
-    twin.current?.setLayers({ buildings: true, shops: true, pillars: true, streets: true, fireflies: true });
     twin.current?.fly("alley", true);
     return () => mo.disconnect();
   }, [state]);
   useEffect(() => void twin.current?.setShops(views, 22), [views, state]);
   useEffect(() => void twin.current?.setPOIs(pois), [pois, state]);
+  useEffect(() => void twin.current?.setLayers({ buildings: true, shops, pillars: shops, streets: true, fireflies: true }), [shops, state]);
   useEffect(() => void twin.current?.setSelected(selected), [selected, state]);
   useEffect(() => void twin.current?.setInteractive(active), [active, state]);
 
