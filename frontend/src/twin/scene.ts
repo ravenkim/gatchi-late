@@ -45,10 +45,10 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import buildings from "../data/buildings.json";
+import terrain from "../data/terrain.json";
 import { demo } from "../store";
 
 export type RGBA = [number, number, number, number];
@@ -84,7 +84,7 @@ const BBOX = demo.alley.bbox;
 /** 마감 시각 → 빛기둥 높이(m). 22시 42m … 새벽 2시 130m */
 export const pillarHeight = (until: number) => 20 + (until - 21) * 22;
 /** 디오라마라 건물 높이를 과장한다 */
-const V = 2.4;
+const V = 2.0;
 
 const rgb = (c: RGBA) => new Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, SRGBColorSpace);
 const mix = (a: RGBA, b: RGBA, t: number): RGBA => [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGBA;
@@ -99,7 +99,20 @@ const toN = (lat: number) => (lat - LAT0) * M_LAT; // 북쪽(m). 장면 z = -N
 const HALF_W = ((BBOX.east - BBOX.west) / 2) * M_LON;
 const HALF_D = ((BBOX.north - BBOX.south) / 2) * M_LAT;
 const PAD = 14;
-const PLINTH_T = 34;
+const PLINTH_T = 30;
+
+// ── 지형: 10m 격자(scripts/build-terrain.mjs) 이중선형 — 가장 낮은 곳이 y = 0 ──
+const TG = terrain as { west: number; south: number; east: number; north: number; nx: number; ny: number; h: number[] };
+const H0 = Math.min(...TG.h);
+/** 골목 좌표(동 x m, 북 n m) → 땅 높이(m) */
+function ground(x: number, n: number) {
+  const lon = LON0 + x / M_LON, lat = LAT0 + n / M_LAT;
+  const fi = Math.min(TG.nx - 1.001, Math.max(0, ((lon - TG.west) / (TG.east - TG.west)) * (TG.nx - 1)));
+  const fj = Math.min(TG.ny - 1.001, Math.max(0, ((TG.north - lat) / (TG.north - TG.south)) * (TG.ny - 1)));
+  const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+  const at = (a: number, b: number) => TG.h[b * TG.nx + a];
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v - H0;
+}
 
 function inside(x: number, y: number, ring: number[][]) {
   let c = false;
@@ -115,16 +128,17 @@ const hash = (n: number) => {
 };
 
 // ── 건물: 윤곽 → 모서리 둥근 돌출, 하나로 합친다 ─────────────────────────
-type Bld = { h: number; ring: number[][]; cx: number; cy: number; start: number; count: number };
+/** kind 0 평지붕 · 1 한옥(목구조, 기와지붕) · 2 높이 추정. body = 벽 꼭짓점 수(그 뒤가 지붕) */
+type Bld = { h: number; ring: number[][]; kind: number; cx: number; cy: number; start: number; count: number; body: number };
 const BLDS: Bld[] = [];
-for (const [h, ring] of buildings.b as [number, number[][]][]) {
+for (const [h, ring, kind = 0] of buildings.b as [number, number[][], number?][]) {
   let cx = 0, cy = 0;
   for (const [x, y] of ring) (cx += x), (cy += y);
   cx /= ring.length;
   cy /= ring.length;
   // 받침대 밖은 버린다
   if (Math.abs(toX(cx)) > HALF_W || Math.abs(toN(cy)) > HALF_D) continue;
-  BLDS.push({ h, ring, cx, cy, start: 0, count: 0 });
+  BLDS.push({ h, ring, kind, cx, cy, start: 0, count: 0, body: 0 });
 }
 /** 가게가 들어 있는 건물(없으면 15m 안 가장 가까운 건물) */
 const shopBuilding = new Map<string, number>();
@@ -143,6 +157,41 @@ for (const s of SHOPS) {
   if (best >= 0) shopBuilding.set(s.id, best);
 }
 
+/** 더글러스-포이커 단순화 (닫힌 고리) — 지붕 경사를 줄일 때 잔 꼭짓점이 가시처럼 튀지 않게 */
+function simplify(pts: Vector2[], tol: number): Vector2[] {
+  if (pts.length < 5) return pts;
+  const dp = (a: number, b: number, out: number[]) => {
+    let md = 0, mi = -1;
+    const A = pts[a], B = pts[b], L = A.distanceTo(B) || 1;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((B.x - A.x) * (A.y - pts[i].y) - (A.x - pts[i].x) * (B.y - A.y)) / L;
+      if (d > md) (md = d), (mi = i);
+    }
+    if (md > tol && mi > 0) (dp(a, mi, out), out.push(mi), dp(mi, b, out));
+  };
+  // 가장 먼 두 점으로 고리를 둘로 나눠 각각 단순화
+  let far = 1, fd = 0;
+  for (let i = 1; i < pts.length; i++) if (pts[i].distanceTo(pts[0]) > fd) (fd = pts[i].distanceTo(pts[0])), (far = i);
+  const keep = [0];
+  dp(0, far, keep);
+  keep.push(far);
+  pts.push(pts[0]);
+  dp(far, pts.length - 1, keep);
+  pts.pop();
+  const out = [...new Set(keep)].filter((i) => i < pts.length).sort((x, y) => x - y).map((i) => pts[i]);
+  return out.length >= 3 ? out : pts;
+}
+function withAttrs(g: BufferGeometry, amb: number) {
+  g.rotateX(-Math.PI / 2); // 모양의 y(북) → -z, 돌출 → +y
+  g.deleteAttribute("uv");
+  const n = g.getAttribute("position").count;
+  g.setAttribute("color", new Float32BufferAttribute(new Float32Array(n * 3).fill(0.5), 3));
+  // x: 불 켜진 가게 건물(0/1) · y: 평소 창문 불빛(건물마다 다르게)
+  const glow = new Float32Array(n * 2);
+  for (let k = 0; k < n; k++) glow[k * 2 + 1] = amb;
+  g.setAttribute("glow", new Float32BufferAttribute(glow, 2));
+  return n;
+}
 function buildingGeometry() {
   const parts: BufferGeometry[] = [];
   let offset = 0;
@@ -150,23 +199,41 @@ function buildingGeometry() {
     const pts = b.ring.map(([x, y]) => new Vector2(toX(x), toN(y)));
     if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) pts.pop();
     if (pts.length < 3) return;
-    const H = Math.max(3, b.h) * V;
-    const bevel = Math.min(0.9, H * 0.08);
-    const g = new ExtrudeGeometry(new Shape(pts), { depth: H - bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelOffset: -bevel * 0.7, bevelSegments: 2, curveSegments: 1 });
-    g.rotateX(-Math.PI / 2); // 모양의 y(북) → -z, 돌출 → +y
-    g.translate(0, bevel, 0);
-    g.deleteAttribute("uv");
-    const n = g.getAttribute("position").count;
-    g.setAttribute("color", new Float32BufferAttribute(new Float32Array(n * 3).fill(0.5), 3));
-    // x: 불 켜진 가게 건물(0/1) · y: 평소 창문 불빛(건물마다 다르게)
-    const glow = new Float32Array(n * 2);
+    const shape = new Shape(pts);
+    const H = Math.max(2.5, b.h) * V;
     const amb = hash(i) > 0.62 ? 0.35 + hash(i + 7) * 0.65 : 0;
-    for (let k = 0; k < n; k++) glow[k * 2 + 1] = amb;
-    g.setAttribute("glow", new Float32BufferAttribute(glow, 2));
     b.start = offset;
-    b.count = n;
-    offset += n;
-    parts.push(g);
+    let base = Infinity;
+    for (const p of pts) base = Math.min(base, ground(p.x, p.y));
+    base -= 0.4; // 비탈에서 뜨지 않게 살짝 묻는다
+    if (b.kind === 1) {
+      // 한옥: 곧은 벽 + 처마가 나온 우진각 기와지붕(윤곽을 안쪽으로 줄이며 올린다)
+      const body = new ExtrudeGeometry(shape, { depth: H, bevelEnabled: false, curveSegments: 1 });
+      b.body = withAttrs(body, amb);
+      let area = 0, per = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k], q = pts[(k + 1) % pts.length];
+        area += p.x * q.y - q.x * p.y;
+        per += p.distanceTo(q);
+      }
+      const half = Math.abs(area) / per; // 대략 좁은 쪽 폭의 절반
+      const inset = Math.max(0.4, Math.min(half * 0.55, 2.4));
+      const eave = 0.5;
+      const rise = Math.min(2.6, Math.max(1.1, inset * 0.9)) * V;
+      const roof = new ExtrudeGeometry(new Shape(simplify(pts.map((p) => p.clone()), 0.7)), { depth: 0.02, bevelEnabled: true, bevelThickness: rise, bevelSize: inset + eave, bevelOffset: -inset, bevelSegments: 1, curveSegments: 1 });
+      const rn = withAttrs(roof, 0);
+      roof.translate(0, H + base, 0);
+      body.translate(0, base, 0);
+      b.count = b.body + rn;
+      parts.push(body, roof);
+    } else {
+      const bevel = Math.min(0.9, H * 0.08);
+      const g = new ExtrudeGeometry(shape, { depth: H - bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelOffset: -bevel * 0.7, bevelSegments: 2, curveSegments: 1 });
+      b.count = b.body = withAttrs(g, amb);
+      g.translate(0, bevel + base, 0);
+      parts.push(g);
+    }
+    offset += b.count;
   });
   const merged = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
@@ -191,8 +258,14 @@ function clip(a: Vector2, b: Vector2): [Vector2, Vector2] | null {
   }
   return [new Vector2(a.x + t0 * dx, a.y + t0 * dy), new Vector2(a.x + t1 * dx, a.y + t1 * dy)];
 }
-function ribbon(segs: [Vector2, Vector2][], w: number, y: number) {
+function ribbon(segs0: [Vector2, Vector2][], w: number, y: number) {
   const pos: number[] = [];
+  // 비탈을 따라가게 6m 이하로 잘게 나눈다
+  const segs: [Vector2, Vector2][] = [];
+  for (const [a, b] of segs0) {
+    const k = Math.max(1, Math.ceil(a.distanceTo(b) / 6));
+    for (let i = 0; i < k; i++) segs.push([a.clone().lerp(b, i / k), a.clone().lerp(b, (i + 1) / k)]);
+  }
   for (const [a, b] of segs) {
     const d = new Vector2().subVectors(b, a);
     const len = d.length();
@@ -202,7 +275,7 @@ function ribbon(segs: [Vector2, Vector2][], w: number, y: number) {
     const nx = -d.y * (w / 2), ny = d.x * (w / 2);
     const ax = a.x - d.x * (w / 2), ay = a.y - d.y * (w / 2), bx = b.x + d.x * (w / 2), by = b.y + d.y * (w / 2);
     const q = [ax + nx, ay + ny, ax - nx, ay - ny, bx - nx, by - ny, bx + nx, by + ny];
-    for (const k of [0, 1, 2, 0, 2, 3]) pos.push(q[k * 2], y, -q[k * 2 + 1]);
+    for (const k of [0, 1, 2, 0, 2, 3]) pos.push(q[k * 2], ground(q[k * 2], q[k * 2 + 1]) + y, -q[k * 2 + 1]);
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
@@ -268,7 +341,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const labelsR = new CSS2DRenderer();
   Object.assign(labelsR.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
   el.appendChild(labelsR.domElement);
-  opts.credits.textContent = `건물·도로 ${buildings.attribution}`;
+  opts.credits.textContent = `건물 ${buildings.attribution} · 지형 ${terrain.attribution} · 도로 © OpenStreetMap contributors (ODbL)`;
 
   const scene = new Scene();
   scene.fog = new Fog(0x000000, 900, 3200);
@@ -286,21 +359,62 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   sun.shadow.normalBias = 0.6;
   scene.add(sun);
 
-  // ── 받침대 ──
+  // ── 받침대: 지형을 그대로 잘라 낸 흙덩이 (윗면 = 실제 경사, 옆면 = 흙층 그라데이션) ──
   const W = HALF_W * 2 + PAD * 2, D = HALF_D * 2 + PAD * 2;
+  const BOTTOM = -PLINTH_T;
   const plinthMat = new MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
-  const plinth = new Mesh(new RoundedBoxGeometry(W, PLINTH_T, D, 3, 7), plinthMat);
-  plinth.position.y = -PLINTH_T / 2;
+  const topGeo = new PlaneGeometry(W, D, Math.ceil(W / 6), Math.ceil(D / 6));
+  topGeo.rotateX(-Math.PI / 2);
+  {
+    const a = topGeo.getAttribute("position") as BufferAttribute;
+    for (let i = 0; i < a.count; i++) a.setY(i, ground(a.getX(i), -a.getZ(i)));
+    topGeo.computeVertexNormals();
+  }
+  const plinth = new Mesh(topGeo, plinthMat);
   plinth.receiveShadow = true;
   scene.add(plinth);
-  // 옆면 띠(흙층) — 받침대보다 살짝 크게, 아래쪽만
-  const layerMat = new MeshStandardMaterial({ roughness: 1 });
-  const layer = new Mesh(new RoundedBoxGeometry(W + 0.6, PLINTH_T * 0.55, D + 0.6, 3, 7), layerMat);
-  layer.position.y = -PLINTH_T + (PLINTH_T * 0.55) / 2 - 0.3;
-  scene.add(layer);
-  // 윗면 가장자리 빛 테두리
+  // 둘레를 따라 위(땅) → 아래(받침 바닥)로 내려오는 옆면
   const rimPts: number[] = [];
-  for (const [x, z] of [[-W / 2 + 2, -D / 2 + 2], [W / 2 - 2, -D / 2 + 2], [W / 2 - 2, D / 2 - 2], [-W / 2 + 2, D / 2 - 2]]) rimPts.push(x, 0.15, z);
+  const perim: [number, number][] = [];
+  {
+    const sx = Math.ceil(W / 6), sz = Math.ceil(D / 6);
+    for (let i = 0; i < sx; i++) perim.push([-W / 2 + (W * i) / sx, -D / 2]);
+    for (let i = 0; i < sz; i++) perim.push([W / 2, -D / 2 + (D * i) / sz]);
+    for (let i = 0; i < sx; i++) perim.push([W / 2 - (W * i) / sx, D / 2]);
+    for (let i = 0; i < sz; i++) perim.push([-W / 2, D / 2 - (D * i) / sz]);
+  }
+  const sidePos: number[] = [], sideT: number[] = [];
+  perim.forEach(([x, z], i) => {
+    const [x2, z2] = perim[(i + 1) % perim.length];
+    const y1 = ground(x, -z), y2 = ground(x2, -z2);
+    rimPts.push(x, y1 + 0.2, z);
+    // 바깥쪽을 보도록 (시계 반대 둘레 기준)
+    sidePos.push(x, y1, z, x, BOTTOM, z, x2, BOTTOM, z2, x, y1, z, x2, BOTTOM, z2, x2, y2, z2);
+    sideT.push(0, 1, 1, 0, 1, 0);
+  });
+  const sideGeo = new BufferGeometry();
+  sideGeo.setAttribute("position", new Float32BufferAttribute(sidePos, 3));
+  sideGeo.setAttribute("color", new Float32BufferAttribute(new Float32Array(sidePos.length), 3));
+  sideGeo.computeVertexNormals();
+  const layerMat = new MeshStandardMaterial({ roughness: 1, vertexColors: true, side: DoubleSide });
+  scene.add(new Mesh(sideGeo, layerMat));
+  const bottom = new Mesh(new PlaneGeometry(W, D), layerMat);
+  bottom.rotation.x = Math.PI / 2;
+  bottom.position.y = BOTTOM;
+  scene.add(bottom);
+  /** 옆면 색: 위는 땅색, 아래로 갈수록 흙층 색 */
+  function paintSides(top: Color, deep: Color) {
+    const c = sideGeo.getAttribute("color") as BufferAttribute;
+    const P = sideGeo.getAttribute("position") as BufferAttribute;
+    const tmp = new Color();
+    for (let i = 0; i < c.count; i++) {
+      const t = sideT[i] ? 1 : Math.min(1, Math.max(0, 1 - (P.getY(i) - BOTTOM) / 60));
+      tmp.copy(top).lerp(deep, 0.35 + 0.65 * t);
+      c.setXYZ(i, tmp.r, tmp.g, tmp.b);
+    }
+    c.needsUpdate = true;
+  }
+  // 윗면 가장자리 빛 테두리 (땅을 따라)
   const rimGeo = new BufferGeometry();
   rimGeo.setAttribute("position", new Float32BufferAttribute(rimPts, 3));
   const rimMat = new LineBasicMaterial({ transparent: true, opacity: 0.5 });
@@ -309,7 +423,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const shadowTex = radial([[0, "rgba(0,0,0,0.55)"], [0.55, "rgba(0,0,0,0.25)"], [1, "rgba(0,0,0,0)"]]);
   const floorShadow = new Mesh(new PlaneGeometry(W * 1.7, D * 1.35), new MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, fog: false }));
   floorShadow.rotation.x = -Math.PI / 2;
-  floorShadow.position.y = -PLINTH_T - 6;
+  floorShadow.position.y = BOTTOM - 6;
   scene.add(floorShadow);
 
   // ── 도로 ──
@@ -338,7 +452,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     Object.assign(div.style, { font: "600 12px 'Pretendard Variable', Pretendard, system-ui, sans-serif", whiteSpace: "nowrap", letterSpacing: "0.02em" });
     labelEls.push(div);
     const o = new CSS2DObject(div);
-    o.position.set(x, 4, -n);
+    o.position.set(x, ground(x, n) + 4, -n);
     roads.add(o);
   }
 
@@ -404,13 +518,13 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   type ShopObj = { pos: Vector3; dot: Mesh; ring: Mesh; sel: Mesh; pillar: Mesh; halo: Mesh; top: Mesh; until?: number; status?: Status };
   const shopObjs = new Map<string, ShopObj>();
   for (const s of SHOPS) {
-    const pos = new Vector3(toX(s.lon), 0, -toN(s.lat));
+    const pos = new Vector3(toX(s.lon), ground(toX(s.lon), toN(s.lat)), -toN(s.lat));
     const dot = new Mesh(dotGeo, new MeshBasicMaterial({ toneMapped: false }));
-    dot.position.copy(pos).setY(2.6);
+    dot.position.copy(pos).setY(pos.y + 2.6);
     const ring = new Mesh(ringGeo, new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false }));
-    ring.position.copy(pos).setY(0.4);
+    ring.position.copy(pos).setY(pos.y + 0.4);
     const sel = new Mesh(selRingGeo, new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false }));
-    sel.position.copy(pos).setY(0.5);
+    sel.position.copy(pos).setY(pos.y + 0.5);
     const pillar = new Mesh(pillarGeo, pillarShader(1));
     const halo = new Mesh(haloGeo, pillarShader(0.22));
     pillar.position.copy(pos);
@@ -430,7 +544,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const ffPos = new Float32Array(FF * 3), ffSeed = new Float32Array(FF);
   for (let i = 0; i < FF; i++) {
     ffPos[i * 3] = (hash(i * 3.1) * 2 - 1) * HALF_W;
-    ffPos[i * 3 + 1] = 3 + hash(i * 5.7) * 30;
+    ffPos[i * 3 + 1] = ground(ffPos[i * 3], -ffPos[i * 3 + 2]) + 3 + hash(i * 5.7) * 30;
     ffPos[i * 3 + 2] = (hash(i * 9.3) * 2 - 1) * HALF_D;
     ffSeed[i] = hash(i * 1.37);
   }
@@ -531,13 +645,13 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     (scene.fog as Fog).color.copy(bgC);
     (scene.fog as Fog).near = t.light ? 1400 : 1000 - 300 * k;
     (scene.fog as Fog).far = t.light ? 4200 : 3400 - 900 * k;
-    const ground = mix(t.background, t.foreground, t.light ? 0.1 : 0.12);
-    plinthMat.color.copy(rgb(ground));
-    layerMat.color.copy(rgb(t.light ? mix(mix(t.background, t.lit, 0.25), BLACK, 0.2) : mix(t.background, t.lit, 0.22)));
+    const soil = mix(t.background, t.foreground, t.light ? 0.1 : 0.12);
+    plinthMat.color.copy(rgb(soil));
+    paintSides(rgb(soil), rgb(t.light ? mix(mix(t.background, t.lit, 0.3), BLACK, 0.25) : mix(mix(t.background, t.lit, 0.25), BLACK, 0.15)));
     rimMat.color.copy(litColor);
     rimMat.opacity = t.light ? 0.35 : 0.55;
     majorMat.color.copy(rgb(mix(t.street, t.foreground, t.light ? 0 : 0.12)));
-    minorMat.color.copy(rgb(mix(t.street, ground, 0.45)));
+    minorMat.color.copy(rgb(mix(t.street, soil, 0.45)));
     // 빛: 밤 셋은 푸른 달빛 + 낮은 하늘빛, 낮 셋은 따뜻한 햇빛
     if (t.light) {
       hemi.color.set(0xfff6ea);
@@ -586,16 +700,21 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     const tinted = new Set<number>();
     for (const [id, v] of views) if (v.status === "lit" && shopBuilding.has(id)) tinted.add(shopBuilding.get(id)!);
     const ca = colorAttr.array as Float32Array, ga = glowAttr.array as Float32Array;
+    // 한옥: 흰 회벽에 가까운 벽, 짙은 기와
+    const hanokWall = rgb(mix(mix(t.background, t.foreground, t.light ? 0.3 : 0.26), [236, 226, 206, 255], t.light ? 0.35 : 0.12));
+    const tile = rgb(t.light ? mix(t.background, [74, 82, 96, 255], 0.74) : mix(t.background, [110, 124, 156, 255], 0.38));
     BLDS.forEach((b, i) => {
       const on = tinted.has(i);
       // 건물마다 밝기를 조금씩 달리해 덩어리로 안 보이게
       const j = 0.88 + hash(i * 2.3) * 0.22;
-      const c = on ? litBase : base;
+      const c = on ? litBase : b.kind === 1 ? hanokWall : base;
       for (let k = b.start; k < b.start + b.count; k++) {
-        ca[k * 3] = c.r * j;
-        ca[k * 3 + 1] = c.g * j;
-        ca[k * 3 + 2] = c.b * j;
-        ga[k * 2] = on ? 1 : 0;
+        const roof = k >= b.start + b.body;
+        const cc = roof ? tile : c;
+        ca[k * 3] = cc.r * j;
+        ca[k * 3 + 1] = cc.g * j;
+        ca[k * 3 + 2] = cc.b * j;
+        ga[k * 2] = on && !roof ? 1 : 0;
       }
     });
     colorAttr.needsUpdate = true;
@@ -631,7 +750,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       // 새로 켜짐 → 퍼지는 고리
       if (v.status === "lit" && o.status !== undefined && o.status !== "lit" && !opts.reducedMotion) {
         const mesh = new Mesh(pulseGeo, new MeshBasicMaterial({ color: litColor.clone().multiplyScalar(1.5), transparent: true, toneMapped: false, depthWrite: false }));
-        mesh.position.copy(o.pos).setY(0.6);
+        mesh.position.copy(o.pos).setY(o.pos.y + 0.6);
         scene.add(mesh);
         pulses.push({ mesh, t0: now });
       }
@@ -652,7 +771,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       pu.uBoost.value = hu.uBoost.value = t.light ? 0 : 1;
       hu.uColor.value.copy(litColor);
       hu.uAlpha.value = t.light ? 0.16 : 0.2;
-      o.top.position.copy(o.pos).setY(H);
+      o.top.position.copy(o.pos).setY(o.pos.y + H);
       o.top.scale.setScalar(isSel ? 1.3 : 0.9);
       (o.top.material as MeshBasicMaterial).color.copy(litColor).multiplyScalar(t.light ? 1 : 2);
     }
@@ -680,10 +799,11 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     // 받침대 밖으로 못 나가게
     controls.target.x = Math.max(-HALF_W, Math.min(HALF_W, controls.target.x));
     controls.target.z = Math.max(-HALF_D, Math.min(HALF_D, controls.target.z));
-    controls.target.y = Math.max(0, Math.min(140, controls.target.y));
+    controls.target.y = Math.max(0, Math.min(240, controls.target.y));
   });
 
   const HEADING = (-20 * Math.PI) / 180, PITCH = (35 * Math.PI) / 180;
+  const MID_Y = ground(0, 0) * 0.6;
   /** 반지름 r인 구가 화면에 들어오는 거리 */
   const fitDist = (r: number) => {
     const vf = (camera.fov * Math.PI) / 360;
@@ -702,15 +822,15 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   }
   function presetView(p: Preset): { target: Vector3; pos: Vector3 } {
     if (p === "top") {
-      const tgt = new Vector3();
-      return { target: tgt, pos: new Vector3(0, fitDist(Math.max(HALF_W, HALF_D) * 1.05), 0.01) };
+      const tgt = new Vector3(0, MID_Y, 0);
+      return { target: tgt, pos: new Vector3(0, MID_Y + fitDist(Math.max(HALF_W, HALF_D) * 1.05), 0.01) };
     }
     if (p === "lit") {
       const { c, r } = litSphere();
-      c.y = 20;
+      c.y += 20;
       return { target: c, pos: camAt(c, HEADING, PITCH, Math.max(520, fitDist(r * 1.15))) };
     }
-    const tgt = new Vector3();
+    const tgt = new Vector3(0, MID_Y, 0);
     return { target: tgt, pos: camAt(tgt, HEADING, PITCH, fitDist(Math.hypot(HALF_W, HALF_D) * 0.95)) };
   }
 
@@ -752,7 +872,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     setOrbit(false);
     const o = shopObjs.get(target.shop);
     if (!o) return;
-    const tgt = o.pos.clone().setY(o.until ? pillarHeight(o.until) / 3 : 8);
+    const tgt = o.pos.clone().setY(o.pos.y + (o.until ? pillarHeight(o.until) / 3 : 8));
     flyTo(tgt, camAt(tgt, heading(), (30 * Math.PI) / 180, 300), instant);
   }
 

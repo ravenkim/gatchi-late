@@ -9,6 +9,7 @@ import { Mascot } from "@/app/Mascot";
 import { ThemePicker } from "@/app/ThemePicker";
 import { cn } from "@/lib/utils";
 import { pct } from "../lib/model";
+import placePhotos from "../data/place-photos.json";
 import { demo } from "../store";
 
 const W = 1920, H = 1080;
@@ -105,7 +106,7 @@ function slides(origin: string): Slide[] {
       title: "데이터",
       body: (
         <div className="flex h-full flex-col gap-10">
-          <Title kicker="데이터">서울 열린데이터광장 5종 + OpenStreetMap</Title>
+          <Title kicker="데이터">서울 열린데이터광장 5종 + 3D·사진 데이터</Title>
           <table className="w-full text-[28px] leading-[40px]">
             <thead className="text-left text-[24px] text-muted-foreground">
               <tr><th className="pb-4 font-medium">데이터</th><th className="pb-4 font-medium">어디에</th><th className="pb-4 font-medium">주기</th></tr>
@@ -116,10 +117,31 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
               <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 근처 행사</td><td className="text-muted-foreground">30분</td></tr>
               <tr><td className="font-semibold">생활인구 (250m)</td><td>실증 KPI — 성립한 밤 vs 아닌 밤</td><td className="text-muted-foreground">실증</td></tr>
-              <tr><td className="font-semibold">OpenStreetMap 도로·건물</td><td>2D 골목 지도 · 3D 건물 1,125동</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold">+ 3D·사진 데이터 4종</td><td>건물·지형·도로·장소 사진 — 다음 장</td><td className="text-muted-foreground">빌드</td></tr>
             </tbody>
           </table>
-          <p className="mt-auto text-[24px] text-muted-foreground">공공누리 · © OpenStreetMap contributors (ODbL)</p>
+          <p className="mt-auto text-[24px] text-muted-foreground">서울 열린데이터광장 · 공공누리 출처 표시</p>
+        </div>
+      ),
+    },
+    {
+      title: "출처",
+      body: (
+        <div className="flex h-full flex-col gap-10">
+          <Title kicker="출처">어디서 받아 왔나 — 3D·사진·그림</Title>
+          <table className="w-full text-[26px] leading-[38px]">
+            <thead className="text-left text-[22px] text-muted-foreground">
+              <tr><th className="pb-4 font-medium">출처</th><th className="pb-4 font-medium">무엇에</th><th className="pb-4 font-medium">라이선스·표기</th></tr>
+            </thead>
+            <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3.5 [&_td]:pr-6">
+              <tr><td className="font-semibold">국토교통부 GIS건물통합정보<br /><span className="text-[22px] font-normal text-muted-foreground">브이월드 데이터 API</span></td><td>3D 건물 1,180동 실제 윤곽·높이 · 목구조 400동은 한옥 기와지붕</td><td className="text-muted-foreground">브이월드 이용약관 · 화면 표기</td></tr>
+              <tr><td className="font-semibold">AWS Terrain Tiles<br /><span className="text-[22px] font-normal text-muted-foreground">원자료 SRTM 등</span></td><td>3D 받침대 지형 경사 (해발 43~131m, 10m 격자)</td><td className="text-muted-foreground">공개 데이터 · 출처 표기</td></tr>
+              <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 3D 도로·길 이름</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors</td></tr>
+              <tr><td className="font-semibold">위키백과 · 위키미디어 공용</td><td>핫플 사진 {Object.keys(placePhotos).length}곳 (나머지는 분류 그림)</td><td className="text-muted-foreground">CC BY·BY-SA·CC0·PD·공공누리 — 사진마다 작가 표기</td></tr>
+              <tr><td className="font-semibold">FLUX.1 schnell 생성</td><td>마스코트 반디 · 핫플 분류 그림 5장</td><td className="text-muted-foreground">Apache-2.0 · "실제 사진 아님" 표기</td></tr>
+            </tbody>
+          </table>
+          <p className="mt-auto text-[24px] text-muted-foreground">모두 빌드 때 한 번 받아 저장 — 3D는 시연 중 외부 요청 없음 · 전체 기록 docs/data-sources.md</p>
         </div>
       ),
     },
@@ -171,7 +193,7 @@ function slides(origin: string): Slide[] {
               ["화면", "React 19 · TypeScript · Vite"],
               ["디자인 시스템", "Tailwind CSS 4 · shadcn/ui · 색상 셋 6개"],
               ["움직임", "React Bits (Aurora · BlurText · SpotlightCard · CountUp)"],
-              ["3D 디지털 트윈", "three.js 디오라마 · OSM 건물 · 빛기둥"],
+              ["3D 디지털 트윈", "three.js 디오라마 · 브이월드 건물 · 지형 경사 · 빛기둥"],
               ["서버", "Vercel Functions (서울 icn1)"],
               ["저장소", "Upstash Redis (무료 등급)"],
               ["마스코트", "FLUX.1 schnell (사내 ComfyUI) → 배경 제거"],

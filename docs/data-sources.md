@@ -1,0 +1,50 @@
+# 데이터·그림 출처 기록
+
+같이 늦게가 화면에 쓰는 모든 외부 데이터와 그림을 어디서, 어떻게, 언제 받았는지 적는다. 새 데이터를 붙이면 여기와 소개 페이지(`#/about` "출처" 슬라이드, `frontend/src/screens/About.tsx`)를 같이 고친다.
+키·내부 주소는 적지 않는다 — 키는 실행할 때 환경변수로만 넘기고 저장소에 넣지 않는다.
+
+## 1. 서울 열린데이터광장 (공공누리, 출처 표시)
+
+자세한 쓰임은 [design.md §2](design.md#2-데이터--무엇을-어디에-쓰나).
+
+| 데이터 | ID / API | 받는 방법 | 어디에 | 주기 |
+|---|---|---|---|---|
+| 상권분석서비스 추정매출·점포·길단위인구·영역 | OA-15572 외, `VwsmTrdarSelngQq` `VwsmTrdarStorQq` `VwsmTrdarFlpopQq` `TbgisTrdarRelm` | `bash data/scripts/fetch.sh` → `data/scripts/analyze.py` → `npm run data` | 손익 기준값, 닫히는 골목, 늦게까지 순위 | 분기 (2026년 2분기) |
+| 일반·휴게음식점 인허가 (종로구) | LOCALDATA_072404_JN, LOCALDATA_072405_JN | 파일 → `scripts/build-data.mjs` | 삼청동 가게 83곳 위치·업종 (좌표 EPSG:5174) | 빌드 |
+| 실시간 도시데이터 | OA-21285 `citydata` | 서버 `/api/live` (5분 캐시), 장애 대비 스냅샷 `npm run live:snapshot` | 오늘 밤 인구 예보, 핫플 121곳 혼잡·결제·기온 | 5분 |
+| 서울시 주요 121장소 영역 | OA-21285 첨부 shapefile | `npm run hotspots` | 핫플 목록·분류·좌표 | 빌드 |
+| 문화행사 정보 | OA-15486 `culturalEventInfo` | 서버 `/api/events` (30분 캐시), 스냅샷 `npm run events:snapshot` | 오늘 축제, 근처 행사 | 30분 |
+| 행정동별 생활인구 (250m) | OA-23016 | (실증 때) | 실증 KPI — 성립한 밤 vs 아닌 밤 | 실증 |
+
+## 2. 3D 관제 디오라마 (`#/twin`)
+
+| 데이터 | 제공 | 받는 방법 | 결과 | 라이선스·표기 | 받은 날 |
+|---|---|---|---|---|---|
+| 건물 윤곽·높이·층수·구조 | 국토교통부 **GIS건물통합정보** (브이월드 데이터 API `LT_C_BLDGINFO`) | `VWORLD_KEY=… VWORLD_DOMAIN=… node scripts/build-buildings.mjs` (LX 기관 키, 실행할 때만) | `src/data/buildings.json` 1,180동. 높이 = 실측 높이 → 지상 층수×3.3m → 모르면 6.4m(197동). 구조 51(일반목구조) 400동은 한옥 기와지붕 | 브이월드 이용약관, 화면에 "국토교통부 GIS건물통합정보(브이월드)" 표기 | 2026-12-16 |
+| 지형 높이 | AWS Open Data **Terrain Tiles** (terrarium, 원자료 SRTM 등) | `node scripts/build-terrain.mjs` (키 없음) | `src/data/terrain.json` 10m 격자 54×103, 43~131m. 받침대 윗면 경사 | 원자료별 공개 라이선스, 출처 표기 | 2026-12-16 |
+| 도로 | **OpenStreetMap** (Overpass) | `npm run data` | 2D 골목 지도, 3D 도로·길 이름 | ODbL, "© OpenStreetMap contributors" | 2026-12-15 |
+
+- 브이월드 3D 지형 타일(XDServer `dem`)은 이 기관 키로 `ERROR_DB_GENERAL`이 나서 쓰지 않았다 (2026-12-16).
+- 키 없이 `build-buildings.mjs`를 돌리면 예전처럼 OSM 건물(높이 대부분 7m 추정)을 받는다.
+- 3D 화면이 열릴 때는 외부 요청이 없다 — 모두 빌드 때 받은 JSON이다 (오프라인 시연 가능).
+
+## 3. 핫플 장소 사진 (`#/tonight?tab=hot`)
+
+| 데이터 | 제공 | 받는 방법 | 결과 | 라이선스·표기 |
+|---|---|---|---|---|
+| 장소 대표 사진 | **위키백과**(ko) 문서 대표 이미지 → **위키미디어 공용** 원본 | `node scripts/build-place-photos.mjs` → `python scripts/place-art.py photos` | 121곳 중 63곳 `public/places/POI*.webp`, 출처 `src/data/place-photos.json` | 자유 라이선스만 (CC BY·BY-SA·CC0·PD·공공누리 1유형). 사진마다 작가·라이선스·원본 링크를 화면에 표시 |
+
+- 역 이름판·승강장·지도·다른 장소·겹치는 사진 17장은 사람이 보고 뺐다 (2026-12-15, 스크립트의 `SKIP`).
+- 라이선스 분포(63장): CC BY-SA 4.0 17 · CC BY-SA 3.0 10 · CC BY-SA 2.0 8 · CC BY 4.0 6 · CC0 6 · 공공누리 1유형 6 · PD 4 · CC BY 2.0 3 · 그 밖 3.
+
+## 4. 만든 그림 (실제 사진·데이터 아님)
+
+| 그림 | 만든 방법 | 어디에 | 표기 |
+|---|---|---|---|
+| 마스코트 반디 6포즈 | FLUX.1 schnell (Apache-2.0), 사내 ComfyUI(A100)로 생성 → 배경 제거 (`scripts/mascot.py`) | 대문, 각 화면 | — |
+| 핫플 분류 그림 5장 | 같은 모델 (`scripts/place-art.py art`) | 사진이 없는 58곳 | "분류 그림 — 실제 사진 아님" |
+
+## 5. 링크만 거는 것
+
+- 네이버 지도 검색 링크 (가게·장소 메뉴 보기) — 데이터를 받아 오지 않는다.
+- 글꼴 Pretendard (SIL OFL 1.1) — `public/fonts/`.
