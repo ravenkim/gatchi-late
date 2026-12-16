@@ -1,6 +1,7 @@
 // 골목 불빛 지도 — 실제 도로(OSM)와 실제 음식점 위치(인허가) 위에, 오늘 밤 함께 여는 가게만 불빛 색으로
 // 지도는 정해진 상자(W×H, 화면 픽셀 단위)에 맞춘다: focus 가게들이 다 들어오는 범위를 상자 비율로 넓혀 가운데에 놓는다.
 import { useMemo } from "react";
+import landmarks from "../data/landmarks.json";
 import { demo, type Shop } from "../store";
 import type { Result } from "../lib/match";
 
@@ -37,7 +38,18 @@ export function AlleyMap({ result, width: W, height: H, focus, meId = null, puls
     const inView = (q: number[]) => x(q[0]) > 40 && x(q[0]) < W - 80 && y(q[1]) > 20 && y(q[1]) < H - 20;
     const sam = streets.filter((s) => s.name === "삼청로").map((s) => s.pts.filter(inView)).sort((a, b) => b.length - a.length)[0];
     const mid = sam?.length ? sam[Math.floor(sam.length / 2)] : null;
-    return { x, y, paths, labelAt: mid ? { x: x(mid[0]), y: y(mid[1]) } : null, scale: k };
+    // 아는 장소 이름 — 화면 안, 서로·삼청로 이름과 겹치지 않는 것만 (한 글자 ≈ 11px)
+    const boxes: number[][] = mid ? [[x(mid[0]) + 10, y(mid[1]) - 8, x(mid[0]) + 60, y(mid[1]) + 8]] : [];
+    const marks: { name: string; x: number; y: number }[] = [];
+    for (const l of landmarks.items) {
+      const px = x(l.lon), py = y(l.lat), w = l.name.length * 11;
+      if (px < 6 || px + w + 8 > W || py < 14 || py > H - 6) continue;
+      const b = [px - 3, py - 9, px + w + 8, py + 7];
+      if (boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+      boxes.push(b);
+      marks.push({ name: l.name, x: px, y: py });
+    }
+    return { x, y, paths, labelAt: mid ? { x: x(mid[0]), y: y(mid[1]) } : null, scale: k, marks };
   }, [bbox, streets, shops, focus, W, H]);
 
   const lit = (s: Shop) => result.has(s.id);
@@ -61,6 +73,12 @@ export function AlleyMap({ result, width: W, height: H, focus, meId = null, puls
             삼청로
           </text>
         )}
+        {geo.marks.map((m) => (
+          <g key={m.name} className="map-label" opacity={0.75}>
+            <circle cx={m.x} cy={m.y} r={1.8} fill="currentColor" />
+            <text x={m.x + 5} y={m.y} dominantBaseline="middle" fontSize={11}>{m.name}</text>
+          </g>
+        ))}
         {order.map((s) => {
           const on = lit(s);
           const ring = (meId !== null && s.id === meId) || selected === s.id;
@@ -73,6 +91,10 @@ export function AlleyMap({ result, width: W, height: H, focus, meId = null, puls
             </g>
           );
         })}
+      </g>
+      <g transform={`translate(${W - 20},20)`} aria-hidden>
+        <path d="M0,-9 L4,3 L0,1.5 L-4,3 Z" fill="var(--foreground)" opacity={0.7} />
+        <text y={13} textAnchor="middle" fontSize={9} fontWeight={700} fill="var(--muted-foreground)">N</text>
       </g>
     </svg>
   );

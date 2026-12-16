@@ -50,6 +50,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import buildings from "../data/buildings.json";
 import terrain from "../data/terrain.json";
+import landmarks from "../data/landmarks.json";
 import { demo } from "../store";
 
 export type RGBA = [number, number, number, number];
@@ -366,6 +367,22 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const labelsR = new CSS2DRenderer();
   Object.assign(labelsR.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
   el.appendChild(labelsR.domElement);
+  // 나침반 — 카메라 방향을 따라 돌고, 누르면 북쪽이 위로
+  const compassBtn = document.createElement("button");
+  compassBtn.type = "button";
+  compassBtn.setAttribute("aria-label", "북쪽을 위로");
+  compassBtn.title = "북쪽을 위로";
+  Object.assign(compassBtn.style, {
+    position: "absolute", top: "10px", right: "10px", width: "40px", height: "40px", borderRadius: "999px",
+    display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: "0",
+    backdropFilter: "blur(6px)", zIndex: "2",
+  });
+  compassBtn.innerHTML = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+    <text x="15" y="8" text-anchor="middle" font-family="system-ui,sans-serif" font-size="7.5" font-weight="700" fill="currentColor">N</text>
+    <path d="M15 9.5 L18.5 18 L15 16.6 L11.5 18 Z" fill="#ef4444"/>
+    <path d="M15 26 L11.5 18 L15 19.4 L18.5 18 Z" fill="currentColor" opacity=".4"/></svg>`;
+  el.appendChild(compassBtn);
+  const compassSvg = compassBtn.querySelector("svg") as SVGElement;
   opts.credits.textContent = `건물 ${buildings.attribution} · 지형 ${terrain.attribution} · 도로 © OpenStreetMap contributors (ODbL)`;
 
   const scene = new Scene();
@@ -478,6 +495,30 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     labelEls.push(div);
     const o = new CSS2DObject(div);
     o.position.set(x, ground(x, n) + 4, -n);
+    roads.add(o);
+  }
+  // 아는 장소 이름 (OSM) — 처음 보는 사람도 "경복궁 옆 삼청동"인 걸 알게. 받침대 밖이면 그 방향 가장자리에 "○○ 쪽"
+  const LM_X = HALF_W + PAD - 4, LM_N = HALF_D + PAD - 4;
+  const EDGE_OK = new Set(["경복궁", "삼청공원", "감사원", "정독도서관"]); // 밖에 있어도 "○○ 쪽"을 세울 만큼 알려진 곳
+  for (const l of landmarks.items) {
+    let x = toX(l.lon), n = toN(l.lat);
+    const inside = Math.abs(x) <= LM_X && Math.abs(n) <= LM_N;
+    if (!inside && !EDGE_OK.has(l.name)) continue;
+    if (!inside) {
+      const k = Math.min(LM_X / Math.abs(x || 1e-9), LM_N / Math.abs(n || 1e-9));
+      x *= k;
+      n *= k;
+    }
+    const div = document.createElement("div");
+    div.textContent = inside ? l.name : `${l.name} 쪽`;
+    Object.assign(div.style, {
+      font: `${inside ? 500 : 600} ${mobile ? 11 : 12}px 'Pretendard Variable', Pretendard, system-ui, sans-serif`,
+      whiteSpace: "nowrap",
+      fontStyle: inside ? "normal" : "italic",
+    });
+    labelEls.push(div);
+    const o = new CSS2DObject(div);
+    o.position.set(x, ground(x, n) + (inside ? 14 : 6), -n);
     roads.add(o);
   }
 
@@ -628,6 +669,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     labelsR.setSize(w, h);
     camera.aspect = w / h;
     // 오른쪽 패널만큼 장면 중심을 왼쪽으로 (화면 밖 창을 오른쪽으로 민다)
+    compassBtn.style.right = `${inset + 10}px`;
     const sx = Math.min(inset / 2, w / 4);
     if (sx > 0) camera.setViewOffset(w, h, sx, 0, w, h);
     else camera.clearViewOffset();
@@ -717,6 +759,9 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         m.blending = t.light ? NormalBlending : AdditiveBlending;
         m.needsUpdate = true;
       }
+    compassBtn.style.background = `rgba(${bg.slice(0, 3).join(",")},0.78)`;
+    compassBtn.style.border = `1px solid rgb(${t.border.slice(0, 3).join(",")})`;
+    compassBtn.style.color = `rgb(${t.foreground.slice(0, 3).join(",")})`;
     for (const l of labelEls) {
       l.style.color = `rgb(${t.muted.slice(0, 3).join(",")})`;
       l.style.textShadow = `0 0 3px rgb(${bg.slice(0, 3).join(",")}), 0 0 6px rgb(${bg.slice(0, 3).join(",")})`;
@@ -998,6 +1043,14 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     }
     flight = { p0: camera.position.clone(), t0v: controls.target.clone(), p1: pos, t1v: target, start: performance.now(), dur: 1200 };
   }
+  // 나침반을 누르면 지금 보는 곳·거리·기울기 그대로 북쪽이 위로
+  compassBtn.addEventListener("click", () => {
+    const t = controls.target.clone();
+    const off = camera.position.clone().sub(t);
+    const range = off.length();
+    flyTo(t, camAt(t, 0, Math.asin(Math.min(1, Math.max(-1, off.y / range))), range), false);
+  });
+
 
   let orbiting = false;
   function setOrbit(on: boolean) {
@@ -1068,6 +1121,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
 
   // ── 그리기 ──
   let raf = 0;
+  let lastHd = NaN;
   const t0 = performance.now();
   const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   const frame = (now: number) => {
@@ -1103,6 +1157,11 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       }
       p.mesh.scale.setScalar(4 + x * 60);
       (p.mesh.material as MeshBasicMaterial).opacity = (1 - x) * 0.9;
+    }
+    const hd = Math.round((heading() * 180) / Math.PI);
+    if (hd !== lastHd) {
+      lastHd = hd;
+      compassSvg.style.transform = `rotate(${-hd}deg)`;
     }
     composer.render();
     labelsR.render(scene, camera);
@@ -1171,6 +1230,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       renderer.dispose();
       renderer.domElement.remove();
       labelsR.domElement.remove();
+      compassBtn.remove();
       opts.credits.textContent = "";
     },
   };

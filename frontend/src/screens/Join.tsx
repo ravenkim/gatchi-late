@@ -1,7 +1,8 @@
 // QR로 들어온 심사위원 — 가게 하나를 배정받고 사장님 화면으로. 설계: docs/design.md §6
 import { ArrowRight } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Empty, Page } from "@/app/bits";
 import { Mascot } from "@/app/Mascot";
 import { resolve } from "../lib/match";
@@ -21,7 +22,8 @@ export function Join() {
   if (!sync.room) {
     return (
       <Page className="max-w-xl">
-        <Empty pose="map" title="방 코드가 없어요">발표 화면의 QR을 찍어 주세요.</Empty>
+        <Empty pose="map" title="방 코드가 없어요">발표 화면의 QR을 찍거나, 화면에 보이는 4자리 코드를 넣어 주세요.</Empty>
+        <RoomEntry />
       </Page>
     );
   }
@@ -39,6 +41,7 @@ export function Join() {
       <Page className="max-w-xl">
         <Empty pose={pose} title={title}>
           {body}
+          {sync.status === "missing" && <RoomEntry />}
           {sync.status === "full" && (
             <div className="mt-4">
               <Button asChild variant="outline"><a href={href("/tonight", sync.room)}>손님 화면</a></Button>
@@ -73,5 +76,41 @@ export function Join() {
         </Button>
       </section>
     </Page>
+  );
+}
+
+/** QR 없이 들어온 사람도 막히지 않게 — 방 코드 입력, 또는 방 없이 혼자 체험 */
+const ROOM_RE = /^[A-HJ-NP-Z2-9]{4}$/;
+function RoomEntry() {
+  const [code, setCode] = useState("");
+  const ok = ROOM_RE.test(code);
+  return (
+    <div className="mx-auto mt-2 grid w-full max-w-sm gap-3 text-left">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) location.hash = href("/join", code);
+        }}
+      >
+        <label htmlFor="room-code" className="sr-only">방 코드 4자리</label>
+        <Input
+          id="room-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))}
+          placeholder="방 코드 (예: K7QX)"
+          autoComplete="off"
+          autoCapitalize="characters"
+          inputMode="text"
+          className="h-12 min-w-0 flex-1 rounded-2xl text-center font-mono text-lg tracking-[0.3em] placeholder:font-sans placeholder:text-base placeholder:tracking-normal"
+        />
+        <Button type="submit" size="lg" className="h-12" disabled={!ok}>들어가기</Button>
+      </form>
+      <Button asChild variant="outline" size="lg" className="h-12">
+        <a href={href("/owner", null)}>
+          방 없이 사장님 체험하기 <ArrowRight className="size-5" aria-hidden />
+        </a>
+      </Button>
+    </div>
   );
 }

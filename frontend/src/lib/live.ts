@@ -70,3 +70,12 @@ export function nightSummary(live: Pick<Live, "series"> | null | undefined, quar
   const avg = hours.length ? hours.reduce((s, h) => s + f(h), 0) / hours.length : quarterly;
   return { avg, fromLive, hours: hours.length };
 }
+
+/**
+ * 실시간 도시데이터 '상권 결제 수준'(AREA_CMRCL_LVL) → 화면 말.
+ * 원문은 "한산한·보통·분주한·바쁜"처럼 꾸밈말 꼴이라 그대로 쓰면 "결제 한산한"이 된다.
+ */
+export function payLevel(level: string | undefined | null): string {
+  const v = (level ?? "").trim();
+  return ({ 한산한: "한산해요", 보통: "평소만큼", 분주한: "활발해요", 바쁜: "아주 활발해요" } as Record<string, string>)[v] ?? (v || "—");
+}

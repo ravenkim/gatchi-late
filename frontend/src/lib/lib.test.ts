@@ -145,4 +145,29 @@ describe("transit — 근처 역 막차", async () => {
     expect(leftLabel(72)).toBe("1시간 12분");
     expect(leftLabel(-1)).toBe("지났어요");
   });
+  it("목적지별 막차 — 행선지가 목적지와 같거나 더 먼 열차만", async () => {
+    const { routeTo, plusMin } = await import("./transit");
+    const r = routeTo("연신내역", at("22:00"))!;
+    expect(r.dest).toBe("연신내");
+    const an = r.routes.find((x) => x.from.st.name === "안국")!;
+    // 독립문행(00:56)은 연신내 전에 끝나므로 구파발행 00:40
+    expect(an.train.dest).toBe("구파발");
+    expect(an.train.t).toBe("24:40");
+    expect(an.stops).toBe(7);
+    expect(r.routes.some((x) => x.from.st.line === "5호선")).toBe(false);
+    // 늦게 나서도 되는 길부터 (안국 00:40 − 걸어서 20분 > 경복궁 00:42 − 25분)
+    expect(r.routes[0].from.st.name).toBe("안국");
+    expect(r.routes.every((x, i, a) => !i || a[i - 1].leaveIn >= x.leaveIn)).toBe(true);
+    // 5호선 갈래: 마천 지선(둔촌동)은 마천행만, 하남 쪽(길동)은 마천행으로 못 간다
+    expect(routeTo("둔촌동", at("22:00"))!.routes[0].train.dest).toBe("마천");
+    const gd = routeTo("길동", at("22:00"))!.routes[0];
+    expect(gd.from.st.name).toBe("광화문");
+    expect(gd.train.dest).not.toBe("마천");
+    // 다른 노선은 경로 없음 + 노선 안내, 모르는 역은 null
+    const gn = routeTo("강남", at("22:00"))!;
+    expect(gn.routes).toHaveLength(0);
+    expect(gn.lines).toContain("2호선");
+    expect(routeTo("없는역이름", at("22:00"))).toBeNull();
+    expect(plusMin("24:40", 25)).toBe("01:05");
+  });
 });

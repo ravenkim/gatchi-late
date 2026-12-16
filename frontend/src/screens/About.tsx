@@ -94,8 +94,8 @@ function slides(origin: string): Slide[] {
         <div className="flex h-full flex-col justify-between">
           <Title kicker="누가 쓰나">한 서비스, 세 개의 문</Title>
           <div className="grid grid-cols-3 gap-8">
-            <Box2 icon={<Store />} title="사장님">같이 열면 얼마 남는지 보고 약속 · 폰</Box2>
-            <Box2 icon={<MoonStar />} title="손님">켜진 골목 · 핫플 121곳 · 오늘 축제 · 늦게까지 하는 상권</Box2>
+            <Box2 icon={<Store />} title="사장님">같이 열면 얼마 남는지 · 오늘 근처 행사 보고 약속 · 폰</Box2>
+            <Box2 icon={<MoonStar />} title="손님">켜진 골목 3D · 목적지까지 막차 · 내 근처 행사·야경·핫플</Box2>
             <Box2 icon={<Landmark />} title="서울시">닫히는 골목 찾기 · 3D 디지털 트윈 관제</Box2>
           </div>
           <p className="text-[28px] text-muted-foreground">모바일·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
@@ -117,7 +117,7 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
               <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 사장님 &lsquo;근처 행사라 늦게 열 이유&rsquo;</td><td className="text-muted-foreground">30분</td></tr>
               <tr><td className="font-semibold">야경명소 정보 (51곳)</td><td>손님 야경 탭 · 야경→행사→골목 코스</td><td className="text-muted-foreground">빌드</td></tr>
-              <tr><td className="font-semibold">지하철 막차 · 역사마스터</td><td>손님 3D 역 표지판 · 집에 가는 길</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold">지하철 막차 · 역사마스터 · 역 정보</td><td>손님 3D 역 표지판 · 목적지까지 막차·나설 시각</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold">생활인구 (250m)</td><td>실증 KPI — 성립한 밤 vs 아닌 밤</td><td className="text-muted-foreground">실증</td></tr>
               <tr><td className="font-semibold">+ 3D·사진 데이터 4종</td><td>건물·지형·도로·장소 사진 — 다음 장</td><td className="text-muted-foreground">빌드</td></tr>
             </tbody>
@@ -138,7 +138,7 @@ function slides(origin: string): Slide[] {
             <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3.5 [&_td]:pr-6">
               <tr><td className="font-semibold">국토교통부 GIS건물통합정보<br /><span className="text-[22px] font-normal text-muted-foreground">브이월드 데이터 API</span></td><td>3D 건물 1,180동 실제 윤곽·높이 · 목구조 400동은 한옥 기와지붕</td><td className="text-muted-foreground">브이월드 이용약관 · 화면 표기</td></tr>
               <tr><td className="font-semibold">AWS Terrain Tiles<br /><span className="text-[22px] font-normal text-muted-foreground">원자료 SRTM 등</span></td><td>3D 받침대 지형 경사 (해발 43~131m, 10m 격자)</td><td className="text-muted-foreground">공개 데이터 · 출처 표기</td></tr>
-              <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 3D 도로·길 이름</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors</td></tr>
+              <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 3D 도로·길 이름 · 랜드마크 12곳</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors</td></tr>
               <tr><td className="font-semibold">위키백과 · 위키미디어 공용</td><td>핫플·야경명소 사진 {Object.keys(placePhotos).length}곳 (나머지는 분류 그림)</td><td className="text-muted-foreground">CC BY·BY-SA·CC0·PD·공공누리 — 사진마다 작가 표기</td></tr>
               <tr><td className="font-semibold">FLUX.1 schnell 생성</td><td>마스코트 반디 · 핫플 분류 그림 5장</td><td className="text-muted-foreground">Apache-2.0 · "실제 사진 아님" 표기</td></tr>
             </tbody>
@@ -199,7 +199,7 @@ function slides(origin: string): Slide[] {
               ["서버", "Vercel Functions (서울 icn1)"],
               ["저장소", "Upstash Redis (무료 등급)"],
               ["마스코트", "FLUX.1 schnell (사내 ComfyUI) → 배경 제거"],
-              ["검증", "Vitest 55개 · 기기 20대 동시 점검"],
+              ["검증", "Vitest 61개 · 기기 20대 동시 점검"],
             ].map(([k, v]) => (
               <div key={k} className="border-t-2 border-border pt-5">
                 <p className="text-[26px] text-muted-foreground">{k}</p>
@@ -217,7 +217,7 @@ function slides(origin: string): Slide[] {
           <div className="flex-1">
             <Title kicker="서울시 관제">삼청로 디지털 트윈</Title>
             <ul className="mt-12 grid gap-6 text-[34px] leading-[48px]">
-              <li className="flex items-center gap-5"><Box className="size-10 text-lit" aria-hidden />건물 1,125동 · 가게 {A.shops.length}곳</li>
+              <li className="flex items-center gap-5"><Box className="size-10 text-lit" aria-hidden />건물 1,180동 · 가게 {A.shops.length}곳 · 손님 화면에도</li>
               <li className="flex items-center gap-5"><Radar className="size-10 text-lit" aria-hidden />빛기둥 높이 = 몇 시까지 여나</li>
               <li className="flex items-center gap-5"><MoonStar className="size-10 text-lit" aria-hidden />21→26시 슬라이더 · 실시간 변화 피드</li>
             </ul>
@@ -240,6 +240,33 @@ function slides(origin: string): Slide[] {
             <Box2 title="손과 눈">터치 44px · 색만으로 말하지 않기(▲▼) · 움직임 줄이기 존중</Box2>
           </div>
           <p className="text-[28px] text-muted-foreground">WCAG 2.2 AA 기준</p>
+        </div>
+      ),
+    },
+    {
+      title: "사업성",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="사업성">골목의 &lsquo;오늘 밤 실제 영업&rsquo;을 처음 모으는 서비스</Title>
+          <div className="grid grid-cols-[1fr_1.35fr] gap-12">
+            <div className="grid content-start gap-8">
+              <Big n={`${S.closed}곳`} label={`닫히는 골목 · 점포 ${S.closedStores.toLocaleString("ko-KR")}곳`} />
+              <Big n={`${eok(S.missedYear)}원`} label="그 골목이 해마다 놓치는 밤 매출 (추정)" lit />
+            </div>
+            <table className="w-full self-start text-[28px] leading-[38px]">
+              <thead className="text-left text-[22px] text-muted-foreground">
+                <tr><th className="pb-3 font-medium">누가 내나</th><th className="pb-3 font-medium">무엇을</th></tr>
+              </thead>
+              <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3">
+                <tr><td className="font-semibold text-lit">POS·결제·배달 플랫폼</td><td>사장님 앱 속 &lsquo;같이 연장&rsquo; 모듈 — 라이선스·연동 수수료</td></tr>
+                <tr><td className="font-semibold text-lit">지도·포털 앱</td><td>오늘 밤 실제 영업 데이터 API — 영업시간 오류 해결</td></tr>
+                <tr><td className="font-semibold">서울시·자치구</td><td>닫히는 골목 분석 · 야간 지원금 성과 관리 — 데이터 플랫폼</td></tr>
+                <tr><td className="font-semibold">카드사</td><td>성립한 골목 야간 캐시백 · 매출 변화 공동 분석 — 제휴</td></tr>
+                <tr><td className="font-semibold">사장님</td><td>기본 무료 · 주간 예측 리포트·골목 공동 홍보 — 월 구독</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[28px] text-muted-foreground">PoC: 결제·POS사 한 상권 실험(예측 vs 실제 매출) · 지도 앱 영업 정보 API · 서울시 상인회 실증 — 제도 제안: <b className="text-foreground">성립한 골목에만</b> 심야 전기료·인건비 지원</p>
         </div>
       ),
     },

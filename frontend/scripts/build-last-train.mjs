@@ -5,6 +5,8 @@
 //  - 서울교통공사 역별 막차 시각 `SearchLastTrainTimeByIDService` (역 코드·요일·상하행별 행선지와 출발 시각)
 //    — 데이터셋 「서울교통공사_지하철 호선별 첫차와 막차 정보」(OA-15492) 계열
 //  - 역 위치 `subwayStationMaster` (「서울시 역사마스터 정보」)
+//  - 노선별 역 순서 `SearchSTNBySubwayLineInfo` (「서울시 지하철역 정보 검색(역명)」, 외부코드 FR_CODE 순)
+//    → 목적지를 넣으면 '그 역까지 가는 마지막 열차'를 고른다 (행선지가 목적지와 같거나 더 먼 열차)
 // 시간표는 자주 바뀌지 않아 빌드 때 받는다. 행선지마다 '그 행선지로 가는 마지막 열차'만 남긴다
 // (예: 안국 상행 평일 — 대화행 23:52, 구파발행 00:40, 독립문행 00:56).
 import fs from "node:fs";
@@ -52,6 +54,20 @@ for (let a = 1; ; a += 1000) {
   if (master.length >= body.list_total_count || body.row.length === 0) break;
 }
 
+// 노선별 역 순서 — 근처 역의 노선만. 5호선은 강동에서 하남검단산 / 마천으로 갈라진다 (FR_CODE P5xx = 마천 지선)
+const lineRows = (await call("SearchSTNBySubwayLineInfo", 1, 1000, " ", " ", " ")).row;
+const byLine = (L) => lineRows.filter((r) => r.LINE_NUM === L).sort((x, y) => x.FR_CODE.localeCompare(y.FR_CODE, "en", { numeric: true }));
+const names = (rows) => rows.map((r) => r.STATION_NM);
+const l3 = byLine("03호선"), l5 = byLine("05호선");
+const l5main = l5.filter((r) => !r.FR_CODE.startsWith("P"));
+const l5branch = [...l5main.slice(0, l5main.findIndex((r) => r.STATION_NM === "강동") + 1), ...l5.filter((r) => r.FR_CODE.startsWith("P"))];
+const lines = { "3호선": [names(l3)], "5호선": [names(l5main), names(l5branch)] };
+for (const [L, seqs] of Object.entries(lines)) for (const q of seqs) console.log(`${L} ${q.length}역 ${q[0]} → ${q.at(-1)}`);
+// 서울 지하철역 이름 → 노선들 (목적지 자동완성 · 다른 노선이면 '환승 필요' 안내)
+const lineLabel = (L) => L.replace(/^0(\d)호선$/, "$1호선");
+const allStations = {};
+for (const r of lineRows) (allStations[r.STATION_NM] ??= []).includes(lineLabel(r.LINE_NUM)) || allStations[r.STATION_NM].push(lineLabel(r.LINE_NUM));
+
 const hhmm = (s) => s.slice(0, 5); // "24:56:00" → "24:56" (자정 넘으면 24·25시로 적혀 온다)
 const stations = [];
 for (const st of STATIONS) {
@@ -75,10 +91,12 @@ for (const st of STATIONS) {
 }
 
 const out = {
-  source: "서울교통공사 역별 막차 시각 · 서울시 역사마스터 정보 (서울 열린데이터광장)",
+  source: "서울교통공사 역별 막차 시각 · 서울시 역사마스터 정보 · 지하철역 정보 (서울 열린데이터광장)",
   fetched: new Date().toISOString().slice(0, 10),
   note: "last[요일][상하행] — 요일 1 평일·2 토요일·3 휴일, 상하행 1 상행(내선)·2 하행(외선). t는 24:00 이후면 24·25시로 적는다",
   stations,
+  lines,
+  allStations,
 };
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + "\n");
 console.log(`→ ${path.relative(process.cwd(), OUT)}`);

@@ -16,6 +16,7 @@
 | 문화행사 정보 | OA-15486 `culturalEventInfo` | 서버 `/api/events` (30분 캐시), 스냅샷 `npm run events:snapshot` | 오늘 축제, 핫플 근처 행사, 사장님 "오늘 밤 근처에서"(골목 1.5km 안·그날 요일 기준 19시 이후까지 하는 행사 먼저), 손님 야경 코스 | 30분 |
 | 지하철 막차 (서울교통공사) | OA-15492 계열 `SearchLastTrainTimeByIDService` (역·요일·상하행별 행선지·출발 시각) | `npm run lasttrain` → `src/data/last-train.json` (안국·경복궁 3호선, 광화문 5호선 — 행선지마다 마지막 열차) | 손님 3D 역 표지판 '막차 00:56', '집에 가는 길' 방향별 막차·남은 시간 | 빌드 (2026-12-16) |
 | 역 위치 (역사마스터) | `subwayStationMaster` | 같은 스크립트 | 역 좌표 → 3D 표지판 방향·거리, 걸어서 몇 분 | 빌드 |
+| 지하철역 정보 (노선별 역 순서) | `SearchSTNBySubwayLineInfo` (역명·노선·외부코드 FR_CODE) | 같은 스크립트 → `last-train.json`의 `lines`(3·5호선 역 순서, 5호선은 하남검단산·마천 두 갈래), `allStations`(서울 지하철역 이름 → 노선) | 손님 '집에 가는 길' 목적지 입력 — 그 역까지 가는 마지막 열차(행선지가 목적지와 같거나 더 먼 열차)·가게에서 나설 시각, 다른 노선이면 '갈아타야 해요' 안내 | 빌드 (2026-12-16) |
 | 야경명소 정보 | OA-22579 `viewNightSpot` | `npm run night` → `src/data/night-spots.json` (51곳, 설명은 HTML을 벗겨 앞 두 문장만) | 손님 "야경" 탭(골목에서 가까운 순·밤에도 열린 곳), 오늘 밤 코스, 사장님 "오늘 밤 근처에서"(2km 안 밤에도 열린 곳) | 빌드 (2026-12-16) |
 | 행정동별 생활인구 (250m) | OA-23016 | (실증 때) | 실증 KPI — 성립한 밤 vs 아닌 밤 | 실증 |
 
@@ -26,6 +27,7 @@
 | 건물 윤곽·높이·층수·구조 | 국토교통부 **GIS건물통합정보** (브이월드 데이터 API `LT_C_BLDGINFO`) | `VWORLD_KEY=… VWORLD_DOMAIN=… node scripts/build-buildings.mjs` (LX 기관 키, 실행할 때만) | `src/data/buildings.json` 1,180동. 높이 = 실측 높이 → 지상 층수×3.3m → 모르면 6.4m(197동). 구조 51(일반목구조) 400동은 한옥 기와지붕 | 브이월드 이용약관, 화면에 "국토교통부 GIS건물통합정보(브이월드)" 표기 | 2026-12-16 |
 | 지형 높이 | AWS Open Data **Terrain Tiles** (terrarium, 원자료 SRTM 등) | `node scripts/build-terrain.mjs` (키 없음) | `src/data/terrain.json` 10m 격자 54×103, 43~131m. 받침대 윗면 경사 | 원자료별 공개 라이선스, 출처 표기 | 2026-12-16 |
 | 도로 | **OpenStreetMap** (Overpass) | `npm run data` | 2D 골목 지도, 3D 도로·길 이름 | ODbL, "© OpenStreetMap contributors" | 2026-12-15 |
+| 아는 장소 이름 (랜드마크) | **OpenStreetMap** (Overpass, 이름 있는 박물관·관광지·공원·도서관·관공서 등) | `npm run landmarks` → `src/data/landmarks.json` (골목 범위 60m 밖까지, 화면에 올릴 12곳만 골라 이름 정리) | 손님·관제 3D와 2D 지도의 장소 이름 (경복궁·삼청공원·정독도서관 등). 받침대 밖은 그 방향 가장자리에 "○○ 쪽" | ODbL, "© OpenStreetMap contributors" | 2026-12-16 |
 
 - 브이월드 3D 지형 타일(XDServer `dem`)은 이 기관 키로 `ERROR_DB_GENERAL`이 나서 쓰지 않았다 (2026-12-16).
 - 키 없이 `build-buildings.mjs`를 돌리면 예전처럼 OSM 건물(높이 대부분 7m 추정)을 받는다.

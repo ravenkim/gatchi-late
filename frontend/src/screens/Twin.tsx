@@ -159,7 +159,7 @@ export function Twin() {
   const waitingCount = sync.pledges.filter((p) => !result.has(p.shop)).length;
   const litShops = useMemo(() => SHOPS.filter((s) => views.get(s.id)?.status === "lit"), [views]);
 
-  // ── 변화 기록: 약속이 바뀌어 점등·소등된 가게 ──
+  // ── 변화 기록: 약속이 바뀌어 켜짐·꺼짐된 가게 ──
   const prev = useRef<Map<string, number> | null>(null);
   const seq = useRef(0);
   const resultKey = [...result].sort().join("|");
@@ -173,11 +173,11 @@ export function Twin() {
       const s = shopById.get(id);
       const was = before.get(id);
       if (!s || was === u) continue;
-      items.push({ k: ++seq.current, t, id, on: true, text: `${shopName(s)} · ${hourLabel(u)} ${was === undefined ? "점등" : "변경"}` });
+      items.push({ k: ++seq.current, t, id, on: true, text: `${shopName(s)} · ${hourLabel(u)} ${was === undefined ? "켜짐" : "변경"}` });
     }
     for (const [id] of before) {
       const s = shopById.get(id);
-      if (s && !result.has(id)) items.push({ k: ++seq.current, t, id, on: false, text: `${shopName(s)} · 소등` });
+      if (s && !result.has(id)) items.push({ k: ++seq.current, t, id, on: false, text: `${shopName(s)} · 꺼짐` });
     }
     if (items.length) setFeed((f) => [...items.reverse(), ...f].slice(0, 8));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -337,7 +337,7 @@ export function Twin() {
 
   const kpis = (
     <div className="grid grid-cols-4 gap-2 md:grid-cols-2">
-      <Kpi icon={<Lightbulb className="text-lit" />} value={litCount} unit="곳" label="점등" accent />
+      <Kpi icon={<Lightbulb className="text-lit" />} value={litCount} unit="곳" label="켜짐" accent />
       <Kpi icon={<Hourglass />} value={waitingCount} unit="곳" label="대기" />
       <Kpi icon={<Store />} value={sync.pledges.length} unit={`/${SHOPS.length}`} label="참여" />
       <Kpi icon={<Thermometer />} value={live?.congest ?? "—"} unit={live?.weather ? `${Math.round(live.weather.temp)}°` : ""} label={live ? "혼잡" : "혼잡"} title={live ? `${live.area.name} 실시간 혼잡도` : undefined} />
@@ -600,7 +600,7 @@ export function Twin() {
           {/* 범례 */}
           <ul className="hidden shrink-0 items-center gap-3 text-xs text-muted-foreground lg:flex" aria-label="범례">
             <li className="flex items-center gap-1.5">
-              <Marker status="lit" /> 점등
+              <Marker status="lit" /> 켜짐
             </li>
             <li className="flex items-center gap-1.5">
               <Marker status="waiting" /> 대기

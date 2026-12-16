@@ -1,5 +1,5 @@
 // 사장님 — "오늘 밤 한 시간 더 열면 남을까, 몇 곳이 같이 여나?"  화면 설계: docs/design-system.md §8.3
-import { ChevronDown, ChevronRight, Lock, PartyPopper, Store } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Lock, MoonStar, PartyPopper, Store } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -153,6 +153,9 @@ function MerchantFor({ me }: { me: Shop }) {
               <Money value={tAlone} text={manwon(tAlone)} size="md" label="혼자 열 때" />
             </div>
           </div>
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">
+            오늘 밤 하루 · 평소 마감 {hourLabel(CLOSE)} 뒤 {hourLabel(until)}까지 더 열어 남는 돈 (재료비·전기·인건비 뺀 뒤)
+          </p>
 
           {near.events.length + near.spots.length > 0 && (
             <button
@@ -180,6 +183,7 @@ function MerchantFor({ me }: { me: Shop }) {
             </Field>
             <Field label="추가 인력">
               <Chips value={staff} options={[0, 1, 2] as const} format={(v) => `${v}명`} onChange={setStaff} label="연장 시간 추가 인력" />
+              <p className="mt-1.5 text-xs text-muted-foreground">0명 = 사장님 혼자 · 1명 = 알바 1명 더</p>
             </Field>
           </div>
 
@@ -200,6 +204,22 @@ function MerchantFor({ me }: { me: Shop }) {
             </div>
             <Progress value={progress} aria-label={`성립까지 ${k}곳 중 ${k - missing}곳`} className="h-2 [&>[data-slot=progress-indicator]]:bg-lit" />
           </div>
+
+          {mine && myState !== undefined && (
+            <a
+              href={href("/tonight", sync.room)}
+              className="press enter mt-4 flex min-h-14 items-center gap-3 rounded-2xl border border-lit/50 bg-lit-soft/50 px-4 py-3"
+            >
+              <MoonStar className="size-5 shrink-0 text-lit" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">골목에 불이 켜졌어요</span>
+                <span className="block text-sm text-muted-foreground">손님 화면에서 우리 가게가 이렇게 보여요</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
+                손님 화면 <ArrowRight className="size-4" aria-hidden />
+              </span>
+            </a>
+          )}
 
           <div className="mt-5 hidden md:block">{action}</div>
           {sync.error && (
@@ -315,7 +335,7 @@ function NearbyPanel({ near, until }: { near: Nearby; until: number }) {
             </Badge>
             <span className="min-w-0 flex-1">
               {e.url ? (
-                <a href={e.url} target="_blank" rel="noreferrer noopener" className="block truncate font-medium underline-offset-4 hover:underline">
+                <a href={e.url} target="_blank" rel="noreferrer noopener" className="relative block truncate font-medium underline-offset-4 hover:underline">
                   {e.title}<span className="sr-only"> (새 창)</span>
                 </a>
               ) : (
