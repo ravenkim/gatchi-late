@@ -590,7 +590,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       uniforms: { uColor: { value: new Color() }, uAlpha: { value: alpha }, uTime: { value: 0 }, uBoost: { value: 1 } },
       vertexShader: "varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader:
-        "uniform vec3 uColor; uniform float uAlpha; uniform float uTime; uniform float uBoost; varying float vY; void main(){ float a = pow(1.0 - vY, 1.6) * uAlpha * (0.85 + 0.15 * sin(uTime * 2.0 + vY * 8.0)); gl_FragColor = vec4(uColor * (1.0 + (1.0 - vY) * 0.6 * uBoost), a); }",
+        "uniform vec3 uColor; uniform float uAlpha; uniform float uTime; uniform float uBoost; varying float vY; void main(){ float a = pow(1.0 - vY, 1.6) * uAlpha * (0.85 + 0.15 * sin(uTime * 2.0 + vY * 8.0)); gl_FragColor = vec4(uColor * (0.8 + (1.0 - vY) * 0.35 * uBoost), a); }",
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
@@ -751,6 +751,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       renderer.toneMappingExposure = 1.05;
       bloom.strength = 0.28;
       bloom.threshold = 0.9;
+      bloom.radius = 0.55;
       bUniforms.uAmb.value = 0;
       bUniforms.uGlowK.value = 1.6;
     } else {
@@ -759,16 +760,20 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       hemi.intensity = 2.1 - 0.6 * k;
       sun.color.set(0xc4d2ff);
       sun.intensity = 1.6 - 0.5 * k;
-      renderer.toneMappingExposure = 1.15;
-      bloom.strength = 0.95;
-      bloom.threshold = 0.55;
+      // 빛 양 (2026-12-16 조정): 빛기둥 머리·주변 창이 하얗게 날아가지 않을 만큼
+      renderer.toneMappingExposure = 1.08;
+      bloom.strength = 0.42;
+      bloom.threshold = 0.75;
+      bloom.radius = 0.35;
       bUniforms.uAmb.value = 0.75 * (1 - 0.7 * k); // 늦을수록 평소 창문 불이 꺼진다
-      bUniforms.uGlowK.value = 1.35;
+      bUniforms.uGlowK.value = 0.9;
     }
     ffMat.uniforms.uAlpha.value = t.light ? 0.0 : 0.85;
     // 반딧불은 연두빛이 도는 등불색
     ffMat.uniforms.uColor.value.copy(litColor).lerp(new Color(0xd8ff7a), 0.35).multiplyScalar(1.4);
     bUniforms.uWarm.value.copy(litColor).lerp(new Color(0xffc887), 0.5).multiplyScalar(0.55);
+    // 켜진 가게 건물 창 — 불빛 색으로 (이전엔 Color() 기본값인 흰색 그대로라 창이 하얗게 날아갔다)
+    bUniforms.uLit.value.copy(litColor).multiplyScalar(t.light ? 0.6 : 0.5);
     // 밝은 셋에선 더하기 혼합이 안 보이니 보통 혼합으로
     for (const o of shopObjs.values())
       for (const m of [o.pillar.material, o.halo.material] as ShaderMaterial[]) {
@@ -863,13 +868,13 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       o.halo.scale.set(isSel ? 1.4 : 1, H * 0.85, isSel ? 1.4 : 1);
       const pu = (o.pillar.material as ShaderMaterial).uniforms, hu = (o.halo.material as ShaderMaterial).uniforms;
       pu.uColor.value.copy(litColor);
-      pu.uAlpha.value = on ? (t.light ? 0.85 : 1) : 0.18;
+      pu.uAlpha.value = on ? (t.light ? 0.85 : 0.8) : 0.18;
       pu.uBoost.value = hu.uBoost.value = t.light ? 0 : 1;
       hu.uColor.value.copy(litColor);
-      hu.uAlpha.value = t.light ? 0.16 : 0.2;
+      hu.uAlpha.value = t.light ? 0.16 : 0.09;
       o.top.position.copy(o.pos).setY(o.pos.y + H);
       o.top.scale.setScalar(isSel ? 1.3 : 0.9);
-      (o.top.material as MeshBasicMaterial).color.copy(litColor).multiplyScalar(t.light ? 1 : 2);
+      (o.top.material as MeshBasicMaterial).color.copy(litColor).multiplyScalar(t.light ? 1 : 1.35);
     }
     recolorBuildings();
   }
