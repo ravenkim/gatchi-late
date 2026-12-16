@@ -1,6 +1,6 @@
 // 관제 — 삼청로 3D 디지털 트윈 (#/twin). 서울시 관제 화면용, 데스크톱 우선(1440~1920), 390 폭에서도 쓸 수 있게.
-// 장면(Cesium)은 src/twin/scene.ts — 여기서 동적 import해 다른 화면 번들에는 cesium이 들어가지 않는다.
-// 정적 파일(Workers 등)은 public/cesium/ (scripts/copy-cesium.mjs). ion은 쓰지 않는다.
+// 장면(three.js 밤 골목 디오라마)은 src/twin/scene.ts — 여기서 동적 import해 다른 화면 번들에는 three가 들어가지 않는다.
+// 지도 타일 없이 OSM 건물·도로만으로 그려 오프라인 시연에서도 같은 화면이다.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -16,7 +16,6 @@ import {
   Keyboard,
   Layers as LayersIcon,
   Lightbulb,
-  Map as MapIcon,
   Maximize,
   Minimize,
   Orbit,
@@ -27,6 +26,7 @@ import {
   RotateCcw,
   Route,
   Search,
+  Sparkles,
   Store,
   Thermometer,
   X,
@@ -111,7 +111,7 @@ const LAYER_DEFS: { key: keyof Layers; label: string; icon: ReactNode }[] = [
   { key: "shops", label: "가게 점", icon: <CircleDot /> },
   { key: "pillars", label: "빛기둥", icon: <Zap /> },
   { key: "streets", label: "도로", icon: <Route /> },
-  { key: "basemap", label: "지도 배경", icon: <MapIcon /> },
+  { key: "fireflies", label: "반딧불", icon: <Sparkles /> },
 ];
 const KEYS: [string, string][] = [
   ["R", "처음 시점"],
@@ -177,7 +177,7 @@ export function Twin() {
   const [orbiting, setOrbiting] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "nogl">(() => (webglOK() ? "loading" : "nogl"));
   const [selected, setSelected] = useState<string | null>(null);
-  const [layers, setLayers] = useState<Layers>({ buildings: true, shops: true, pillars: true, streets: true, basemap: true });
+  const [layers, setLayers] = useState<Layers>({ buildings: true, shops: true, pillars: true, streets: true, fireflies: true });
   const [panel, setPanel] = useState(true);
   const [sheet, setSheet] = useState(false); // 모바일 아래 패널 펼침
   const [layersOpen, setLayersOpen] = useState(false); // 모바일 레이어 줄
@@ -229,7 +229,6 @@ export function Twin() {
   useEffect(() => {
     if (state === "nogl" || !mapRef.current || !creditsRef.current) return;
     let disposed = false;
-    (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = `${import.meta.env.BASE_URL}cesium/`;
     import("../twin/scene")
       .then((m) => {
         if (disposed || !mapRef.current || !creditsRef.current) return;
@@ -272,6 +271,8 @@ export function Twin() {
   useEffect(() => void twin.current?.setShops(views, hour), [views, hour, state]);
   useEffect(() => void twin.current?.setLayers(layers), [layers, state]);
   useEffect(() => void twin.current?.setSelected(selected), [selected, state]);
+  // 데스크톱 오른쪽 패널(392px / 접으면 88px)이 가리는 만큼 장면 중심을 옮긴다
+  useEffect(() => void twin.current?.setInset(mobile ? 0 : panel ? 392 : 88), [panel, mobile, state]);
 
   // 첫 시점: 성립 가게 중심에서 비스듬히, 그다음 천천히 회전(모션 줄이기면 안 함)
   const started = useRef(false);
@@ -479,8 +480,8 @@ export function Twin() {
           </div>
         </div>
 
-        {/* 크레딧 (Cesium이 채운다) */}
-        <div ref={creditsRef} className={cn("absolute bottom-[144px] right-2 z-10 w-[min(480px,70%)] text-right text-[10px] leading-tight text-muted-foreground opacity-80 md:bottom-[92px] [&_.cesium-widget-credits]:static [&_.cesium-widget-credits]:block [&_.cesium-widget-credits]:text-[10px] [&_.cesium-credit-expand-link]:hidden [&_a]:underline [&_img]:inline [&_img]:h-3 [&_img]:align-middle", panelW)} />
+        {/* 크레딧 (장면이 채운다) */}
+        <div ref={creditsRef} className={cn("absolute bottom-[144px] right-2 z-10 w-[min(480px,70%)] text-right text-[10px] leading-tight text-muted-foreground opacity-80 md:bottom-[92px]", panelW)} />
 
         {/* 오른쪽 패널 (데스크톱) · 아래 시트 (모바일) */}
         <aside

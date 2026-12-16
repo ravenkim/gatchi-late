@@ -171,7 +171,7 @@ function slides(origin: string): Slide[] {
               ["화면", "React 19 · TypeScript · Vite"],
               ["디자인 시스템", "Tailwind CSS 4 · shadcn/ui · 색상 셋 6개"],
               ["움직임", "React Bits (Aurora · BlurText · SpotlightCard · CountUp)"],
-              ["3D 디지털 트윈", "CesiumJS · OSM 건물 돌출 · 빛기둥"],
+              ["3D 디지털 트윈", "three.js 디오라마 · OSM 건물 · 빛기둥"],
               ["서버", "Vercel Functions (서울 icn1)"],
               ["저장소", "Upstash Redis (무료 등급)"],
               ["마스코트", "FLUX.1 schnell (사내 ComfyUI) → 배경 제거"],

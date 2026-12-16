@@ -11,7 +11,7 @@ import { Stage } from "./screens/Stage";
 import { Tonight } from "./screens/Tonight";
 import { enterRoom, href, parseHash } from "./sync";
 
-// 3D(Cesium)와 발표 슬라이드는 처음 열 때만 받는다
+// 3D(three.js)와 발표 슬라이드는 처음 열 때만 받는다
 const Twin = lazy(() => import("./screens/Twin").then((m) => ({ default: m.Twin })));
 const About = lazy(() => import("./screens/About").then((m) => ({ default: m.About })));
 

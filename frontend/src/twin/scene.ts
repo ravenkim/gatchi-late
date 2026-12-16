@@ -1,41 +1,53 @@
-// 관제 3D 디지털 트윈 — Cesium 장면. Twin.tsx가 동적 import로만 불러서 다른 화면 번들에 cesium이 섞이지 않는다.
-// ion(토큰·지형·위성영상)은 쓰지 않는다: 지형은 타원체, 배경은 CARTO 타일(오프라인이면 globe.baseColor만 보인다).
-// 건물: OSM 윤곽(src/data/buildings.json, scripts/build-buildings.mjs) → Primitive 하나로 압출.
+// 관제 3D — 삼청로 "밤 골목 디오라마" (three.js). Twin.tsx가 동적 import로만 불러서 다른 화면 번들에 three가 섞이지 않는다.
+// 지도 타일·외부 요청 없이 OSM 건물 윤곽(src/data/buildings.json)과 도로(demo.alley.streets)만으로 그린다 → 오프라인 시연에서도 같은 화면.
+// 좌표: 골목 중심이 원점, x = 동쪽(m), y = 위(m), z = 남쪽(m, 북쪽이 -z).
 import {
-  BoundingSphere,
-  Cartesian2,
-  Cartesian3,
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
   Color,
-  ColorGeometryInstanceAttribute,
-  Credit,
+  CylinderGeometry,
   DirectionalLight,
-  EllipsoidTerrainProvider,
-  GeometryInstance,
-  HeadingPitchRange,
-  HorizontalOrigin,
-  ImageryLayer,
-  LabelCollection,
-  LabelStyle,
-  Material,
-  Math as CMath,
-  Matrix4,
-  NearFarScalar,
-  DistanceDisplayCondition,
-  PerInstanceColorAppearance,
-  PointPrimitiveCollection,
-  PolygonGeometry,
-  PolygonHierarchy,
-  PolylineCollection,
-  Primitive,
-  ScreenSpaceEventHandler,
-  ScreenSpaceEventType,
-  UrlTemplateImageryProvider,
-  VerticalOrigin,
-  Viewer,
-  type PointPrimitive,
-  type Polyline,
-} from "cesium";
-import "cesium/Build/Cesium/Widgets/widgets.css";
+  DoubleSide,
+  ExtrudeGeometry,
+  Float32BufferAttribute,
+  Fog,
+  Group,
+  HalfFloatType,
+  HemisphereLight,
+  LineBasicMaterial,
+  LineLoop,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  NormalBlending,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Points,
+  RingGeometry,
+  Scene,
+  Shape,
+  ShaderMaterial,
+  SphereGeometry,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  type IUniform,
+} from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import buildings from "../data/buildings.json";
 import { demo } from "../store";
 
@@ -44,7 +56,7 @@ export type Theme = { lit: RGBA; background: RGBA; foreground: RGBA; muted: RGBA
 /** 시각 h에서 한 가게의 상태: lit 열려 있음 · closed 성립했지만 h 전에 닫음 · waiting 약속했지만 조건 미충족 · none 약속 없음 */
 export type Status = "lit" | "closed" | "waiting" | "none";
 export type ShopView = { status: Status; until?: number };
-export type Layers = { buildings: boolean; shops: boolean; pillars: boolean; streets: boolean; basemap: boolean };
+export type Layers = { buildings: boolean; shops: boolean; pillars: boolean; streets: boolean; fireflies: boolean };
 export type Preset = "alley" | "lit" | "top";
 
 export type TwinScene = {
@@ -54,6 +66,8 @@ export type TwinScene = {
   setSelected(id: string | null): void;
   fly(target: Preset | { shop: string }, instant?: boolean): void;
   setOrbit(on: boolean): void;
+  /** 오른쪽 패널이 가리는 폭(px) — 장면 중심을 그만큼 왼쪽으로 */
+  setInset(px: number): void;
   destroy(): void;
 };
 
@@ -67,38 +81,26 @@ type Opts = {
 
 const SHOPS = demo.alley.shops;
 const BBOX = demo.alley.bbox;
-const col = (c: RGBA, a = c[3] / 255) => Color.fromBytes(c[0], c[1], c[2], Math.round(a * 255));
-const mix = (a: RGBA, b: RGBA, t: number): RGBA => [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGBA;
-const lum = (c: RGBA) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
 /** 마감 시각 → 빛기둥 높이(m). 22시 42m … 새벽 2시 130m */
 export const pillarHeight = (until: number) => 20 + (until - 21) * 22;
+/** 디오라마라 건물 높이를 과장한다 */
+const V = 2.4;
 
-// 배경 지도. CARTO 래스터(basemaps.cartocdn.com)는 2026년 현재 키 없이 부르면 모든 타일에 'API KEY REQUIRED' 워터마크가 찍혀서 쓰지 않는다.
-//   어두운 셋: Esri Canvas Dark Gray Base (한국은 z16까지 — 그 위는 Cesium이 늘려 그린다)
-//   낮(밝은) 셋: OpenStreetMap 표준 타일을 채도만 낮춰서 (Esri Light Gray는 한국 구간이 비어 있다)
-// 오프라인이면 타일이 비고 globe.baseColor(테마 바탕색)만 보인다.
-function basemapLayer(light: boolean) {
-  const provider = light
-    ? new UrlTemplateImageryProvider({
-        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        maximumLevel: 19,
-        credit: new Credit("© OpenStreetMap contributors", true),
-      })
-    : new UrlTemplateImageryProvider({
-        url: "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-        maximumLevel: 16,
-        credit: new Credit("Esri, HERE, Garmin, © OpenStreetMap contributors", true),
-      });
-  return new ImageryLayer(provider, light ? { saturation: 0.15, contrast: 0.85, brightness: 1.08 } : { saturation: 0, contrast: 1.1 });
-}
+const rgb = (c: RGBA) => new Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, SRGBColorSpace);
+const mix = (a: RGBA, b: RGBA, t: number): RGBA => [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGBA;
+const BLACK: RGBA = [0, 0, 0, 255];
+const WHITE: RGBA = [255, 255, 255, 255];
 
-// ── 기하 준비 (한 번) ──────────────────────────────────────────────────
-type Bld = { h: number; ring: number[][]; cx: number; cy: number };
-const BLDS: Bld[] = (buildings.b as [number, number[][]][]).map(([h, ring]) => {
-  let cx = 0, cy = 0;
-  for (const [x, y] of ring) (cx += x), (cy += y);
-  return { h, ring, cx: cx / ring.length, cy: cy / ring.length };
-});
+// ── 좌표 ──────────────────────────────────────────────────────────────
+const LON0 = (BBOX.west + BBOX.east) / 2, LAT0 = (BBOX.south + BBOX.north) / 2;
+const M_LON = 111_320 * Math.cos((LAT0 * Math.PI) / 180), M_LAT = 111_320;
+const toX = (lon: number) => (lon - LON0) * M_LON;
+const toN = (lat: number) => (lat - LAT0) * M_LAT; // 북쪽(m). 장면 z = -N
+const HALF_W = ((BBOX.east - BBOX.west) / 2) * M_LON;
+const HALF_D = ((BBOX.north - BBOX.south) / 2) * M_LAT;
+const PAD = 14;
+const PLINTH_T = 34;
+
 function inside(x: number, y: number, ring: number[][]) {
   let c = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -107,8 +109,24 @@ function inside(x: number, y: number, ring: number[][]) {
   }
   return c;
 }
-const M_LON = 111_320 * Math.cos((((BBOX.south + BBOX.north) / 2) * Math.PI) / 180), M_LAT = 111_320;
-/** 가게가 들어 있는 건물(없으면 15m 안 가장 가까운 건물) — 불 켜진 가게의 건물을 물들인다 */
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+// ── 건물: 윤곽 → 모서리 둥근 돌출, 하나로 합친다 ─────────────────────────
+type Bld = { h: number; ring: number[][]; cx: number; cy: number; start: number; count: number };
+const BLDS: Bld[] = [];
+for (const [h, ring] of buildings.b as [number, number[][]][]) {
+  let cx = 0, cy = 0;
+  for (const [x, y] of ring) (cx += x), (cy += y);
+  cx /= ring.length;
+  cy /= ring.length;
+  // 받침대 밖은 버린다
+  if (Math.abs(toX(cx)) > HALF_W || Math.abs(toN(cy)) > HALF_D) continue;
+  BLDS.push({ h, ring, cx, cy, start: 0, count: 0 });
+}
+/** 가게가 들어 있는 건물(없으면 15m 안 가장 가까운 건물) */
 const shopBuilding = new Map<string, number>();
 for (const s of SHOPS) {
   let best = -1, bd = 15;
@@ -116,367 +134,713 @@ for (const s of SHOPS) {
     const b = BLDS[i];
     const d = Math.hypot((b.cx - s.lon) * M_LON, (b.cy - s.lat) * M_LAT);
     if (d > 80) continue;
-    if (inside(s.lon, s.lat, b.ring)) { best = i; break; }
+    if (inside(s.lon, s.lat, b.ring)) {
+      best = i;
+      break;
+    }
     if (d < bd) (bd = d), (best = i);
   }
   if (best >= 0) shopBuilding.set(s.id, best);
 }
 
-function sphereOf(pts: { lon: number; lat: number }[], minR: number) {
-  const s = BoundingSphere.fromPoints(pts.map((p) => Cartesian3.fromDegrees(p.lon, p.lat, 0)));
-  s.radius = Math.max(minR, s.radius);
-  return s;
+function buildingGeometry() {
+  const parts: BufferGeometry[] = [];
+  let offset = 0;
+  BLDS.forEach((b, i) => {
+    const pts = b.ring.map(([x, y]) => new Vector2(toX(x), toN(y)));
+    if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) pts.pop();
+    if (pts.length < 3) return;
+    const H = Math.max(3, b.h) * V;
+    const bevel = Math.min(0.9, H * 0.08);
+    const g = new ExtrudeGeometry(new Shape(pts), { depth: H - bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelOffset: -bevel * 0.7, bevelSegments: 2, curveSegments: 1 });
+    g.rotateX(-Math.PI / 2); // 모양의 y(북) → -z, 돌출 → +y
+    g.translate(0, bevel, 0);
+    g.deleteAttribute("uv");
+    const n = g.getAttribute("position").count;
+    g.setAttribute("color", new Float32BufferAttribute(new Float32Array(n * 3).fill(0.5), 3));
+    // x: 불 켜진 가게 건물(0/1) · y: 평소 창문 불빛(건물마다 다르게)
+    const glow = new Float32Array(n * 2);
+    const amb = hash(i) > 0.62 ? 0.35 + hash(i + 7) * 0.65 : 0;
+    for (let k = 0; k < n; k++) glow[k * 2 + 1] = amb;
+    g.setAttribute("glow", new Float32BufferAttribute(glow, 2));
+    b.start = offset;
+    b.count = n;
+    offset += n;
+    parts.push(g);
+  });
+  const merged = mergeGeometries(parts, false)!;
+  for (const p of parts) p.dispose();
+  merged.computeBoundingSphere();
+  return merged;
 }
-const ALLEY_SPHERE = sphereOf(
-  [
-    { lon: BBOX.west, lat: BBOX.south },
-    { lon: BBOX.east, lat: BBOX.north },
-  ],
-  200,
-);
-const HEADING = CMath.toRadians(-20);
-const PITCH = CMath.toRadians(-35);
+
+// ── 도로: 폴리라인 → 받침대 위 얇은 띠 (받침대 밖은 자른다) ──────────────
+function clip(a: Vector2, b: Vector2): [Vector2, Vector2] | null {
+  let t0 = 0, t1 = 1;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const P = [-dx, dx, -dy, dy], Q = [a.x + HALF_W, HALF_W - a.x, a.y + HALF_D, HALF_D - a.y];
+  for (let i = 0; i < 4; i++) {
+    if (P[i] === 0) {
+      if (Q[i] < 0) return null;
+      continue;
+    }
+    const r = Q[i] / P[i];
+    if (P[i] < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 > t1) return null;
+  }
+  return [new Vector2(a.x + t0 * dx, a.y + t0 * dy), new Vector2(a.x + t1 * dx, a.y + t1 * dy)];
+}
+function ribbon(segs: [Vector2, Vector2][], w: number, y: number) {
+  const pos: number[] = [];
+  for (const [a, b] of segs) {
+    const d = new Vector2().subVectors(b, a);
+    const len = d.length();
+    if (len < 0.01) continue;
+    // 이음매가 비지 않게 양 끝을 반 폭만큼 늘린다
+    d.multiplyScalar(1 / len);
+    const nx = -d.y * (w / 2), ny = d.x * (w / 2);
+    const ax = a.x - d.x * (w / 2), ay = a.y - d.y * (w / 2), bx = b.x + d.x * (w / 2), by = b.y + d.y * (w / 2);
+    const q = [ax + nx, ay + ny, ax - nx, ay - ny, bx - nx, by - ny, bx + nx, by + ny];
+    for (const k of [0, 1, 2, 0, 2, 3]) pos.push(q[k * 2], y, -q[k * 2 + 1]);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+type Street = { name?: string; major?: boolean; pts: number[][] };
+const STREETS = demo.alley.streets as Street[];
+function streetSegments(major: boolean) {
+  const out: [Vector2, Vector2][] = [];
+  for (const st of STREETS) {
+    if (!!st.major !== major) continue;
+    for (let i = 1; i < st.pts.length; i++) {
+      const c = clip(new Vector2(toX(st.pts[i - 1][0]), toN(st.pts[i - 1][1])), new Vector2(toX(st.pts[i][0]), toN(st.pts[i][1])));
+      if (c) out.push(c);
+    }
+  }
+  return out;
+}
+
+// ── 둥근 빛 점 텍스처 (반딧불·바닥 그림자) ─────────────────────────────
+function radial(stops: [number, string][], size = 128) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d")!;
+  const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, col] of stops) gr.addColorStop(o, col);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, size, size);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+// 틸트시프트: 화면 위아래로 갈수록 흐리게 (가운데 띠만 또렷) — 미니어처 느낌
+const TiltShift = (dir: [number, number]) => ({
+  uniforms: { tDiffuse: { value: null }, uDir: { value: new Vector2(...dir) }, uRes: { value: new Vector2(1, 1) }, uAmount: { value: 1 } } as Record<string, IUniform>,
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform vec2 uDir; uniform vec2 uRes; uniform float uAmount; varying vec2 vUv;
+    void main(){
+      float d = smoothstep(0.16, 0.5, abs(vUv.y - 0.52)) * uAmount;
+      vec2 st = uDir / uRes * d * 3.2;
+      vec4 c = texture2D(tDiffuse, vUv) * 0.2270270270;
+      c += (texture2D(tDiffuse, vUv + st * 1.3846153846) + texture2D(tDiffuse, vUv - st * 1.3846153846)) * 0.3162162162;
+      c += (texture2D(tDiffuse, vUv + st * 3.2307692308) + texture2D(tDiffuse, vUv - st * 3.2307692308)) * 0.0702702703;
+      gl_FragColor = c;
+    }`,
+});
 
 export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
-  const viewer = new Viewer(el, {
-    animation: false,
-    timeline: false,
-    baseLayerPicker: false,
-    geocoder: false,
-    homeButton: false,
-    sceneModePicker: false,
-    navigationHelpButton: false,
-    fullscreenButton: false,
-    infoBox: false,
-    selectionIndicator: false,
-    vrButton: false,
-    projectionPicker: false,
-    baseLayer: false,
-    terrainProvider: new EllipsoidTerrainProvider(),
-    skyBox: false,
-    skyAtmosphere: false,
-    shadows: false,
-    requestRenderMode: true,
-    maximumRenderTimeChange: Infinity,
-    creditContainer: opts.credits,
-    useBrowserRecommendedResolution: opts.mobile,
-    msaaSamples: opts.mobile ? 1 : 4,
-  });
-  if (!opts.mobile) viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2) / (window.devicePixelRatio || 1);
-  viewer.creditDisplay.addStaticCredit(new Credit(`건물 ${buildings.attribution}`, true));
-  const scene = viewer.scene;
-  const globe = scene.globe;
-  globe.showGroundAtmosphere = false;
-  globe.enableLighting = false;
-  globe.depthTestAgainstTerrain = false;
-  globe.maximumScreenSpaceError = 1.5;
-  scene.fog.enabled = false;
-  if (scene.sun) scene.sun.show = false;
-  if (scene.moon) scene.moon.show = false;
-  scene.highDynamicRange = false;
-  // 시계와 상관없이 늘 같은 빛 — 남동쪽 위에서
-  const light = new DirectionalLight({ direction: Cartesian3.normalize(new Cartesian3(-0.4, -0.6, -1), new Cartesian3()), intensity: 2 });
-  scene.light = light;
-  const ctrl = scene.screenSpaceCameraController;
-  ctrl.minimumZoomDistance = 40;
-  ctrl.maximumZoomDistance = 6000;
+  const mobile = opts.mobile;
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.shadowMap.enabled = !mobile;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.domElement.style.display = "block";
+  renderer.domElement.style.touchAction = "none";
+  el.appendChild(renderer.domElement);
 
+  const labelsR = new CSS2DRenderer();
+  Object.assign(labelsR.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
+  el.appendChild(labelsR.domElement);
+  opts.credits.textContent = `건물·도로 ${buildings.attribution}`;
+
+  const scene = new Scene();
+  scene.fog = new Fog(0x000000, 900, 3200);
+  const camera = new PerspectiveCamera(30, 1, 5, 9000);
+
+  // ── 빛 ──
+  const hemi = new HemisphereLight(0xffffff, 0x000000, 1);
+  scene.add(hemi);
+  const sun = new DirectionalLight(0xffffff, 1.5);
+  sun.position.set(-420, 620, 320);
+  sun.castShadow = !mobile;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -HALF_D - 80, right: HALF_D + 80, top: HALF_D + 80, bottom: -HALF_D - 80, near: 100, far: 2200 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.6;
+  scene.add(sun);
+
+  // ── 받침대 ──
+  const W = HALF_W * 2 + PAD * 2, D = HALF_D * 2 + PAD * 2;
+  const plinthMat = new MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+  const plinth = new Mesh(new RoundedBoxGeometry(W, PLINTH_T, D, 3, 7), plinthMat);
+  plinth.position.y = -PLINTH_T / 2;
+  plinth.receiveShadow = true;
+  scene.add(plinth);
+  // 옆면 띠(흙층) — 받침대보다 살짝 크게, 아래쪽만
+  const layerMat = new MeshStandardMaterial({ roughness: 1 });
+  const layer = new Mesh(new RoundedBoxGeometry(W + 0.6, PLINTH_T * 0.55, D + 0.6, 3, 7), layerMat);
+  layer.position.y = -PLINTH_T + (PLINTH_T * 0.55) / 2 - 0.3;
+  scene.add(layer);
+  // 윗면 가장자리 빛 테두리
+  const rimPts: number[] = [];
+  for (const [x, z] of [[-W / 2 + 2, -D / 2 + 2], [W / 2 - 2, -D / 2 + 2], [W / 2 - 2, D / 2 - 2], [-W / 2 + 2, D / 2 - 2]]) rimPts.push(x, 0.15, z);
+  const rimGeo = new BufferGeometry();
+  rimGeo.setAttribute("position", new Float32BufferAttribute(rimPts, 3));
+  const rimMat = new LineBasicMaterial({ transparent: true, opacity: 0.5 });
+  scene.add(new LineLoop(rimGeo, rimMat));
+  // 받침대 밑 부드러운 그림자
+  const shadowTex = radial([[0, "rgba(0,0,0,0.55)"], [0.55, "rgba(0,0,0,0.25)"], [1, "rgba(0,0,0,0)"]]);
+  const floorShadow = new Mesh(new PlaneGeometry(W * 1.7, D * 1.35), new MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, fog: false }));
+  floorShadow.rotation.x = -Math.PI / 2;
+  floorShadow.position.y = -PLINTH_T - 6;
+  scene.add(floorShadow);
+
+  // ── 도로 ──
+  const majorMat = new MeshStandardMaterial({ roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const minorMat = new MeshStandardMaterial({ roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const roads = new Group();
+  const majorMesh = new Mesh(ribbon(streetSegments(true), 9, 0.08), majorMat);
+  const minorMesh = new Mesh(ribbon(streetSegments(false), 4.2, 0.05), minorMat);
+  majorMesh.receiveShadow = minorMesh.receiveShadow = true;
+  roads.add(minorMesh, majorMesh);
+  scene.add(roads);
+  // 큰길 이름
+  const labelEls: HTMLElement[] = [];
+  const byName = new Map<string, number[][]>();
+  for (const st of STREETS) {
+    if (!st.major || !st.name) continue;
+    const prev = byName.get(st.name);
+    if (!prev || prev.length < st.pts.length) byName.set(st.name, st.pts);
+  }
+  for (const [name, pts] of byName) {
+    const [lon, lat] = pts[Math.floor(pts.length / 2)];
+    const x = toX(lon), n = toN(lat);
+    if (Math.abs(x) > HALF_W || Math.abs(n) > HALF_D) continue;
+    const div = document.createElement("div");
+    div.textContent = name;
+    Object.assign(div.style, { font: "600 12px 'Pretendard Variable', Pretendard, system-ui, sans-serif", whiteSpace: "nowrap", letterSpacing: "0.02em" });
+    labelEls.push(div);
+    const o = new CSS2DObject(div);
+    o.position.set(x, 4, -n);
+    roads.add(o);
+  }
+
+  // ── 건물 ──
+  const bGeo = buildingGeometry();
+  const glowAttr = bGeo.getAttribute("glow") as BufferAttribute;
+  const colorAttr = bGeo.getAttribute("color") as BufferAttribute;
+  const bUniforms = { uLit: { value: new Color() }, uWarm: { value: new Color() }, uAmb: { value: 0.6 }, uGlowK: { value: 2.2 } };
+  const bMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
+  bMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, bUniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 glow;\nvarying vec2 vGlow;\nvarying vec3 vWPos;\nvarying vec3 vWNorm;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = glow;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNorm = normalize(mat3(modelMatrix) * objectNormal);");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uLit;\nuniform vec3 uWarm;\nuniform float uAmb;\nuniform float uGlowK;\nvarying vec2 vGlow;\nvarying vec3 vWPos;\nvarying vec3 vWNorm;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        {
+          // 옆면에만 창문 격자: 층(3.2m) × 칸(2.6m)
+          float side = 1.0 - smoothstep(0.35, 0.6, abs(vWNorm.y));
+          float fy = fract(vWPos.y / 3.2);
+          float row = step(0.38, fy) * step(fy, 0.78) * step(1.6, vWPos.y);
+          float u = fract((vWPos.x + vWPos.z) / 2.6);
+          float col = step(0.22, u) * step(u, 0.72);
+          float cell = floor(vWPos.y / 3.2) * 13.0 + floor((vWPos.x + vWPos.z) / 2.6);
+          float on = step(0.45, fract(sin(cell * 91.7 + vGlow.y * 37.0) * 4375.5));
+          float win = side * row * col;
+          totalEmissiveRadiance += uLit * vGlow.x * (win * uGlowK + 0.12);
+          totalEmissiveRadiance += uWarm * vGlow.y * win * on * uAmb;
+        }`,
+      );
+  };
+  const bMesh = new Mesh(bGeo, bMat);
+  bMesh.castShadow = bMesh.receiveShadow = true;
+  scene.add(bMesh);
+
+  // ── 가게: 바닥 점 · 대기 고리 · 빛기둥 · 기둥 끝 ──
+  const shopGroup = new Group();
+  const pillarGroup = new Group();
+  scene.add(shopGroup, pillarGroup);
+  const dotGeo = new SphereGeometry(2.6, 16, 12);
+  const ringGeo = new RingGeometry(3.4, 4.6, 32);
+  ringGeo.rotateX(-Math.PI / 2);
+  const selRingGeo = new RingGeometry(6.5, 7.6, 40);
+  selRingGeo.rotateX(-Math.PI / 2);
+  const pillarGeo = new CylinderGeometry(1.6, 1.6, 1, 16, 1, true);
+  pillarGeo.translate(0, 0.5, 0);
+  const haloGeo = new CylinderGeometry(6, 6, 1, 24, 1, true);
+  haloGeo.translate(0, 0.5, 0);
+  const pillarShader = (alpha: number) =>
+    new ShaderMaterial({
+      uniforms: { uColor: { value: new Color() }, uAlpha: { value: alpha }, uTime: { value: 0 }, uBoost: { value: 1 } },
+      vertexShader: "varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader:
+        "uniform vec3 uColor; uniform float uAlpha; uniform float uTime; uniform float uBoost; varying float vY; void main(){ float a = pow(1.0 - vY, 1.6) * uAlpha * (0.85 + 0.15 * sin(uTime * 2.0 + vY * 8.0)); gl_FragColor = vec4(uColor * (1.0 + (1.0 - vY) * 0.6 * uBoost), a); }",
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+    });
+  type ShopObj = { pos: Vector3; dot: Mesh; ring: Mesh; sel: Mesh; pillar: Mesh; halo: Mesh; top: Mesh; until?: number; status?: Status };
+  const shopObjs = new Map<string, ShopObj>();
+  for (const s of SHOPS) {
+    const pos = new Vector3(toX(s.lon), 0, -toN(s.lat));
+    const dot = new Mesh(dotGeo, new MeshBasicMaterial({ toneMapped: false }));
+    dot.position.copy(pos).setY(2.6);
+    const ring = new Mesh(ringGeo, new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false }));
+    ring.position.copy(pos).setY(0.4);
+    const sel = new Mesh(selRingGeo, new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false }));
+    sel.position.copy(pos).setY(0.5);
+    const pillar = new Mesh(pillarGeo, pillarShader(1));
+    const halo = new Mesh(haloGeo, pillarShader(0.22));
+    pillar.position.copy(pos);
+    halo.position.copy(pos);
+    const top = new Mesh(dotGeo, new MeshBasicMaterial({ toneMapped: false }));
+    shopGroup.add(dot, ring, sel);
+    pillarGroup.add(pillar, halo, top);
+    shopObjs.set(s.id, { pos, dot, ring, sel, pillar, halo, top });
+  }
+  // 새로 불 켜진 가게: 바닥에서 퍼지는 고리
+  const pulseGeo = new RingGeometry(0.82, 1, 48);
+  pulseGeo.rotateX(-Math.PI / 2);
+  const pulses: { mesh: Mesh; t0: number }[] = [];
+
+  // ── 반딧불 ──
+  const FF = mobile ? 110 : 220;
+  const ffPos = new Float32Array(FF * 3), ffSeed = new Float32Array(FF);
+  for (let i = 0; i < FF; i++) {
+    ffPos[i * 3] = (hash(i * 3.1) * 2 - 1) * HALF_W;
+    ffPos[i * 3 + 1] = 3 + hash(i * 5.7) * 30;
+    ffPos[i * 3 + 2] = (hash(i * 9.3) * 2 - 1) * HALF_D;
+    ffSeed[i] = hash(i * 1.37);
+  }
+  const ffGeo = new BufferGeometry();
+  ffGeo.setAttribute("position", new Float32BufferAttribute(ffPos, 3));
+  ffGeo.setAttribute("seed", new Float32BufferAttribute(ffSeed, 1));
+  const ffMat = new ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uColor: { value: new Color() }, uSize: { value: 9 * renderer.getPixelRatio() }, uMap: { value: radial([[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,0.55)"], [1, "rgba(255,255,255,0)"]], 64) }, uAlpha: { value: 1 } },
+    vertexShader: `
+      attribute float seed; uniform float uTime; uniform float uSize; varying float vA;
+      void main(){
+        vec3 p = position;
+        float t = uTime * (0.25 + seed * 0.35) + seed * 40.0;
+        p += vec3(sin(t) * 9.0, sin(t * 1.7) * 3.0, cos(t * 0.8) * 9.0);
+        vA = 0.15 + 0.85 * pow(0.5 + 0.5 * sin(uTime * (1.2 + seed * 2.0) + seed * 20.0), 3.0);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = uSize * (0.6 + seed * 0.6) * (300.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: "uniform vec3 uColor; uniform sampler2D uMap; uniform float uAlpha; varying float vA; void main(){ vec4 m = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(uColor, m.a * vA * uAlpha); }",
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const fireflies = new Points(ffGeo, ffMat);
+  fireflies.frustumCulled = false;
+  scene.add(fireflies);
+
+  // ── 후처리: 빛 번짐 · 톤 · 틸트시프트 ──
+  const rt = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: mobile ? 0 : 4 });
+  const composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.9, 0.55, 0.72);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const tiltH = new ShaderPass(TiltShift([1, 0]));
+  const tiltV = new ShaderPass(TiltShift([0, 1]));
+  composer.addPass(tiltH);
+  composer.addPass(tiltV);
+  if (mobile) bloom.resolution.set(256, 256);
+
+  // ── 크기 ──
+  let inset = 0;
+  function resize() {
+    const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
+    renderer.setSize(w, h, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    composer.setSize(w, h);
+    labelsR.setSize(w, h);
+    camera.aspect = w / h;
+    // 오른쪽 패널만큼 장면 중심을 왼쪽으로 (화면 밖 창을 오른쪽으로 민다)
+    const sx = Math.min(inset / 2, w / 4);
+    if (sx > 0) camera.setViewOffset(w, h, sx, 0, w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    for (const p of [tiltH, tiltV]) p.uniforms.uRes.value.set(w, h);
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(el);
+  resize();
+
+  // ── 바탕 ──
+  const bgTex = new CanvasTexture(Object.assign(document.createElement("canvas"), { width: 256, height: 256 }));
+  bgTex.colorSpace = SRGBColorSpace;
+  function paintBackdrop(c: HTMLCanvasElement, bg: RGBA, glow: RGBA) {
+    const g = c.getContext("2d")!;
+    const css = (x: RGBA) => `rgb(${x[0]},${x[1]},${x[2]})`;
+    g.fillStyle = css(bg);
+    g.fillRect(0, 0, 256, 256);
+    const gr = g.createRadialGradient(128, 140, 0, 128, 140, 180);
+    gr.addColorStop(0, css(glow));
+    gr.addColorStop(1, css(bg));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+  }
+
+  // ── 상태 ──
   let theme: Theme | null = null;
   let hour = 22;
   let views = new Map<string, ShopView>();
-  let layers: Layers = { buildings: true, shops: true, pillars: true, streets: true, basemap: true };
+  let layers: Layers = { buildings: true, shops: true, pillars: true, streets: true, fireflies: true };
   let selected: string | null = null;
-  let basemap: ImageryLayer | null = null;
-  let basemapLight: boolean | null = null;
   let destroyed = false;
-  const render = () => !destroyed && scene.requestRender();
+  let litColor = new Color(0xf2b33d);
 
-  // ── 건물 ──
-  const bPrim = scene.primitives.add(
-    new Primitive({
-      geometryInstances: BLDS.map(
-        (b, i) =>
-          new GeometryInstance({
-            id: `b${i}`,
-            geometry: new PolygonGeometry({
-              polygonHierarchy: new PolygonHierarchy(Cartesian3.fromDegreesArray(b.ring.flat())),
-              height: 0,
-              extrudedHeight: b.h,
-              vertexFormat: PerInstanceColorAppearance.VERTEX_FORMAT,
-            }),
-            attributes: { color: ColorGeometryInstanceAttribute.fromColor(Color.GRAY) },
-          }),
-      ),
-      appearance: new PerInstanceColorAppearance({ translucent: false, closed: true }),
-      releaseGeometryInstances: true,
-      asynchronous: true,
-    }),
-  ) as Primitive;
-  let recolorPending = true;
-  function recolorBuildings() {
-    if (!theme) return;
-    if (!bPrim.ready) return void (recolorPending = true);
-    recolorPending = false;
-    const base = mix(theme.background, theme.foreground, theme.light ? 0.24 : 0.16);
-    const baseV = ColorGeometryInstanceAttribute.toValue(col(base, 1));
-    const litV = ColorGeometryInstanceAttribute.toValue(col(mix(base, theme.lit, theme.light ? 0.55 : 0.42), 1));
-    const tinted = new Set<number>();
-    for (const [id, v] of views) if (v.status === "lit" && shopBuilding.has(id)) tinted.add(shopBuilding.get(id)!);
-    for (let i = 0; i < BLDS.length; i++) {
-      const a = bPrim.getGeometryInstanceAttributes(`b${i}`);
-      if (a) a.color = tinted.has(i) ? litV : baseV;
-    }
-    render();
-  }
-  const offPost = scene.postRender.addEventListener(() => {
-    if (recolorPending && bPrim.ready) recolorBuildings();
-  });
-
-  // ── 도로 ──
-  const roads = scene.primitives.add(new PolylineCollection()) as PolylineCollection;
-  const roadLabels = scene.primitives.add(new LabelCollection({ scene })) as LabelCollection;
-  const roadLines: { line: Polyline; major: boolean }[] = [];
-  const labelled = new Set<string>();
-  const byName = new Map<string, number[][]>();
-  for (const st of demo.alley.streets as { name?: string; major?: boolean; pts: number[][] }[]) {
-    if (st.pts.length < 2) continue;
-    const line = roads.add({
-      positions: Cartesian3.fromDegreesArrayHeights(st.pts.flatMap(([x, y]) => [x, y, 0.6])),
-      width: st.major ? 3 : 1.5,
-      material: Material.fromType("Color", { color: Color.GRAY }),
-    });
-    roadLines.push({ line, major: !!st.major });
-    if (st.major && st.name) {
-      const prev = byName.get(st.name);
-      if (!prev || prev.length < st.pts.length) byName.set(st.name, st.pts);
-    }
-  }
-  const labels: ReturnType<LabelCollection["add"]>[] = [];
-  for (const [name, pts] of byName) {
-    if (labelled.has(name)) continue;
-    labelled.add(name);
-    const [x, y] = pts[Math.floor(pts.length / 2)];
-    labels.push(
-      roadLabels.add({
-        position: Cartesian3.fromDegrees(x, y, 3),
-        text: name,
-        font: "600 13px 'Pretendard Variable', Pretendard, system-ui, sans-serif",
-        style: LabelStyle.FILL_AND_OUTLINE,
-        outlineWidth: 4,
-        horizontalOrigin: HorizontalOrigin.CENTER,
-        verticalOrigin: VerticalOrigin.BOTTOM,
-        distanceDisplayCondition: new DistanceDisplayCondition(0, 2500),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      }),
-    );
-  }
-
-  // ── 가게: 바닥 점 · 빛기둥 · 기둥 끝 점 ──
-  const dots = scene.primitives.add(new PointPrimitiveCollection()) as PointPrimitiveCollection;
-  const pillars = scene.primitives.add(new PolylineCollection()) as PolylineCollection;
-  const tops = scene.primitives.add(new PointPrimitiveCollection()) as PointPrimitiveCollection;
-  const dotOf = new Map<string, PointPrimitive>();
-  for (const s of SHOPS) {
-    dotOf.set(
-      s.id,
-      dots.add({
-        id: s.id,
-        position: Cartesian3.fromDegrees(s.lon, s.lat, 1.5),
-        pixelSize: 6,
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        scaleByDistance: new NearFarScalar(150, 1.4, 2500, 0.7),
-      }),
-    );
-  }
-  const pillarOf = new Map<string, { line: Polyline; top: PointPrimitive; until: number; on?: boolean }>();
-
-  function applyShops() {
-    if (!theme) return;
-    const t = theme;
-    const bg = col(t.background, 1);
-    for (const s of SHOPS) {
-      const v = views.get(s.id) ?? { status: "none" };
-      const d = dotOf.get(s.id)!;
-      const sel = s.id === selected;
-      d.show = layers.shops || sel;
-      if (v.status === "lit") {
-        d.color = col(t.lit, 1);
-        d.outlineColor = sel ? col(t.foreground, 1) : bg;
-        d.outlineWidth = sel ? 3 : 1;
-        d.pixelSize = sel ? 13 : 9;
-      } else if (v.status === "waiting") {
-        d.color = col(t.background, 0.35);
-        d.outlineColor = col(t.muted, 1);
-        d.outlineWidth = 2;
-        d.pixelSize = sel ? 14 : 10;
-      } else {
-        d.color = col(t.dot, 1);
-        d.outlineColor = sel ? col(t.foreground, 1) : bg;
-        d.outlineWidth = sel ? 3 : 0;
-        d.pixelSize = sel ? 12 : 6;
-      }
-      // 기둥: 성립한 가게만 (h 이후까지 열면 빛나고, h 전에 닫으면 흐리게)
-      let p = pillarOf.get(s.id);
-      if (v.until === undefined) {
-        if (p) (pillars.remove(p.line), tops.remove(p.top), pillarOf.delete(s.id));
-        continue;
-      }
-      const H = pillarHeight(v.until);
-      if (!p || p.until !== v.until) {
-        if (p) (pillars.remove(p.line), tops.remove(p.top));
-        p = {
-          until: v.until,
-          line: pillars.add({ id: s.id, positions: Cartesian3.fromDegreesArrayHeights([s.lon, s.lat, 1, s.lon, s.lat, H]), width: 18 }),
-          top: tops.add({ id: s.id, position: Cartesian3.fromDegrees(s.lon, s.lat, H), disableDepthTestDistance: Number.POSITIVE_INFINITY }),
-        };
-        pillarOf.set(s.id, p);
-      }
-      const on = v.status === "lit";
-      p.line.show = layers.pillars;
-      p.top.show = layers.pillars && on;
-      p.line.width = on ? (sel ? 28 : 18) : 3;
-      if (p.on !== on) {
-        p.on = on;
-        p.line.material = on ? Material.fromType("PolylineGlow", { glowPower: 0.25, taperPower: 1 }) : Material.fromType("Color");
-      }
-      const u = p.line.material.uniforms as { color: Color; glowPower?: number };
-      u.color = on ? col(t.lit, 1) : col(t.lit, 0.22);
-      if (on) u.glowPower = t.light ? 0.3 : 0.22;
-      p.top.color = col(t.lit, 1);
-      p.top.pixelSize = sel ? 14 : 10;
-      p.top.outlineColor = col(t.light ? t.foreground : [255, 255, 255, 255], 0.9);
-      p.top.outlineWidth = sel ? 2 : 0;
-    }
-    recolorBuildings();
-    render();
-  }
-
-  // ── 분위기: 시각이 늦을수록 조금 어두워진다 ──
   function applyMood() {
     if (!theme) return;
-    const k = Math.min(1, Math.max(0, (hour - 21) / 5));
-    const bg = mix(theme.background, [0, 0, 0, 255], (theme.light ? 0.1 : 0.4) * k);
-    scene.backgroundColor = col(bg, 1);
-    globe.baseColor = col(bg, 1);
-    // 어두운 셋에선 회색 배경 지도를 바탕색 쪽으로 눌러 둔다
-    if (basemap) basemap.brightness = theme.light ? 1.08 - 0.18 * k : (0.85 - 0.25 * k) * (0.5 + lum(theme.background) * 4);
-    light.intensity = (theme.light ? 2.2 : 2) - 0.8 * k;
-    render();
+    const t = theme;
+    const k = Math.min(1, Math.max(0, (hour - 21) / 5)); // 늦을수록 0→1
+    const bg = mix(t.background, BLACK, (t.light ? 0.06 : 0.35) * k);
+    const bgC = rgb(bg);
+    // 장면 뒤에 은은한 빛 (가운데가 조금 밝은 바탕)
+    const glowBg = mix(bg, t.light ? WHITE : mix(t.lit, [60, 80, 140, 255], 0.6), t.light ? 0.5 : 0.1);
+    paintBackdrop(bgTex.image as HTMLCanvasElement, bg, glowBg);
+    bgTex.needsUpdate = true;
+    scene.background = bgTex;
+    (scene.fog as Fog).color.copy(bgC);
+    (scene.fog as Fog).near = t.light ? 1400 : 1000 - 300 * k;
+    (scene.fog as Fog).far = t.light ? 4200 : 3400 - 900 * k;
+    const ground = mix(t.background, t.foreground, t.light ? 0.1 : 0.12);
+    plinthMat.color.copy(rgb(ground));
+    layerMat.color.copy(rgb(t.light ? mix(mix(t.background, t.lit, 0.25), BLACK, 0.2) : mix(t.background, t.lit, 0.22)));
+    rimMat.color.copy(litColor);
+    rimMat.opacity = t.light ? 0.35 : 0.55;
+    majorMat.color.copy(rgb(mix(t.street, t.foreground, t.light ? 0 : 0.12)));
+    minorMat.color.copy(rgb(mix(t.street, ground, 0.45)));
+    // 빛: 밤 셋은 푸른 달빛 + 낮은 하늘빛, 낮 셋은 따뜻한 햇빛
+    if (t.light) {
+      hemi.color.set(0xfff6ea);
+      hemi.groundColor.copy(rgb(mix(t.background, BLACK, 0.4)));
+      hemi.intensity = 1.6 - 0.3 * k;
+      sun.color.set(0xffe2b8);
+      sun.intensity = 2.4 - 0.6 * k;
+      renderer.toneMappingExposure = 1.05;
+      bloom.strength = 0.28;
+      bloom.threshold = 0.9;
+      bUniforms.uAmb.value = 0;
+      bUniforms.uGlowK.value = 1.6;
+    } else {
+      hemi.color.set(0x9db4ea);
+      hemi.groundColor.copy(rgb(mix(t.background, t.lit, 0.15)));
+      hemi.intensity = 2.1 - 0.6 * k;
+      sun.color.set(0xc4d2ff);
+      sun.intensity = 1.6 - 0.5 * k;
+      renderer.toneMappingExposure = 1.15;
+      bloom.strength = 0.95;
+      bloom.threshold = 0.55;
+      bUniforms.uAmb.value = 0.75 * (1 - 0.7 * k); // 늦을수록 평소 창문 불이 꺼진다
+      bUniforms.uGlowK.value = 1.35;
+    }
+    ffMat.uniforms.uAlpha.value = t.light ? 0.0 : 0.85;
+    // 반딧불은 연두빛이 도는 등불색
+    ffMat.uniforms.uColor.value.copy(litColor).lerp(new Color(0xd8ff7a), 0.35).multiplyScalar(1.4);
+    bUniforms.uWarm.value.copy(litColor).lerp(new Color(0xffc887), 0.5).multiplyScalar(0.55);
+    // 밝은 셋에선 더하기 혼합이 안 보이니 보통 혼합으로
+    for (const o of shopObjs.values())
+      for (const m of [o.pillar.material, o.halo.material] as ShaderMaterial[]) {
+        m.blending = t.light ? NormalBlending : AdditiveBlending;
+        m.needsUpdate = true;
+      }
+    for (const l of labelEls) {
+      l.style.color = `rgb(${t.muted.slice(0, 3).join(",")})`;
+      l.style.textShadow = `0 0 3px rgb(${bg.slice(0, 3).join(",")}), 0 0 6px rgb(${bg.slice(0, 3).join(",")})`;
+    }
   }
 
-  function applyRoads() {
+  function recolorBuildings() {
     if (!theme) return;
-    const lum0 = lum(theme.background);
-    const street = col(theme.street, 1);
-    const minor = col(mix(theme.street, theme.background, 0.45), 1);
-    for (const r of roadLines) {
-      r.line.show = layers.streets;
-      (r.line.material.uniforms as { color: Color }).color = r.major ? street : minor;
-    }
-    for (const l of labels) {
-      l.show = layers.streets;
-      l.fillColor = col(theme.muted, 1);
-      l.outlineColor = col(theme.background, lum0 > 0.5 ? 0.9 : 1);
-    }
+    const t = theme;
+    const base = rgb(mix(t.background, t.foreground, t.light ? 0.3 : 0.26));
+    const litBase = rgb(mix(mix(t.background, t.foreground, t.light ? 0.3 : 0.26), t.lit, t.light ? 0.45 : 0.3));
+    const tinted = new Set<number>();
+    for (const [id, v] of views) if (v.status === "lit" && shopBuilding.has(id)) tinted.add(shopBuilding.get(id)!);
+    const ca = colorAttr.array as Float32Array, ga = glowAttr.array as Float32Array;
+    BLDS.forEach((b, i) => {
+      const on = tinted.has(i);
+      // 건물마다 밝기를 조금씩 달리해 덩어리로 안 보이게
+      const j = 0.88 + hash(i * 2.3) * 0.22;
+      const c = on ? litBase : base;
+      for (let k = b.start; k < b.start + b.count; k++) {
+        ca[k * 3] = c.r * j;
+        ca[k * 3 + 1] = c.g * j;
+        ca[k * 3 + 2] = c.b * j;
+        ga[k * 2] = on ? 1 : 0;
+      }
+    });
+    colorAttr.needsUpdate = true;
+    glowAttr.needsUpdate = true;
   }
 
-  function applyBasemap() {
+  function applyShops(now = performance.now()) {
     if (!theme) return;
-    if (basemapLight !== theme.light) {
-      if (basemap) viewer.imageryLayers.remove(basemap, true);
-      basemap = basemapLayer(theme.light);
-      viewer.imageryLayers.add(basemap, 0);
-      basemapLight = theme.light;
+    const t = theme;
+    const dotC = rgb(t.dot), mutedC = rgb(t.muted), fg = rgb(t.light ? t.foreground : WHITE);
+    for (const s of SHOPS) {
+      const o = shopObjs.get(s.id)!;
+      const v = views.get(s.id) ?? { status: "none" as Status };
+      const isSel = s.id === selected;
+      const dm = o.dot.material as MeshBasicMaterial, rm = o.ring.material as MeshBasicMaterial, sm = o.sel.material as MeshBasicMaterial;
+      o.dot.visible = layers.shops || isSel;
+      o.ring.visible = (layers.shops || isSel) && v.status === "waiting";
+      o.sel.visible = isSel;
+      sm.color.copy(fg);
+      sm.opacity = 0.9;
+      if (v.status === "lit") {
+        dm.color.copy(litColor).multiplyScalar(t.light ? 1 : 1.6);
+        o.dot.scale.setScalar(isSel ? 1.6 : 1.25);
+      } else if (v.status === "waiting") {
+        dm.color.copy(mutedC).multiplyScalar(0.6);
+        o.dot.scale.setScalar(isSel ? 1.1 : 0.7);
+        rm.color.copy(mutedC);
+        rm.opacity = 0.9;
+      } else {
+        dm.color.copy(dotC);
+        o.dot.scale.setScalar(isSel ? 1.2 : 0.75);
+      }
+      // 새로 켜짐 → 퍼지는 고리
+      if (v.status === "lit" && o.status !== undefined && o.status !== "lit" && !opts.reducedMotion) {
+        const mesh = new Mesh(pulseGeo, new MeshBasicMaterial({ color: litColor.clone().multiplyScalar(1.5), transparent: true, toneMapped: false, depthWrite: false }));
+        mesh.position.copy(o.pos).setY(0.6);
+        scene.add(mesh);
+        pulses.push({ mesh, t0: now });
+      }
+      o.status = v.status;
+      // 기둥: 성립한 가게만 (h 이후까지 열면 빛나고, h 전에 닫으면 흐리게)
+      const has = v.until !== undefined;
+      const on = v.status === "lit";
+      o.until = v.until;
+      const H = has ? pillarHeight(v.until!) : 1;
+      o.pillar.visible = layers.pillars && has;
+      o.halo.visible = layers.pillars && on;
+      o.top.visible = layers.pillars && on;
+      o.pillar.scale.set(on ? (isSel ? 1.6 : 1) : 0.6, H, on ? (isSel ? 1.6 : 1) : 0.6);
+      o.halo.scale.set(isSel ? 1.4 : 1, H * 0.85, isSel ? 1.4 : 1);
+      const pu = (o.pillar.material as ShaderMaterial).uniforms, hu = (o.halo.material as ShaderMaterial).uniforms;
+      pu.uColor.value.copy(litColor);
+      pu.uAlpha.value = on ? (t.light ? 0.85 : 1) : 0.18;
+      pu.uBoost.value = hu.uBoost.value = t.light ? 0 : 1;
+      hu.uColor.value.copy(litColor);
+      hu.uAlpha.value = t.light ? 0.16 : 0.2;
+      o.top.position.copy(o.pos).setY(H);
+      o.top.scale.setScalar(isSel ? 1.3 : 0.9);
+      (o.top.material as MeshBasicMaterial).color.copy(litColor).multiplyScalar(t.light ? 1 : 2);
     }
-    if (basemap) basemap.show = layers.basemap;
+    recolorBuildings();
   }
 
-  // ── 고르기 ──
-  const handler = new ScreenSpaceEventHandler(scene.canvas);
-  const pickId = (pos: Cartesian2): string | null => {
-    const hit = scene.pick(pos, 12, 12) as { id?: unknown } | undefined;
-    const id = hit?.id;
-    return typeof id === "string" && dotOf.has(id) ? id : null;
-  };
-  handler.setInputAction((e: { position: Cartesian2 }) => opts.onPick(pickId(e.position)), ScreenSpaceEventType.LEFT_CLICK);
-  let hoverT = 0;
-  handler.setInputAction((e: { endPosition: Cartesian2 }) => {
-    const now = performance.now();
-    if (now - hoverT < 120) return;
-    hoverT = now;
-    scene.canvas.style.cursor = pickId(e.endPosition) ? "pointer" : "";
-  }, ScreenSpaceEventType.MOUSE_MOVE);
+  function applyLayers() {
+    bMesh.visible = layers.buildings;
+    roads.visible = layers.streets;
+    for (const l of labelEls) l.style.display = layers.streets ? "" : "none";
+    fireflies.visible = layers.fireflies;
+  }
 
   // ── 카메라 ──
-  function litSphere() {
-    const pts = SHOPS.filter((s) => views.get(s.id)?.status === "lit");
-    return pts.length ? sphereOf(pts, 120) : ALLEY_SPHERE;
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 60;
+  controls.maxDistance = 4200;
+  controls.maxPolarAngle = (82 * Math.PI) / 180;
+  controls.screenSpacePanning = false;
+  controls.zoomToCursor = true;
+  controls.autoRotateSpeed = 0.5; // 2분에 한 바퀴
+  controls.addEventListener("change", () => {
+    // 받침대 밖으로 못 나가게
+    controls.target.x = Math.max(-HALF_W, Math.min(HALF_W, controls.target.x));
+    controls.target.z = Math.max(-HALF_D, Math.min(HALF_D, controls.target.z));
+    controls.target.y = Math.max(0, Math.min(140, controls.target.y));
+  });
+
+  const HEADING = (-20 * Math.PI) / 180, PITCH = (35 * Math.PI) / 180;
+  /** 반지름 r인 구가 화면에 들어오는 거리 */
+  const fitDist = (r: number) => {
+    const vf = (camera.fov * Math.PI) / 360;
+    const hf = Math.atan(Math.tan(vf) * camera.aspect);
+    return r / Math.sin(Math.min(vf, hf));
+  };
+  const camAt = (target: Vector3, heading: number, pitch: number, range: number) =>
+    new Vector3(target.x - Math.sin(heading) * Math.cos(pitch) * range, target.y + Math.sin(pitch) * range, target.z + Math.cos(heading) * Math.cos(pitch) * range);
+  const heading = () => Math.atan2(-(camera.position.x - controls.target.x), camera.position.z - controls.target.z);
+  function litSphere(): { c: Vector3; r: number } {
+    const pts = SHOPS.filter((s) => views.get(s.id)?.status === "lit").map((s) => shopObjs.get(s.id)!.pos);
+    if (!pts.length) return { c: new Vector3(), r: Math.hypot(HALF_W, HALF_D) };
+    const c = pts.reduce((a, p) => a.add(p), new Vector3()).multiplyScalar(1 / pts.length);
+    const r = Math.max(120, ...pts.map((p) => p.distanceTo(c)));
+    return { c, r };
   }
-  function presetView(p: Preset): { sphere: BoundingSphere; hpr: HeadingPitchRange } {
-    if (p === "top") return { sphere: ALLEY_SPHERE, hpr: new HeadingPitchRange(0, CMath.toRadians(-89.5), ALLEY_SPHERE.radius * 2.6) };
-    if (p === "lit") {
-      const s = litSphere();
-      return { sphere: s, hpr: new HeadingPitchRange(HEADING, PITCH, Math.max(600, s.radius * 2.6)) };
+  function presetView(p: Preset): { target: Vector3; pos: Vector3 } {
+    if (p === "top") {
+      const tgt = new Vector3();
+      return { target: tgt, pos: new Vector3(0, fitDist(Math.max(HALF_W, HALF_D) * 1.05), 0.01) };
     }
-    return { sphere: ALLEY_SPHERE, hpr: new HeadingPitchRange(HEADING, PITCH, ALLEY_SPHERE.radius * 2.4) };
+    if (p === "lit") {
+      const { c, r } = litSphere();
+      c.y = 20;
+      return { target: c, pos: camAt(c, HEADING, PITCH, Math.max(520, fitDist(r * 1.15))) };
+    }
+    const tgt = new Vector3();
+    return { target: tgt, pos: camAt(tgt, HEADING, PITCH, fitDist(Math.hypot(HALF_W, HALF_D) * 0.95)) };
   }
 
-  let orbitRaf = 0;
-  let orbit: { center: Cartesian3; heading: number; pitch: number; range: number; t: number } | null = null;
-  function setOrbit(on: boolean) {
-    if (on && opts.reducedMotion) on = false;
-    if (!on) {
-      if (orbit) {
-        cancelAnimationFrame(orbitRaf);
-        orbit = null;
-        viewer.camera.lookAtTransform(Matrix4.IDENTITY);
-        opts.onOrbit(false);
-      }
+  let flight: { p0: Vector3; t0v: Vector3; p1: Vector3; t1v: Vector3; start: number; dur: number } | null = null;
+  function flyTo(target: Vector3, pos: Vector3, instant: boolean) {
+    if (instant || opts.reducedMotion) {
+      flight = null;
+      controls.target.copy(target);
+      camera.position.copy(pos);
+      controls.update();
       return;
     }
-    if (orbit) return;
-    viewer.camera.cancelFlight();
-    const { sphere, hpr } = presetView("lit");
-    orbit = { center: sphere.center, heading: viewer.camera.heading, pitch: PITCH, range: hpr.range, t: performance.now() };
-    opts.onOrbit(true);
-    const step = (now: number) => {
-      if (!orbit || destroyed) return;
-      const dt = Math.min(100, now - orbit.t);
-      orbit.t = now;
-      orbit.heading += (dt / 1000) * ((2 * Math.PI) / 120); // 2분에 한 바퀴
-      viewer.camera.lookAt(orbit.center, new HeadingPitchRange(orbit.heading, orbit.pitch, orbit.range));
-      scene.requestRender();
-      orbitRaf = requestAnimationFrame(step);
-    };
-    orbitRaf = requestAnimationFrame(step);
+    flight = { p0: camera.position.clone(), t0v: controls.target.clone(), p1: pos, t1v: target, start: performance.now(), dur: 1200 };
   }
-  // 사용자가 지도를 만지면 회전을 멈춘다
-  const stopOnInput = () => setOrbit(false);
-  for (const ev of ["pointerdown", "wheel", "touchstart"]) scene.canvas.addEventListener(ev, stopOnInput, { passive: true });
+
+  let orbiting = false;
+  function setOrbit(on: boolean) {
+    if (on && opts.reducedMotion) on = false;
+    if (on === orbiting) return;
+    orbiting = on;
+    controls.autoRotate = on;
+    opts.onOrbit(on);
+  }
+  controls.addEventListener("start", () => {
+    flight = null;
+    setOrbit(false);
+  });
   const onVis = () => document.hidden && setOrbit(false);
   document.addEventListener("visibilitychange", onVis);
 
   function fly(target: Preset | { shop: string }, instant = false) {
-    setOrbit(false);
-    let sphere: BoundingSphere, hpr: HeadingPitchRange;
-    if (typeof target === "string") ({ sphere, hpr } = presetView(target));
-    else {
-      const s = SHOPS.find((x) => x.id === target.shop);
-      if (!s) return;
-      const until = views.get(s.id)?.until;
-      sphere = new BoundingSphere(Cartesian3.fromDegrees(s.lon, s.lat, until ? pillarHeight(until) / 3 : 0), 30);
-      hpr = new HeadingPitchRange(viewer.camera.heading, CMath.toRadians(-30), 260);
+    if (typeof target === "string") {
+      const wasOrbit = orbiting && target === "lit";
+      if (!wasOrbit) setOrbit(false);
+      const v = presetView(target);
+      flyTo(v.target, v.pos, instant);
+      return;
     }
-    viewer.camera.flyToBoundingSphere(sphere, { offset: hpr, duration: instant || opts.reducedMotion ? 0 : 1.2 });
-    render();
+    setOrbit(false);
+    const o = shopObjs.get(target.shop);
+    if (!o) return;
+    const tgt = o.pos.clone().setY(o.until ? pillarHeight(o.until) / 3 : 8);
+    flyTo(tgt, camAt(tgt, heading(), (30 * Math.PI) / 180, 300), instant);
   }
+
+  // ── 고르기: 화면에서 가장 가까운 가게(점 또는 기둥 끝) 18px 안 ──
+  const proj = new Vector3();
+  function pickAt(cx: number, cy: number): string | null {
+    const r = renderer.domElement.getBoundingClientRect();
+    const x = cx - r.left, y = cy - r.top;
+    let best: string | null = null, bd = mobile ? 24 : 18;
+    for (const s of SHOPS) {
+      const o = shopObjs.get(s.id)!;
+      const cands = [o.dot.visible ? o.dot.position : null, o.top.visible ? o.top.position : null];
+      for (const c of cands) {
+        if (!c) continue;
+        proj.copy(c).project(camera);
+        if (proj.z > 1) continue;
+        const d = Math.hypot(((proj.x + 1) / 2) * r.width - x, ((1 - proj.y) / 2) * r.height - y);
+        if (d < bd) (bd = d), (best = s.id);
+      }
+    }
+    return best;
+  }
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+  const onUp = (e: PointerEvent) => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) opts.onPick(pickAt(e.clientX, e.clientY));
+    down = null;
+  };
+  let hoverT = 0;
+  const onMove = (e: PointerEvent) => {
+    if (e.buttons) return;
+    const now = performance.now();
+    if (now - hoverT < 100) return;
+    hoverT = now;
+    renderer.domElement.style.cursor = pickAt(e.clientX, e.clientY) ? "pointer" : "";
+  };
+  renderer.domElement.addEventListener("pointerdown", onDown);
+  renderer.domElement.addEventListener("pointerup", onUp);
+  renderer.domElement.addEventListener("pointermove", onMove);
+
+  // ── 그리기 ──
+  let raf = 0;
+  const t0 = performance.now();
+  const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const frame = (now: number) => {
+    if (destroyed) return;
+    raf = requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const time = opts.reducedMotion ? 0 : (now - t0) / 1000;
+    if (flight) {
+      const x = Math.min(1, (now - flight.start) / flight.dur);
+      const e = ease(x);
+      // 너무 가까이 지나치지 않게 중간에 살짝 위로
+      camera.position.lerpVectors(flight.p0, flight.p1, e).y += Math.sin(Math.PI * e) * 0.12 * flight.p0.distanceTo(flight.p1);
+      controls.target.lerpVectors(flight.t0v, flight.t1v, e);
+      if (x >= 1) flight = null;
+    }
+    controls.update();
+    // 비스듬히 볼수록 틸트시프트를 세게 (위에서 내려다보면 끈다)
+    const tilt = Math.min(1, Math.max(0, (controls.getPolarAngle() - 0.25) / 0.5));
+    tiltH.uniforms.uAmount.value = tiltV.uniforms.uAmount.value = tilt;
+    ffMat.uniforms.uTime.value = time;
+    for (const o of shopObjs.values()) {
+      (o.pillar.material as ShaderMaterial).uniforms.uTime.value = time;
+      (o.halo.material as ShaderMaterial).uniforms.uTime.value = time * 0.7;
+    }
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i];
+      const x = (now - p.t0) / 1600;
+      if (x >= 1) {
+        scene.remove(p.mesh);
+        (p.mesh.material as MeshBasicMaterial).dispose();
+        pulses.splice(i, 1);
+        continue;
+      }
+      p.mesh.scale.setScalar(4 + x * 60);
+      (p.mesh.material as MeshBasicMaterial).opacity = (1 - x) * 0.9;
+    }
+    composer.render();
+    labelsR.render(scene, camera);
+  };
+  raf = requestAnimationFrame(frame);
 
   return {
     setTheme(t) {
       theme = t;
-      applyBasemap();
+      litColor = rgb(t.lit);
       applyMood();
-      applyRoads();
       applyShops();
     },
     setShops(v, h) {
@@ -488,9 +852,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     },
     setLayers(l) {
       layers = l;
-      bPrim.show = l.buildings;
-      applyBasemap();
-      applyRoads();
+      applyLayers();
       applyShops();
     },
     setSelected(id) {
@@ -499,16 +861,38 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     },
     fly,
     setOrbit,
+    setInset(px) {
+      if (px === inset) return;
+      inset = px;
+      resize();
+    },
     destroy() {
       if (destroyed) return;
-      cancelAnimationFrame(orbitRaf);
-      orbit = null;
       destroyed = true;
-      offPost();
+      cancelAnimationFrame(raf);
+      ro.disconnect();
       document.removeEventListener("visibilitychange", onVis);
-      for (const ev of ["pointerdown", "wheel", "touchstart"]) scene.canvas.removeEventListener(ev, stopOnInput);
-      handler.destroy();
-      viewer.destroy();
+      renderer.domElement.removeEventListener("pointerdown", onDown);
+      renderer.domElement.removeEventListener("pointerup", onUp);
+      renderer.domElement.removeEventListener("pointermove", onMove);
+      controls.dispose();
+      scene.traverse((o) => {
+        const m = o as Mesh;
+        m.geometry?.dispose();
+        const mat = m.material as MeshBasicMaterial | MeshBasicMaterial[] | undefined;
+        for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+          x.map?.dispose();
+          x.dispose();
+        }
+      });
+      (ffMat.uniforms.uMap.value as CanvasTexture).dispose();
+      bgTex.dispose();
+      composer.dispose();
+      rt.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+      labelsR.domElement.remove();
+      opts.credits.textContent = "";
     },
   };
 }
