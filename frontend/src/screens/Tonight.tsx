@@ -1,6 +1,6 @@
-// 손님 — "오늘 밤 어디 가지?"  네 탭: 오늘 밤 골목 · 핫플 · 축제 · 늦게까지
+// 손님 — "오늘 밤 어디 가지?"  다섯 탭: 오늘 밤 골목 · 핫플 · 축제 · 야경 · 늦게까지
 // 기획: docs/product-plan.md §5.3 · 화면: docs/design-system.md §8.4
-import { CalendarDays, ChevronRight, Clock, Flame, MapPin, MoonStar, PartyPopper, Search, Thermometer, Users, X } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, Flame, MapPin, MoonStar, PartyPopper, Search, Sparkles, Thermometer, TrainFront, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
 import { cn } from "@/lib/utils";
 import { groups, openAtLeast, resolve, waiting } from "../lib/match";
 import { hourLabel, pct } from "../lib/model";
+import { distLabel, isEvening, lateSpot, nearbyEvents, nearbySpots, nightSource, walkMin, type NightSpot } from "../lib/nearby";
 import { demo, shopById } from "../store";
 import { useSync } from "../sync";
 import { hotspots, searchHotspots, useArea, useEvents, type CityEvent, type Hotspot, type Live } from "../useCity";
@@ -25,6 +26,7 @@ const TABS = [
   { id: "alley", label: "오늘 밤", icon: MoonStar },
   { id: "hot", label: "핫플", icon: Flame },
   { id: "fest", label: "축제", icon: PartyPopper },
+  { id: "night", label: "야경", icon: Sparkles },
   { id: "late", label: "늦게까지", icon: Clock },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -64,6 +66,7 @@ export function Tonight() {
         <TabsContent value="alley"><AlleyTab /></TabsContent>
         <TabsContent value="hot"><HotTab /></TabsContent>
         <TabsContent value="fest"><FestTab /></TabsContent>
+        <TabsContent value="night"><NightTab go={() => change("alley")} /></TabsContent>
         <TabsContent value="late"><LateTab go={() => change("alley")} /></TabsContent>
       </Tabs>
     </Page>
@@ -462,7 +465,127 @@ function EventCard({ e }: { e: CityEvent }) {
   );
 }
 
-// ── 탭 4. 늦게까지 하는 상권 ─────────────────────────────────────────────
+// ── 탭 4. 야경 — 서울시 야경명소 51곳, 같이 늦게 골목에서 가까운 순 ─────────────────
+const NIGHT_CATS = ["공원/광장", "문화/체육", "다리·분수·시설"] as const;
+
+function NightTab({ go }: { go: () => void }) {
+  const sync = useSync();
+  const now = resolve(sync.pledges);
+  const top = groups(now)[0];
+  const { data } = useEvents();
+  const [cat, setCat] = useState<string | null>(null);
+  const [lateOnly, setLateOnly] = useState(false);
+  const [freeOnly, setFreeOnly] = useState(false);
+  const all = useMemo(() => nearbySpots(), []);
+  const list = all.filter(({ item: s }) => (!cat || s.cat === cat) && (!lateOnly || lateSpot(s)) && (!freeOnly || s.free));
+  // 오늘 밤 코스: 골목에서 가장 가까운 '밤에도 여는' 야경명소 → 근처 오늘 행사 → 같이 늦게 골목
+  const spot = all.find(({ item }) => lateSpot(item));
+  const ev = nearbyEvents(data?.events ?? []).find((x) => isEvening(x.item) || x.item.festival);
+
+  return (
+    <div>
+      <section aria-labelledby="h-course" className="mb-5 rounded-3xl border border-lit/50 bg-lit-soft/40 p-5 glow-lit md:p-6">
+        <h2 id="h-course" className="flex items-center gap-2 text-sm font-semibold text-lit"><Sparkles className="size-4" aria-hidden /> 오늘 밤 코스 — 야경 보고, 같이 늦게 골목에서</h2>
+        <ol className="mt-3 grid gap-2 md:grid-cols-3">
+          {spot && (
+            <CourseStep n={1} k="야경" title={spot.item.name} sub={`${spot.item.hours.slice(0, 28)} · 골목까지 걸어서 ${walkMin(spot.m)}분`} />
+          )}
+          {ev && (
+            <CourseStep n={2} k={ev.item.festival ? "축제" : "오늘 행사"} title={ev.item.title} sub={`${ev.item.place} · ${ev.item.time ? ev.item.time.slice(0, 24) : distLabel(ev.m)}`} href={ev.item.url} />
+          )}
+          <li>
+            <button type="button" onClick={go} className="lift flex h-full w-full items-start gap-3 rounded-2xl bg-card p-3 text-left">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-lit text-sm font-bold text-lit-foreground tabular-nums">{ev ? 3 : 2}</span>
+              <span className="min-w-0">
+                <span className="block text-xs text-muted-foreground">같이 늦게 골목</span>
+                <span className="block font-semibold">삼청동</span>
+                <span className="block text-sm text-muted-foreground tabular-nums">{top ? `${hourLabel(top.until)}까지 ${openAtLeast(now, top.until)}곳 불 켜짐` : "오늘 약속 모으는 중"}</span>
+              </span>
+            </button>
+          </li>
+        </ol>
+      </section>
+
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <p className="text-2xl font-bold tracking-tight md:text-[28px]">
+          서울 야경 <span className="text-lit tabular-nums">{list.length}</span>곳
+        </p>
+        <span className="text-xs text-muted-foreground">{nightSource} · 삼청동 골목에서 가까운 순</span>
+      </div>
+      <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="거르기">
+        <Toggle pressed={lateOnly} onPressedChange={setLateOnly} className="h-11 gap-1.5 rounded-full border border-border px-4 font-semibold data-[state=on]:border-lit data-[state=on]:bg-lit data-[state=on]:text-lit-foreground">
+          <MoonStar className="size-4" aria-hidden /> 밤에도 열린 곳
+        </Toggle>
+        <Toggle pressed={freeOnly} onPressedChange={setFreeOnly} className="h-11 rounded-full border border-border px-4 font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+          무료
+        </Toggle>
+        {NIGHT_CATS.map((c) => (
+          <Toggle key={c} pressed={cat === c} onPressedChange={(on) => setCat(on ? c : null)} className="h-11 rounded-full border border-border px-4 text-sm font-medium data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+            {c}
+          </Toggle>
+        ))}
+      </div>
+      {list.length === 0 && <Empty pose="map" title="조건에 맞는 곳이 없어요" />}
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {list.map(({ item, m }) => <NightCard key={item.id} s={item} m={m} />)}
+      </ul>
+    </div>
+  );
+}
+
+function CourseStep({ n, k, title, sub, href }: { n: number; k: string; title: string; sub: string; href?: string }) {
+  const body = (
+    <>
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-lit text-sm font-bold text-lit-foreground tabular-nums">{n}</span>
+      <span className="min-w-0">
+        <span className="block text-xs text-muted-foreground">{k}</span>
+        <span className="block truncate font-semibold">{title}</span>
+        <span className="block truncate text-sm text-muted-foreground">{sub}</span>
+      </span>
+    </>
+  );
+  return (
+    <li className="min-w-0">
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer noopener" className="lift flex h-full items-start gap-3 rounded-2xl bg-card p-3">
+          {body}
+          <span className="sr-only">(새 창)</span>
+        </a>
+      ) : (
+        <div className="flex h-full items-start gap-3 rounded-2xl bg-card p-3">{body}</div>
+      )}
+    </li>
+  );
+}
+
+function NightCard({ s, m }: { s: NightSpot; m: number }) {
+  const late = lateSpot(s);
+  return (
+    <li className="flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
+      <PlacePhoto code={s.id} cat={s.cat} className="aspect-[16/9] w-full" />
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant="secondary" className="rounded-full">{s.cat}</Badge>
+          <Badge variant="outline" className="rounded-full">{s.free ? "무료" : "유료"}</Badge>
+          {late && <Badge className="rounded-full bg-lit text-lit-foreground">밤에도 열림</Badge>}
+        </div>
+        <h3 className="mt-2 font-semibold leading-snug">{s.name}</h3>
+        {s.desc && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{s.desc}</p>}
+        <ul className="mt-2 grid gap-1 text-sm">
+          <li className="flex gap-1.5"><Clock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2">{s.hours || "운영시간 정보 없음"}</span></li>
+          {s.subway && <li className="flex gap-1.5"><TrainFront className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="truncate">{s.subway}</span></li>}
+          <li className="flex gap-1.5 tabular-nums"><MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />삼청동 골목에서 {distLabel(m)}</li>
+        </ul>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+          <PhotoCredit code={s.id} cat={s.cat} className="min-w-0 text-muted-foreground/80" />
+          <NaverLink query={s.name} label="지도" className="shrink-0" />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+// ── 탭 5. 늦게까지 하는 상권 ─────────────────────────────────────────────
 function LateTab({ go }: { go: () => void }) {
   const sync = useSync();
   const now = resolve(sync.pledges);

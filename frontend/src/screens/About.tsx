@@ -78,7 +78,7 @@ function slides(origin: string): Slide[] {
         <div className="flex h-full flex-col justify-between">
           <Title kicker="해결">조건부 약속 — "N곳이 같이 열면 나도 연다"</Title>
           <div className="flex items-center gap-8">
-            <Box2 className="flex-1" icon={<Store />} title="사장님이 약속">5곳 이상이면 24시까지</Box2>
+            <Box2 className="flex-1" icon={<Store />} title="사장님이 약속">나 포함 4곳이 모이면 24시까지</Box2>
             <Arrow />
             <Box2 className="flex-1" icon={<Radar />} title="조건이 채워지면 성립">안 채워지면 평소대로 — 손해 없음</Box2>
             <Arrow />
@@ -106,7 +106,7 @@ function slides(origin: string): Slide[] {
       title: "데이터",
       body: (
         <div className="flex h-full flex-col gap-10">
-          <Title kicker="데이터">서울 열린데이터광장 5종 + 3D·사진 데이터</Title>
+          <Title kicker="데이터">서울 열린데이터광장 6종 + 3D·사진 데이터</Title>
           <table className="w-full text-[28px] leading-[40px]">
             <thead className="text-left text-[24px] text-muted-foreground">
               <tr><th className="pb-4 font-medium">데이터</th><th className="pb-4 font-medium">어디에</th><th className="pb-4 font-medium">주기</th></tr>
@@ -115,7 +115,8 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold">상권분석서비스 추정매출·점포·길단위인구</td><td>손익 기준값 · 닫히는 골목 · 늦게까지 순위</td><td className="text-muted-foreground">분기</td></tr>
               <tr><td className="font-semibold">일반·휴게음식점 인허가 (종로구)</td><td>삼청동 가게 {A.shops.length}곳 위치·업종</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
-              <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 근처 행사</td><td className="text-muted-foreground">30분</td></tr>
+              <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 사장님 &lsquo;근처 행사라 늦게 열 이유&rsquo;</td><td className="text-muted-foreground">30분</td></tr>
+              <tr><td className="font-semibold">야경명소 정보 (51곳)</td><td>손님 야경 탭 · 야경→행사→골목 코스</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold">생활인구 (250m)</td><td>실증 KPI — 성립한 밤 vs 아닌 밤</td><td className="text-muted-foreground">실증</td></tr>
               <tr><td className="font-semibold">+ 3D·사진 데이터 4종</td><td>건물·지형·도로·장소 사진 — 다음 장</td><td className="text-muted-foreground">빌드</td></tr>
             </tbody>
@@ -137,7 +138,7 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold">국토교통부 GIS건물통합정보<br /><span className="text-[22px] font-normal text-muted-foreground">브이월드 데이터 API</span></td><td>3D 건물 1,180동 실제 윤곽·높이 · 목구조 400동은 한옥 기와지붕</td><td className="text-muted-foreground">브이월드 이용약관 · 화면 표기</td></tr>
               <tr><td className="font-semibold">AWS Terrain Tiles<br /><span className="text-[22px] font-normal text-muted-foreground">원자료 SRTM 등</span></td><td>3D 받침대 지형 경사 (해발 43~131m, 10m 격자)</td><td className="text-muted-foreground">공개 데이터 · 출처 표기</td></tr>
               <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 3D 도로·길 이름</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors</td></tr>
-              <tr><td className="font-semibold">위키백과 · 위키미디어 공용</td><td>핫플 사진 {Object.keys(placePhotos).length}곳 (나머지는 분류 그림)</td><td className="text-muted-foreground">CC BY·BY-SA·CC0·PD·공공누리 — 사진마다 작가 표기</td></tr>
+              <tr><td className="font-semibold">위키백과 · 위키미디어 공용</td><td>핫플·야경명소 사진 {Object.keys(placePhotos).length}곳 (나머지는 분류 그림)</td><td className="text-muted-foreground">CC BY·BY-SA·CC0·PD·공공누리 — 사진마다 작가 표기</td></tr>
               <tr><td className="font-semibold">FLUX.1 schnell 생성</td><td>마스코트 반디 · 핫플 분류 그림 5장</td><td className="text-muted-foreground">Apache-2.0 · "실제 사진 아님" 표기</td></tr>
             </tbody>
           </table>

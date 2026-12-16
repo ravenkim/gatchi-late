@@ -1,4 +1,4 @@
-// 핫플 121곳 사진 — 위키백과(한국어)에 실린 자유 이용 사진만 받아 출처·라이선스와 함께 저장한다.
+// 핫플 121곳·야경명소 51곳 사진 — 위키백과(한국어)에 실린 자유 이용 사진만 받아 출처·라이선스와 함께 저장한다.
 // node scripts/build-place-photos.mjs  → build/places/raw/{code}.jpg + src/data/place-photos.json
 // 이어서 python scripts/place-photos.py 가 640×400 WebP(public/places/)로 줄인다.
 // 사진이 없거나 틀리게 잡힌 곳은 SKIP에 넣어 카테고리 그림으로 대신한다(가짜 사진은 쓰지 않음).
@@ -6,7 +6,11 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url);
-const places = JSON.parse(await readFile(new URL("src/data/hotspots.json", ROOT), "utf8"));
+// 핫플 121곳(POI…) + 야경명소 51곳(NV…, scripts/build-night-spots.mjs)
+const places = [
+  ...JSON.parse(await readFile(new URL("src/data/hotspots.json", ROOT), "utf8")),
+  ...JSON.parse(await readFile(new URL("src/data/night-spots.json", ROOT), "utf8")).spots.map((s) => ({ code: s.id, name: s.name })),
+];
 const RAW = new URL("build/places/raw/", ROOT);
 await mkdir(RAW, { recursive: true });
 
@@ -27,6 +31,15 @@ const TITLE = {
   "신촌 스타광장": "신촌역 (경의선)", "고척돔": "고척 스카이돔", "시의회 앞": "서울특별시의회 의사당",
   "북창동 먹자골목": "북창동", "서울 암사동 유적": "서울 암사동 유적", "이태원 앤틱가구거리": "이태원 앤틱 가구 거리",
   "용리단길": "용산동2가", "성수카페거리": "성수동", "압구정로데오거리": "압구정 로데오 거리",
+  // 야경명소
+  "용양봉저정 공원": "용양봉저정", "서울어린이대공원 내 서울상상나라": "서울상상나라", "여의도한강공원 물빛광장": "여의도한강공원",
+  "뚝섬 자벌레(한강이야기전시관)": "뚝섬 자벌레", "난지거울분수": "난지한강공원", "남산공원 백범광장- 서울한양도성 성곽": "백범광장",
+  "광화문광장(광화문)": "광화문광장", "하늘공원(월드컵공원내)": "하늘공원", "서울로미디어캔버스": "서울로 7017",
+  "반포대교 달빛무지개 분수": "달빛무지개 분수", "서울어린이대공원 팔각당 오름광장": "서울어린이대공원", "서울함 공원": "서울함공원",
+  "낙산공원 - 한양도성 성곽길": "낙산공원", "아뜰리에 광화": "세종문화회관", "서울시립미술관 서소문본관": "서울시립미술관",
+  "덕수궁 돌담길": "덕수궁 돌담길", "광진교 8번가": "광진교", "서울어린이대공원 후문 선형공원": "서울어린이대공원",
+  "뚝섬 음악분수": "뚝섬한강공원", "석촌호수 루미나리에(송파나루공원)": "석촌호수", "노원불빛정원(화랑대철도공원 내)": "화랑대역",
+  "서울어린이대공원 음악분수": "서울어린이대공원", "고척스카이돔": "고척 스카이돔", "노들섬복합문화공간": "노들섬",
 };
 
 // 검토해서 틀린 사진으로 판명된 곳 (카테고리 그림으로 대신)
@@ -36,6 +49,8 @@ const SKIP = new Set([
   "POI067", // 지도 그림
   "POI085", "POI121", "POI128", "POI129", // 다른 장소 사진
   "POI094", "POI103", "POI110", // 같은 한강 파노라마
+  // 2026-12-16 야경명소 검토: 인물 사진(백범 김구), 다른 박물관·다리·빌딩, 다른 장소와 같은 사진
+  "NV14", "NV48", "NV51", "NV07", "NV33", "NV43", "NV50",
   ...JSON.parse(process.env.PLACE_SKIP ?? "[]"),
 ]);
 

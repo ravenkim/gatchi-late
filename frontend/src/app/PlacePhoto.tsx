@@ -1,4 +1,4 @@
-// 핫플 사진 — 위키백과의 자유 이용 사진(출처·라이선스 표기). 없으면 분류 그림(사진이 아니라고 표시).
+// 핫플·야경명소 사진 — 위키백과의 자유 이용 사진(출처·라이선스 표기). 없으면 분류 그림(사진이 아니라고 표시).
 // 사진 모으기: scripts/build-place-photos.mjs → scripts/place-art.py photos. 분류 그림: place-art.py art.
 import photos from "@/data/place-photos.json";
 import { cn } from "@/lib/utils";
@@ -6,7 +6,11 @@ import { cn } from "@/lib/utils";
 type Photo = { page: string; file: string; credit: string; license: string; source: string };
 const PHOTOS = photos as Record<string, Photo>;
 
-const ART: Record<string, string> = { 공원: "park", "고궁·문화유산": "palace", 관광특구: "tour", 인구밀집지역: "station", 발달상권: "street" };
+const ART: Record<string, string> = {
+  공원: "park", "고궁·문화유산": "palace", 관광특구: "tour", 인구밀집지역: "station", 발달상권: "street",
+  // 야경명소 분류 (src/data/night-spots.json)
+  "공원/광장": "park", "문화/체육": "palace", "다리·분수·시설": "tour", "가로/마을": "street",
+};
 
 export function placePhoto(code: string, cat?: string) {
   const p = PHOTOS[code];

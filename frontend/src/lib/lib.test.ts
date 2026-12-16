@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import demo from "../data/demo.json";
-import { groups, openAtLeast, resolve, waiting, withPledge, type Pledge } from "./match";
+import { groups, MIN_TEAMS, openAtLeast, resolve, waiting, withPledge, type Pledge } from "./match";
 import { conv, convAlone, extension, total, type Model } from "./model";
 
 const P = (shop: string, until: number, minShops: number): Pledge => ({ shop, tiers: [{ until, minShops }] });
@@ -34,10 +34,11 @@ describe("조건부 약속 매칭", () => {
     const before = resolve(pledges);
     expect(openAtLeast(before, 24)).toBe(0);
     expect(openAtLeast(before, 23)).toBe(4);
-    expect(waiting(pledges, before, 24).length).toBe(4);
-    const after = withPledge(pledges, P(demo.me, 24, 5));
-    expect(openAtLeast(after, 24)).toBe(5);
-    expect(openAtLeast(after, 23)).toBe(9);
+    expect(waiting(pledges, before, 24).length).toBe(3);
+    expect(pledges.every((p) => p.tiers.every((t) => t.minShops === MIN_TEAMS))).toBe(true);
+    const after = withPledge(pledges, P(demo.me, 24, MIN_TEAMS));
+    expect(openAtLeast(after, 24)).toBe(4);
+    expect(openAtLeast(after, 23)).toBe(8);
     expect(groups(after).map((g) => g.until)).toEqual([24, 23]);
   });
 });
@@ -75,5 +76,49 @@ describe("연장 손익", () => {
   it("이미 밤 장사가 되는 업종(주점)은 함께 열어도 전환 비율이 내려가지 않는다", () => {
     const s = ps["호프-간이주점"];
     expect(conv(m, 8, convAlone(m, s))).toBeGreaterThanOrEqual(convAlone(m, s));
+  });
+});
+
+describe("nearby — 골목 근처 오늘 밤", async () => {
+  const mod = await import("./nearby");
+  const { latestHour, lateSpot, nearbyEvents, nearbySpots, nightSpots, alleyCenter, meters, walkMin } = mod;
+  it("시간 문구에서 가장 늦은 시각을 읽는다", () => {
+    expect(latestHour("10:00~18:00")).toBe(18);
+    expect(latestHour("월-금 12:00~18:00, 토 11:00~17:00 (일휴무)")).toBe(18);
+    expect(latestHour("오후 7:30")).toBe(19.5);
+    expect(latestHour("금요일 21시까지 야간개관")).toBe(21);
+    expect(latestHour("12.25.(금) 16:00~17:20")).toBeCloseTo(17.33, 1);
+    expect(latestHour("프로그램별 상이")).toBeNull();
+  });
+  it("요일이 붙은 시각은 그 요일에만 — 수요일(3)에 '금요일 21:00 야간개관'은 18시", () => {
+    const { latestHourOn } = mod;
+    expect(latestHourOn("화 - 일 10:00~18:00 ※월요일 휴관, 금요일 21:00 까지 야간개관", 3)).toBe(18);
+    expect(latestHourOn("화 - 일 10:00~18:00 ※월요일 휴관, 금요일 21:00 까지 야간개관", 5)).toBe(21);
+    expect(latestHourOn("화-일 10:00~18:00 ※ 월 휴관, 9.15.(화)부터 화,수,금,토,일 21:00까지", 3)).toBe(21);
+    expect(latestHourOn("화-일 10:00~18:00 ※ 월 휴관, 9.15.(화)부터 화,수,금,토,일 21:00까지", 4)).toBe(18);
+    expect(latestHourOn("매주 수요일 18:30 ~ 20:35 (18:30 식사 / 19:30 공연)", 3)).toBeCloseTo(20.58, 1);
+    expect(latestHourOn("매주 수요일 18:30 ~ 20:35", 4)).toBeNull();
+    expect(latestHourOn("평일 19:30 / 24,25,26일 15:30,18:30 / 27일 15:30 / 월요일 공연없음", 3)).toBe(19.5);
+    expect(latestHourOn("평일 19:30 / 토·일 15:00", 6)).toBe(15);
+    expect(latestHourOn("10:00~18:00", 0)).toBe(18);
+  });
+  it("야경명소 51곳 — 밤에도 열린 곳은 상시·점등·21시 이후", () => {
+    expect(nightSpots.length).toBeGreaterThanOrEqual(50);
+    expect(nightSpots.every((s) => s.lat > 37.4 && s.lat < 37.75 && s.lon > 126.7 && s.lon < 127.2)).toBe(true);
+    const byName = (n: string) => nightSpots.find((s) => s.name.startsWith(n))!;
+    expect(lateSpot(byName("청계천"))).toBe(true);
+    expect(lateSpot(byName("성수대교"))).toBe(true);
+    expect(lateSpot(byName("창덕궁"))).toBe(false);
+  });
+  it("골목에서 가까운 순, 행사는 저녁까지 하는 것 먼저", () => {
+    const near = nearbySpots();
+    expect(near[0].m).toBeLessThanOrEqual(near[1].m);
+    expect(near[0].item.name).toBe("창덕궁");
+    const at = (km: number) => ({ lat: alleyCenter.lat + km / 111.32, lon: alleyCenter.lon });
+    const ev = (id: string, km: number, time: string) => ({ id, title: id, cat: "전시/미술", gu: "종로구", place: "", start: "2026-12-16", end: "2026-12-16", free: true, time, festival: false, ...at(km) });
+    const got = nearbyEvents([ev("낮", 0.2, "10:00~17:00"), ev("밤", 1.0, "19:00~21:00"), ev("멀리", 3, "19:00")], alleyCenter, 1500, 3);
+    expect(got.map((x) => x.item.id)).toEqual(["밤", "낮"]);
+    expect(Math.round(meters(alleyCenter, at(1)))).toBe(1000);
+    expect(walkMin(1000)).toBe(19);
   });
 });

@@ -13,7 +13,8 @@
 | 일반·휴게음식점 인허가 (종로구) | LOCALDATA_072404_JN, LOCALDATA_072405_JN | 파일 → `scripts/build-data.mjs` | 삼청동 가게 83곳 위치·업종 (좌표 EPSG:5174) | 빌드 |
 | 실시간 도시데이터 | OA-21285 `citydata` | 서버 `/api/live` (5분 캐시), 장애 대비 스냅샷 `npm run live:snapshot` | 오늘 밤 인구 예보, 핫플 121곳 혼잡·결제·기온 | 5분 |
 | 서울시 주요 121장소 영역 | OA-21285 첨부 shapefile | `npm run hotspots` | 핫플 목록·분류·좌표 | 빌드 |
-| 문화행사 정보 | OA-15486 `culturalEventInfo` | 서버 `/api/events` (30분 캐시), 스냅샷 `npm run events:snapshot` | 오늘 축제, 근처 행사 | 30분 |
+| 문화행사 정보 | OA-15486 `culturalEventInfo` | 서버 `/api/events` (30분 캐시), 스냅샷 `npm run events:snapshot` | 오늘 축제, 핫플 근처 행사, 사장님 "오늘 밤 근처에서"(골목 1.5km 안·그날 요일 기준 19시 이후까지 하는 행사 먼저), 손님 야경 코스 | 30분 |
+| 야경명소 정보 | OA-22579 `viewNightSpot` | `npm run night` → `src/data/night-spots.json` (51곳, 설명은 HTML을 벗겨 앞 두 문장만) | 손님 "야경" 탭(골목에서 가까운 순·밤에도 열린 곳), 오늘 밤 코스, 사장님 "오늘 밤 근처에서"(2km 안 밤에도 열린 곳) | 빌드 (2026-12-16) |
 | 행정동별 생활인구 (250m) | OA-23016 | (실증 때) | 실증 KPI — 성립한 밤 vs 아닌 밤 | 실증 |
 
 ## 2. 3D 관제 디오라마 (`#/twin`)
@@ -28,21 +29,22 @@
 - 키 없이 `build-buildings.mjs`를 돌리면 예전처럼 OSM 건물(높이 대부분 7m 추정)을 받는다.
 - 3D 화면이 열릴 때는 외부 요청이 없다 — 모두 빌드 때 받은 JSON이다 (오프라인 시연 가능).
 
-## 3. 핫플 장소 사진 (`#/tonight?tab=hot`)
+## 3. 핫플·야경명소 장소 사진 (`#/tonight?tab=hot`, `?tab=night`)
 
 | 데이터 | 제공 | 받는 방법 | 결과 | 라이선스·표기 |
 |---|---|---|---|---|
-| 장소 대표 사진 | **위키백과**(ko) 문서 대표 이미지 → **위키미디어 공용** 원본 | `node scripts/build-place-photos.mjs` → `python scripts/place-art.py photos` | 121곳 중 63곳 `public/places/POI*.webp`, 출처 `src/data/place-photos.json` | 자유 라이선스만 (CC BY·BY-SA·CC0·PD·공공누리 1유형). 사진마다 작가·라이선스·원본 링크를 화면에 표시 |
+| 장소 대표 사진 | **위키백과**(ko) 문서 대표 이미지 → **위키미디어 공용** 원본 | `node scripts/build-place-photos.mjs` → `python scripts/place-art.py photos` | 핫플 121곳 중 64곳 `public/places/POI*.webp`, 야경명소 51곳 중 37곳 `public/places/NV*.webp`, 출처 `src/data/place-photos.json` | 자유 라이선스만 (CC BY·BY-SA·CC0·PD·공공누리 1유형). 사진마다 작가·라이선스·원본 링크를 화면에 표시 |
 
 - 역 이름판·승강장·지도·다른 장소·겹치는 사진 17장은 사람이 보고 뺐다 (2026-12-15, 스크립트의 `SKIP`).
-- 라이선스 분포(63장): CC BY-SA 4.0 17 · CC BY-SA 3.0 10 · CC BY-SA 2.0 8 · CC BY 4.0 6 · CC0 6 · 공공누리 1유형 6 · PD 4 · CC BY 2.0 3 · 그 밖 3.
+- 야경명소는 인물 사진(백범광장 → 김구), 다른 박물관·다리, 다른 곳과 같은 사진 7장을 사람이 보고 뺐다 (2026-12-16). 광진교 8번가는 자유 라이선스 사진이 없었다.
+- 라이선스 분포(101장): CC BY-SA 4.0 23 · CC BY-SA 3.0 14 · 공공누리 1유형 11 · PD 10 · CC BY 2.0 8 · CC BY 4.0 8 · CC0 7 · CC BY-SA 2.0 9 · 그 밖 11.
 
 ## 4. 만든 그림 (실제 사진·데이터 아님)
 
 | 그림 | 만든 방법 | 어디에 | 표기 |
 |---|---|---|---|
 | 마스코트 반디 6포즈 | FLUX.1 schnell (Apache-2.0), 사내 ComfyUI(A100)로 생성 → 배경 제거 (`scripts/mascot.py`) | 대문, 각 화면 | — |
-| 핫플 분류 그림 5장 | 같은 모델 (`scripts/place-art.py art`) | 사진이 없는 58곳 | "분류 그림 — 실제 사진 아님" |
+| 장소 분류 그림 5장 | 같은 모델 (`scripts/place-art.py art`) | 사진이 없는 핫플 57곳·야경명소 14곳 | "분류 그림 — 실제 사진 아님" |
 
 ## 5. 링크만 거는 것
 

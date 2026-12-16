@@ -1,6 +1,6 @@
 // 사장님 — "오늘 밤 한 시간 더 열면 남을까, 몇 곳이 같이 여나?"  화면 설계: docs/design-system.md §8.3
-import { ChevronDown, Lock, Store } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronDown, ChevronRight, Lock, PartyPopper, Store } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -8,10 +8,13 @@ import { Progress } from "@/components/ui/progress";
 import { Chips, Dot, Empty, Field, Money, NaverLink, Page, Panel } from "@/app/bits";
 import { Mascot } from "@/app/Mascot";
 import { nightSummary, popRetAt } from "../lib/live";
-import { groups, openAtLeast, resolve, withPledge, type Pledge } from "../lib/match";
+import { isEvening, lateSpot, nearbyEvents, nearbySpots, walkMin, type Near, type NightSpot } from "../lib/nearby";
+import type { CityEvent } from "../lib/events";
+import { groups, MIN_TEAMS, openAtLeast, resolve, withPledge, type Pledge } from "../lib/match";
 import { conv, convAlone, extension, hourLabel, manwon, pct, total, type Model } from "../lib/model";
 import { demo, shopById, type Shop } from "../store";
 import { cancel, claim, href, pledge, useSync } from "../sync";
+import { useEvents } from "../useCity";
 import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
 import { ProfitBars } from "../ui/ProfitBars";
@@ -60,12 +63,14 @@ function MerchantFor({ me }: { me: Shop }) {
   const pledges = sync.pledges;
   const mine = pledges.find((p) => p.shop === me.id);
   const [until, setUntil] = useState(mine?.tiers[0].until ?? 24);
-  const [k, setK] = useState(mine?.tiers[0].minShops ?? 5);
+  // 같이 열 가게 수는 고르지 않는다 — 나 포함 4곳(다른 가게 3곳 + 우리)이면 성립
+  const k = MIN_TEAMS;
   // 추가 인력 기본값: 1명을 써도 함께 열면 남는 업종은 1명, 아니면 사장님 혼자(0명)
   const [staff, setStaff] = useState(() => {
     const st = demo.alley.perStore[me.cat as keyof typeof demo.alley.perStore];
     return total(extension(m, st, CLOSE, 24, 5, 1)) > 0 ? 1 : 0;
   });
+  const near = useNearby();
   const [chartRef, chartW] = useWidth<HTMLDivElement>(600);
   const [mapRef, mapW] = useWidth<HTMLDivElement>(600);
 
@@ -85,7 +90,7 @@ function MerchantFor({ me }: { me: Shop }) {
   const tAlone = total(alone), tTogether = total(together);
 
   const sameHour = [...others.filter((p) => p.tiers.some((t) => t.until === until)), ...(mine && mine.tiers[0].until === until ? [mine] : [])];
-  const pledgedSame = mine && mine.tiers[0].until === until && mine.tiers[0].minShops === k;
+  const pledgedSame = mine && mine.tiers[0].until === until;
   const myState = mine ? now.get(me.id) : undefined;
   const missing = holds ? 0 : needMore(others, until, k);
   const progress = holds ? 100 : Math.round(((k - missing) / k) * 100);
@@ -94,7 +99,7 @@ function MerchantFor({ me }: { me: Shop }) {
   const status = sync.locked
     ? { tone: "lock" as const, text: myState !== undefined ? `확정 · ${hourLabel(myState)}까지 ${openAtLeast(now, myState)}곳` : mine ? "확정 · 오늘은 평소대로" : "확정 · 약속 안 함" }
     : mine && myState !== undefined ? { tone: "lit" as const, text: `성립 · ${hourLabel(myState)}까지 ${openAtLeast(now, myState)}곳 함께` }
-    : mine ? { tone: "wait" as const, text: `대기 · ${mine.tiers[0].minShops}곳 모이면 열어요` }
+    : mine ? { tone: "wait" as const, text: `대기 · 우리 포함 ${k}곳 모이면 열어요` }
     : holds ? { tone: "lit" as const, text: `지금 약속하면 ${nIf}곳 함께` }
     : { tone: "wait" as const, text: `${missing}곳 더 모이면 열려요` };
 
@@ -128,7 +133,7 @@ function MerchantFor({ me }: { me: Shop }) {
         <NaverLink query={`삼청동 ${me.addr}`} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
         {/* 결정 */}
         <section aria-labelledby="h-decide" className="rounded-3xl border border-border bg-card p-5 md:p-6 lg:sticky lg:top-20 lg:col-span-5">
           <h2 id="h-decide" className="sr-only">
@@ -149,12 +154,29 @@ function MerchantFor({ me }: { me: Shop }) {
             </div>
           </div>
 
+          {near.events.length + near.spots.length > 0 && (
+            <button
+              type="button"
+              onClick={() => document.getElementById("h-near")?.closest("section")?.scrollIntoView({ block: "start", behavior: "smooth" })}
+              className="press mt-3 flex min-h-11 w-full items-center gap-2 rounded-2xl border border-lit/40 px-3 py-2 text-left text-sm"
+            >
+              <PartyPopper className="size-4 shrink-0 text-lit" aria-hidden />
+              <span className="min-w-0 flex-1">
+                오늘 근처 행사 <b className="tabular-nums">{near.events.length}개</b>
+                {near.spots.length > 0 && <> · 밤 야경명소 <b className="tabular-nums">{near.spots.length}곳</b></>} — 늦게 열 이유
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </button>
+          )}
+
           <div className="mt-5 grid gap-4">
             <Field label="마감">
               <Chips value={until} options={[22, 23, 24] as const} format={hourLabel} onChange={setUntil} label="연장 마감 시각" disabled={sync.locked} />
             </Field>
             <Field label="같이 열 가게">
-              <Chips value={k} options={[3, 4, 5, 6] as const} format={(v) => `${v}곳+`} onChange={setK} label="함께 열 최소 가게 수" disabled={sync.locked} />
+              <p className="text-sm leading-6 text-muted-foreground">
+                <span className="font-semibold text-foreground">우리 포함 {MIN_TEAMS}곳</span> — 다른 가게 {MIN_TEAMS - 1}곳이 같은 시각까지 약속하면 성립해요
+              </p>
             </Field>
             <Field label="추가 인력">
               <Chips value={staff} options={[0, 1, 2] as const} format={(v) => `${v}명`} onChange={setStaff} label="연장 시간 추가 인력" />
@@ -188,7 +210,9 @@ function MerchantFor({ me }: { me: Shop }) {
         </section>
 
         {/* 근거 */}
-        <div className="grid gap-4 lg:col-span-7">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-7">
+          <NearbyPanel near={near} until={until} />
+
           <Panel
             title={`${hourLabel(until)}까지 시간대별`}
             id="h-profit"
@@ -221,7 +245,7 @@ function MerchantFor({ me }: { me: Shop }) {
                         {p.shop === me.id && <span className="text-muted-foreground"> · 우리</span>}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {s.kind} · {p.tiers[0].minShops}곳+
+                        {s.kind}
                       </span>
                     </span>
                     <Badge className={on ? "rounded-full bg-lit text-lit-foreground" : "rounded-full bg-secondary text-secondary-foreground"}>{on ? "성립" : "대기"}</Badge>
@@ -258,6 +282,63 @@ function MerchantFor({ me }: { me: Shop }) {
       {/* 모바일: 약속 버튼은 아래 탭 바 위에 고정 */}
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border/60 bg-background/90 px-4 py-3 backdrop-blur-md md:hidden">{action}</div>
     </Page>
+  );
+}
+
+// ── 오늘 밤 근처 — "이런 행사가 근처에서 있으니 늦게까지 열면 좋다" ───────────────────
+// 문화행사(오늘 진행, 골목 1.5km 안, 저녁까지 하는 것 먼저)와 밤에도 열린 야경명소(2km 안)
+type Nearby = { events: Near<CityEvent>[]; spots: Near<NightSpot>[]; live: boolean; ready: boolean };
+function useNearby(): Nearby {
+  const { data } = useEvents();
+  const events = useMemo(() => nearbyEvents(data?.events ?? []), [data]);
+  const spots = useMemo(() => nearbySpots(undefined, 2000).filter((x) => lateSpot(x.item)), []);
+  return { events, spots, live: data?.source === "live", ready: !!data };
+}
+
+function NearbyPanel({ near, until }: { near: Nearby; until: number }) {
+  if (!near.ready || near.events.length + near.spots.length === 0) return null;
+  const evening = near.events.filter((x) => isEvening(x.item)).length;
+  const fest = near.events.filter((x) => x.item.festival).length;
+  return (
+    <Panel title="오늘 밤 근처에서" id="h-near" meta={`골목 1.5km 안 · ${near.live ? "서울 문화행사 정보" : "스냅샷"}`} className="scroll-mt-24 border-lit/40">
+      <p className="text-[15px] leading-relaxed">
+        오늘 걸어서 20분 안에서 행사 <b className="text-lit tabular-nums">{near.events.length}개</b>
+        {fest > 0 && <>(축제 {fest})</>}가 열려요{evening > 0 && <>. 그중 <b className="tabular-nums">{evening}개</b>는 저녁까지 해요</>}.
+        {near.spots.length > 0 && <> 밤에도 열린 야경명소 <b className="tabular-nums">{near.spots.length}곳</b>도 가까워요.</>}
+        {" "}끝나고 나온 사람들이 골목을 지나가니, <b>{hourLabel(until)}까지</b> 열어 두면 그 손님을 받을 수 있어요.
+      </p>
+      <ul className="mt-3 divide-y divide-border">
+        {near.events.slice(0, 3).map(({ item: e, m }) => (
+          <li key={e.id} className="flex min-h-14 items-center gap-3 py-2">
+            <Badge className={isEvening(e) || e.festival ? "shrink-0 rounded-full bg-lit text-lit-foreground" : "shrink-0 rounded-full bg-secondary text-secondary-foreground"}>
+              {e.festival ? "축제" : isEvening(e) ? "저녁까지" : e.cat.split(/[-/]/)[0]}
+            </Badge>
+            <span className="min-w-0 flex-1">
+              {e.url ? (
+                <a href={e.url} target="_blank" rel="noreferrer noopener" className="block truncate font-medium underline-offset-4 hover:underline">
+                  {e.title}<span className="sr-only"> (새 창)</span>
+                </a>
+              ) : (
+                <span className="block truncate font-medium">{e.title}</span>
+              )}
+              <span className="block truncate text-xs text-muted-foreground">{e.place}{e.time ? ` · ${e.time}` : ""}</span>
+            </span>
+            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">걸어서 {walkMin(m)}분</span>
+          </li>
+        ))}
+        {near.spots.slice(0, 2).map(({ item: s, m }) => (
+          <li key={s.id} className="flex min-h-14 items-center gap-3 py-2">
+            <Badge variant="outline" className="shrink-0 rounded-full">야경</Badge>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{s.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{s.hours}</span>
+            </span>
+            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">걸어서 {walkMin(m)}분</span>
+          </li>
+        ))}
+      </ul>
+      {near.events.length > 3 && <p className="mt-2 text-xs text-muted-foreground">외 행사 {near.events.length - 3}개 · 손님 화면 &lsquo;축제&rsquo;·&lsquo;야경&rsquo; 탭에서 같이 보여요</p>}
+    </Panel>
   );
 }
 

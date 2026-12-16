@@ -231,7 +231,7 @@ class Room {
     return this.read(room);
   }
 
-  /** 심사위원이 QR을 안 찍을 때의 마지막 수단: 빈 가게 하나를 '24시까지, 5곳 이상이면'으로 대신 약속 */
+  /** 심사위원이 QR을 안 찍을 때의 마지막 수단: 빈 가게 하나를 '24시까지, 나 포함 4곳 이상이면'으로 대신 약속 */
   async bot(room: string, hostKey: string) {
     const { m, claims } = await this.host(room, hostKey);
     if (m.locked === "1") throw new HttpError(409, "locked", "확정된 방이에요");
@@ -241,7 +241,7 @@ class Room {
       if (shop in claims || pledged.has(shop)) continue;
       const [ok] = await this.kv.exec([["HSETNX", k(room, "claims"), shop, `bot-${shop}`]]);
       if (Number(ok) !== 1) continue;
-      await this.write(room, [["HSET", k(room, "pledges"), shop, JSON.stringify({ tiers: [{ until: 24, minShops: 5 }], by: "bot", at: this.now() })]]);
+      await this.write(room, [["HSET", k(room, "pledges"), shop, JSON.stringify({ tiers: [{ until: 24, minShops: 4 }], by: "bot", at: this.now() })]]);
       return this.read(room);
     }
     throw new HttpError(409, "full", "남은 가게가 없어요");

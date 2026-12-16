@@ -41,17 +41,17 @@ def photos():
 
     OUT.mkdir(parents=True, exist_ok=True)
     keep = set(json.loads((ROOT / "src/data/place-photos.json").read_text()))
-    for old in OUT.glob("POI*.webp"):
+    for old in [*OUT.glob("POI*.webp"), *OUT.glob("NV*.webp")]:
         if old.stem not in keep:
             old.unlink()  # 목록에서 빠진(틀린·역명판) 사진은 지운다
-    for src in sorted(RAW.glob("POI*.jpg")):
+    for src in sorted([*RAW.glob("POI*.jpg"), *RAW.glob("NV*.jpg")]):
         if src.stem not in keep:
             continue
         im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
         im = ImageOps.fit(im, (640, 400), Image.LANCZOS, centering=(0.5, 0.45))
         dst = OUT / (src.stem + ".webp")
         im.save(dst, "WEBP", quality=76, method=6)
-    print(f"{len(list(OUT.glob('POI*.webp')))}장 → {OUT}")
+    print(f"{len(list(OUT.glob('POI*.webp')))}+{len(list(OUT.glob('NV*.webp')))}장 → {OUT}")
 
 
 def art():

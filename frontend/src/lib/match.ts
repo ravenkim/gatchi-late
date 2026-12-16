@@ -7,6 +7,9 @@
 // 조건은 단조롭다(다른 가게가 늦게까지 열수록 내 조건은 쉬워진다)라서 이렇게 내려가면
 // 가장 많은 가게가 가장 늦게까지 여는 조합(최대 고정점)에서 멈춘다. 가게 수 n, 단계 수 t에서 O(n²t).
 
+/** 같이 여는 최소 팀 수 — 나 포함 4곳(다른 가게 3곳 + 나). 사장님이 고르지 않는다 (2026-12-16 결정) */
+export const MIN_TEAMS = 4;
+
 export type Tier = { until: number; minShops: number };
 export type Pledge = { shop: string; tiers: Tier[] };
 export type Result = Map<string, number>; // 성립한 가게 → 마감 시각 (성립 못 한 가게는 없음)

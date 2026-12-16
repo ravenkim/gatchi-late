@@ -106,11 +106,12 @@ describe("방 API", () => {
     expect(mine.tiers.map((t) => t.until)).toEqual([24, 23]);
   });
 
-  it("심사위원 한 명의 '5곳 이상이면 24시'가 대기 중이던 24시 골목을 성립시킨다", async () => {
+  it("심사위원 한 명의 '나 포함 4곳이면 24시'가 3곳이 대기 중이던 24시 골목을 성립시킨다", async () => {
     const { kv, id } = await room();
     await post(kv, { op: "claim", id, client: C(1) });
-    const s = (await (await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 24, minShops: 5 }] })).json()) as RoomState;
-    expect(openAtLeast(resolve(s.pledges), 24)).toBe(5);
+    expect(openAtLeast(resolve(SEED_PLEDGES), 24)).toBe(0);
+    const s = (await (await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 24, minShops: 4 }] })).json()) as RoomState;
+    expect(openAtLeast(resolve(s.pledges), 24)).toBe(4);
   });
 
   it("취소하면 내 약속만 빠진다", async () => {

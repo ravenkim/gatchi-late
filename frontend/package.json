@@ -12,6 +12,7 @@
     "smoke": "node scripts/smoke-room.mjs",
     "buildings": "node scripts/build-buildings.mjs",
     "terrain": "node scripts/build-terrain.mjs",
+    "night": "node scripts/build-night-spots.mjs",
     "contrast": "node scripts/check-contrast.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",

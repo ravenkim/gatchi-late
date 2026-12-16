@@ -96,12 +96,13 @@ taken.add(me.id);
 taken.add(me.addr);
 const p24 = [...pick((s) => s.cat === "양식음식점", 2, taken)];
 p24.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
-p24.push(...pick((s) => s.cat === "한식음식점" || s.cat === "기타", 2, taken));
+p24.push(...pick((s) => s.cat === "한식음식점" || s.cat === "기타", 1, taken));
 p24.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
 const p23 = pick((s) => s.cat === "커피-음료" || s.cat === "한식음식점", 4, taken);
 p23.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
 const pledges = [
-  ...p24.map((s, i) => ({ shop: s.id, until: 24, minShops: i < 2 ? 4 : 5 })),
+  // 같이 여는 조건은 모두 나 포함 4곳(MIN_TEAMS). 24시는 3곳이 대기 중 → 데모 가게가 약속하면 4곳이 돼 성립한다
+  ...p24.map((s) => ({ shop: s.id, until: 24, minShops: 4 })),
   ...p23.map((s) => ({ shop: s.id, until: 23, minShops: 4 })),
 ];
 
@@ -117,7 +118,7 @@ const out = {
     sources: [
       "서울시 상권분석서비스 추정매출·점포·길단위인구 2026년 2분기 (서울 열린데이터광장)",
       "서울시 종로구 일반·휴게음식점 인허가 정보 (서울 열린데이터광장)",
-      "서울시 실시간 도시데이터 · 문화행사 정보 (서울 열린데이터광장)",
+      "서울시 실시간 도시데이터 · 문화행사 정보 · 야경명소 정보 (서울 열린데이터광장)",
       "도로: © OpenStreetMap contributors (ODbL)",
     ],
   },
