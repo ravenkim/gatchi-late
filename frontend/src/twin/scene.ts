@@ -24,7 +24,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   NormalBlending,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   Points,
@@ -352,6 +352,21 @@ const TiltShift = (dir: [number, number]) => ({
     }`,
 });
 
+/** 장면 색에서 NaN·무한대를 걷어 낸다 — 반정밀도(HalfFloat) 버퍼에서 가산 혼합 빛기둥이 넘치면
+ *  일부 GPU(Intel + D3D11 등)에서 블룸 흐림이 화면 전체로 NaN을 퍼뜨려 아무것도 안 보인다. */
+const Sanitize = {
+  uniforms: { tDiffuse: { value: null } } as Record<string, IUniform>,
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `
+    uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      // NaN은 비교가 늘 거짓 → 0으로. 너무 밝은 값은 잘라 블룸이 넘치지 않게
+      c = vec4(c.r == c.r ? c.r : 0.0, c.g == c.g ? c.g : 0.0, c.b == c.b ? c.b : 0.0, 1.0);
+      gl_FragColor = clamp(c, 0.0, 64.0);
+    }`,
+};
+
 export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const mobile = opts.mobile;
   const renderer = new WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -359,7 +374,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = !mobile;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
   el.appendChild(renderer.domElement);
@@ -649,6 +664,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const rt = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: mobile ? 0 : 4 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new ShaderPass(Sanitize));
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.9, 0.55, 0.72);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -1122,6 +1138,20 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   // ── 그리기 ──
   let raf = 0;
   let lastHd = NaN;
+  let post: "msaa" | "plain" | "off" = mobile ? "plain" : "msaa";
+  let frames = 0;
+  const px = new Uint8Array(4);
+  /** 방금 그린 화면 다섯 곳이 모두 투명하면 true (장면 바탕은 늘 불투명) */
+  function blankOutput() {
+    const gl = renderer.getContext();
+    renderer.setRenderTarget(null);
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    for (const [fx, fy] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) {
+      gl.readPixels(Math.floor(w * fx), Math.floor(h * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      if (px[3] !== 0) return false;
+    }
+    return true;
+  }
   const t0 = performance.now();
   const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   const frame = (now: number) => {
@@ -1163,7 +1193,22 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       lastHd = hd;
       compassSvg.style.transform = `rotate(${-hd}deg)`;
     }
-    composer.render();
+    if (post === "off") renderer.render(scene, camera);
+    else composer.render();
+    // 첫 몇 프레임에 화면이 통째로 비었는지(알파 0) 본다 — 비었으면 MSAA를 끄고, 그래도 비면 후처리 없이 그린다
+    if (post !== "off" && ++frames % 12 === 0 && frames <= 36 && blankOutput()) {
+      if (post === "msaa") {
+        post = "plain";
+        for (const t of [composer.renderTarget1, composer.renderTarget2]) {
+          t.samples = 0;
+          t.dispose();
+        }
+        console.warn("3D: 후처리 화면이 비어 MSAA를 껐어요");
+      } else {
+        post = "off";
+        console.warn("3D: 후처리 화면이 비어 후처리 없이 그려요");
+      }
+    }
     labelsR.render(scene, camera);
   };
   raf = requestAnimationFrame(frame);
