@@ -1,6 +1,6 @@
 # 같이 늦게 — Claude 작업 안내
 
-2026 서울 야간경제 해커톤 본선 MVP. 사람용 소개는 [README.md](README.md), 화면·디자인·결정은 `docs/`에 있다. 다른 기기에서 이어 받아도 이 파일과 `docs/`만으로 이어 갈 수 있게 적는다.
+2026 서울 야간경제 해커톤 본선 MVP. 사람용 소개는 [README.md](README.md), 문서 목록은 [docs/README.md](docs/README.md)에 있다. 기능·시나리오·API를 바꾸면 [features.md](docs/features.md) · [user-scenarios.md](docs/user-scenarios.md) · [api.md](docs/api.md)도 같은 변경에서 고친다. 다른 기기에서 이어 받아도 이 파일과 `docs/`만으로 이어 갈 수 있게 적는다.
 
 - 답은 한국어로 한다.
 - 작업 브랜치: `feat/final-prep`. 아직 `main`에 합치지 않았다.

@@ -7,6 +7,7 @@
 
 ## 문서
 
+- [문서 안내](docs/README.md) — 기능 정의서 · 사용자 시나리오 · API 명세 · 테스트·검수 · 발표 대본
 - [TODO](TODO.md) — 본선까지 할 일
 - [대회 개요](docs/contest/overview.md) · [대회 페이지 원문](docs/contest/공고.md) · [참고자료](docs/contest/references.md)
 - [기획](docs/plan.md) · [예선 기획안 원고](docs/proposal.md) · [결정 기록](docs/decisions.md) · [근거 수치](data/evidence.md)
@@ -15,13 +16,16 @@
 
 | 경로 | 누가 | 내용 |
 |---|---|---|
-| `#/` | 사장님 | 오늘 밤 연장 손익, 조건부 약속 걸기 |
-| `#/tonight` | 손님 | 조건이 채워진 '같이 늦게' 골목 |
-| `#/seoul` | 서울시 | 닫히는 골목 현황 |
+| `#/` | 모두 | 대문 — 역할 세 문과 기능 지도 |
+| `#/owner` | 사장님 | 처음엔 가게 지역 → 상호·주소, 그다음 오늘 밤 연장 손익과 조건부 약속 |
+| `#/tonight` | 일반 사용자 | 집 → 지역 → 추천 → 상권 지도(3D) → 막차, 같이 늦게 골목 · 막차 · 핫플 · 축제 · 야경 |
+| `#/seoul` | 서울시 | 닫히는 골목 153곳 분석 |
+| `#/twin` | 서울시 | 3D 관제 — 삼청동 골목, 핫플 8곳 |
+| `#/about` | 발표 | 서비스 소개 슬라이드 17장 |
 | `#/stage` | 발표자 | 공유 방 만들기·QR·실시간 골목 지도 (프로젝터 1920×1080) |
 | `#/join?room=코드` | 심사위원 폰 | 가게 하나 배정 → 사장님 화면 |
 
-주소에 `?room=코드`가 붙으면 같은 방의 모든 기기가 약속을 공유한다(`/api/room`, Upstash Redis). 없으면 예선처럼 이 브라우저에만 저장. 본선 설계·시연 대본은 [docs/design.md](docs/design.md).
+주소에 `?room=코드`가 붙으면 같은 방의 모든 기기가 약속을 공유한다(`/api/room`, Upstash Redis). 없으면 예선처럼 이 브라우저에만 저장. 기능 전체는 [docs/features.md](docs/features.md), 발표 대본은 [docs/demo-script.md](docs/demo-script.md).
 
 ## 실행
 
