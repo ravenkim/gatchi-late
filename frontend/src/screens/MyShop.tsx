@@ -13,6 +13,7 @@ import type { Result } from "../lib/match";
 import { search } from "../lib/search";
 import { demo, shopById, type Shop } from "../store";
 import { href, setMyShop, useSync } from "../sync";
+import { ownerNow, setOwner } from "../lib/owner";
 import { AlleyMap } from "../ui/AlleyMap";
 import { useWidth } from "../ui/useWidth";
 
@@ -54,7 +55,11 @@ export function MyShop({ me }: { me: Shop }) {
   };
   const save = () => {
     const id = pick;
-    if (setMyShop(id)) justSet = id;
+    if (setMyShop(id)) {
+      justSet = id;
+      const o = ownerNow();
+      if (o) setOwner(o.name, id); // 상호는 그대로, 주소만 바꾼다
+    }
   };
 
   const geoNote =

@@ -61,3 +61,21 @@ export const manwon = (v: number, sign = true) => {
   return `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "") : v < 0 ? "−" : ""}${s}만\u00a0원`;
 };
 export const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+// ── 경제 효과 — 늘어난 밤 매출이 세금·생산·일자리로 얼마나 번지나 (산업연관분석) ──
+// 계수: 한국은행 「2020년 기준년 산업연관표」(2024-04) 품목별 생산·부가가치유발계수, 「2020년 고용표」(2024-06) 취업유발계수
+//   — 33부문 '음식점및숙박서비스' (음식점만 따로 나온 계수는 없어 숙박 포함 값을 쓴다)
+// 세금: 부가가치세법 제30조(세율 10%) · 제42조(음식점 의제매입세액 108분의 8) · 제72조 / 지방세법 제69조(지방소비세 1천분의 253)
+// 다른 시간·지역에서 옮겨 온 소비(대체 효과)와 재료 외 과세 매입은 빼지 않았으므로 상한으로 읽는다
+export const IO = { source: "한국은행 2020년 기준년 산업연관표·고용표", sector: "음식점및숙박서비스", output: 2.2161, valueAdded: 0.8225, jobsPerBillion: 18.4 };
+export const TAX = { vat: 0.1, deemed: 8 / 108, localShare: 0.253 };
+
+export type Economy = { sales: number; supply: number; vatOut: number; deemed: number; vat: number; localVat: number; output: number; valueAdded: number; jobs: number };
+/** 늘어난 매출(부가세 포함 카드 매출, 원) → 세금·생산·부가가치·일자리 */
+export function economy(sales: number, foodCostRate: number): Economy {
+  const supply = sales / (1 + TAX.vat); // 공급가액
+  const vatOut = supply * TAX.vat; // 매출세액
+  const deemed = supply * foodCostRate * TAX.deemed; // 재료(면세 농·수산물)를 사며 낸 셈 치는 세액 — 재료비 전부로 가정
+  const vat = vatOut - deemed; // 낼 부가세
+  return { sales, supply, vatOut, deemed, vat, localVat: vat * TAX.localShare, output: supply * IO.output, valueAdded: supply * IO.valueAdded, jobs: (supply / 1e9) * IO.jobsPerBillion };
+}

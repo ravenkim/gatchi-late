@@ -85,7 +85,7 @@ function App() {
     : path === "/join" ? <Join />
     : path === "/twin" ? (
       <Suspense fallback={<Loading />}>
-        <Twin />
+        <Twin area={route.area} />
       </Suspense>
     )
     : <Gate room={room} />;

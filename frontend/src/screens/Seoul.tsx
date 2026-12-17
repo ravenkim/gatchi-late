@@ -75,12 +75,6 @@ export function Seoul() {
               <Mini k="밤에 남는 매출" v={pct(sel.salesRet)} />
               <Mini k={sel.closed ? "놓친 매출·분기" : "외식 점포"} v={sel.closed ? eok(sel.missedQ) : `${sel.stores}곳`} />
             </div>
-            {sel.name === demo.alley.name && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button asChild variant="outline"><a href="#/tonight">오늘 밤 삼청동</a></Button>
-                <Button asChild variant="outline"><a href="#/twin">3D 관제</a></Button>
-              </div>
-            )}
           </div>
         </Panel>
 

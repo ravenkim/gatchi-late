@@ -19,7 +19,7 @@
 |---|---|
 | 개발 서버 | `npm run dev` |
 | 테스트 · 빌드 · 색 대비 | `npm test` · `npm run build` · `npm run contrast` |
-| 발표 PDF (16장) | `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf`. 인자 없이 돌리면 실서버, 로컬 서버를 주면 배포 전 미리보기 |
+| 발표 PDF (17장) | `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf`. 인자 없이 돌리면 실서버, 로컬 서버를 주면 배포 전 미리보기 |
 | 배포 | `npx vercel deploy --prod --yes` (실서버 https://gatchi-late.vercel.app) |
 | 핫플 지역 3D 데이터 | `npm run areas` (OSM·AWS 지형, 키 없음. 셸에 `VWORLD_KEY`를 주면 건물은 국토부) |
 | 오프라인 시연 | `npm run preview:offline` (메모리 저장소, 같은 와이파이 기기 접속) |
@@ -55,6 +55,7 @@
 - **손익 숫자**
   - 계산은 [frontend/src/lib/model.ts](frontend/src/lib/model.ts)에 있다. 앱 화면과 슬라이드 9장(계산 근거)이 같은 함수를 쓴다.
   - 가정(원가율, 전기·가스, '같이 열면 쓰는 비율')은 화면과 슬라이드에 "(가정)"이라고 밝힌다.
+  - 경제 효과(세금·생산·일자리)도 같은 파일의 `economy`다. 계수·세율 출처는 [docs/data-sources.md](docs/data-sources.md) §2.5, 확인한 숫자만 쓰고 상한이라고 밝힌다.
 
 ## 화면 규칙 (자세히는 docs/design-system.md · docs/screens.md)
 
@@ -69,6 +70,7 @@
   - `overflow-wrap:anywhere`는 쓰지 않는다.
 - **누를 수 있는 것은 44px 이상**으로 만든다. 키보드 순서는 건너뛰기 → 역할 메뉴 → 기능 탭 → 본문이다.
 - **일반 사용자 '오늘 밤'은 단계 흐름이다**: 집(처음 한 번, 반디가 말풍선으로 묻는다) → 지역 → 추천 → 상권 지도 → 막차. 주소 `?area=`·`&spot=`, 정의는 [docs/screens.md](docs/screens.md) §5.0. 무언가를 물을 때는 반디(`Ask`)가 묻는다.
+- **사장님 첫 방문**: 로그인이 없으니 반디가 가게 지역(동네 검색·내 위치) → 상호·주소를 묻는다(로컬 모드만, [docs/screens.md](docs/screens.md) §4.0). 모바일 아래 역할 바는 없다.
 - **위치(GPS)는 사용자가 누른 뒤에만 묻는다.** 서버로 보내지도, 저장하지도 않는다(`src/lib/geo.ts`).
 - **3D**(`src/twin/scene.ts`)는 Intel 내장 GPU에서 화면이 비던 문제를 막으려고 두 가지 장치를 둔다.
   - Sanitize 패스

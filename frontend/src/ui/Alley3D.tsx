@@ -19,6 +19,8 @@ export function Alley3D({
   area,
   areaName = "삼청로",
   focus,
+  interactive = false,
+  inset = 0,
 }: {
   views: Map<string, ShopView>;
   pois: POI[];
@@ -33,13 +35,17 @@ export function Alley3D({
   area?: string;
   areaName?: string;
   focus?: { lat: number; lon: number };
+  /** 전체 화면(관제)처럼 페이지 스크롤과 겹치지 않으면 처음부터 조작 */
+  interactive?: boolean;
+  /** 오른쪽 패널이 가리는 폭(px) — 장면 가운데를 그만큼 옮긴다 */
+  inset?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const credits = useRef<HTMLDivElement>(null);
   const twin = useRef<TwinScene | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "nogl">(() => (webglOK() ? "loading" : "nogl"));
   const touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
-  const [active, setActive] = useState(!touch);
+  const [active, setActive] = useState(interactive || !touch);
   const pick = useRef(onPick);
   pick.current = onPick;
   const focusRef = useRef(focus);
@@ -96,6 +102,7 @@ export function Alley3D({
   useEffect(() => void twin.current?.setLayers({ buildings: true, shops, pillars: shops, streets: true, fireflies: !area }), [shops, state, area]);
   useEffect(() => void twin.current?.setSelected(selected), [selected, state]);
   useEffect(() => void twin.current?.setInteractive(active), [active, state]);
+  useEffect(() => void twin.current?.setInset(inset), [inset, state]);
 
   if (state === "nogl") return <>{fallback}</>;
   return (
@@ -107,7 +114,7 @@ export function Alley3D({
           <Hand className="size-4" aria-hidden /> 눌러서 돌려 보기
         </button>
       )}
-      {active && touch && (
+      {active && touch && !interactive && (
         <button type="button" onClick={() => setActive(false)} className="absolute top-2 right-2 rounded-full bg-background/80 px-3 py-1.5 text-xs font-semibold backdrop-blur">
           스크롤로 돌아가기
         </button>

@@ -1169,7 +1169,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       const x = Math.max(-HALF_W * 0.8, Math.min(HALF_W * 0.8, toX(target.lon)));
       const n = Math.max(-HALF_D * 0.8, Math.min(HALF_D * 0.8, toN(target.lat)));
       const tgt = new Vector3(x, ground(x, n) + 6, -n);
-      flyTo(tgt, camAt(tgt, HEADING, PITCH, fitDist(Math.hypot(HALF_W, HALF_D) * 0.62)), instant);
+      // 세로로 좁은 폰에서는 폭에 맞추면 안개 너머로 멀어지므로 1.15km 안으로 (상권 둘레가 보이면 된다)
+      flyTo(tgt, camAt(tgt, HEADING, PITCH, Math.min(1150, fitDist(Math.hypot(HALF_W, HALF_D) * 0.62))), instant);
       return;
     }
     const o = shopObjs.get(target.shop);

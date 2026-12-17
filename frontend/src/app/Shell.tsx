@@ -23,9 +23,10 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
   const sync = useSync();
   const offline = room && (sync.status === "offline" || sync.status === "nostore");
   const role = roleOf(path);
-  // 일반 사용자는 자기 화면만 쓰므로 모바일 아래 역할 바를 두지 않는다(다른 역할은 로고 → 대문)
-  const roleBar = role?.key !== "guest";
+  // 역할마다 자기 화면만 쓰므로 모바일 아래 역할 바는 두지 않는다(다른 역할은 로고 → 대문).
+  // 사장님 화면은 모바일에서 약속 버튼이 아래에 붙으므로 푸터 아래를 그만큼 비운다.
   const cur = tabOf(path, tab);
+  const actionBar = role?.key === "owner" && cur !== "shop";
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">
@@ -103,7 +104,7 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
       <div id="main" className="flex-1">{children}</div>
 
       {!bare && (
-        <footer className={cn("mx-auto w-full max-w-6xl px-4 pt-10 text-xs leading-relaxed text-muted-foreground md:px-6 md:pb-10", roleBar ? "pb-28" : "pb-[calc(2.5rem+env(safe-area-inset-bottom))]")}>
+        <footer className={cn("mx-auto w-full max-w-6xl px-4 pt-10 text-xs leading-relaxed text-muted-foreground md:px-6 md:pb-10", actionBar ? "pb-[calc(6.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(2.5rem+env(safe-area-inset-bottom))]")}>
           <details className="group">
             <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
               <span>데모 — 약속은 실제 가게가 한 것이 아니에요</span>
@@ -118,30 +119,6 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
         </footer>
       )}
 
-      {/* 모바일 아래 탭 바 — 역할 셋 (일반 사용자 화면에서는 없음) */}
-      {roleBar && (
-      <nav aria-label="누가 쓰나" className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        <ul className="grid grid-cols-3">
-          {ROLES.map((r) => {
-            const on = r === role;
-            return (
-              <li key={r.key}>
-                <a
-                  href={href(r.path, room)}
-                  aria-current={on ? "page" : undefined}
-                  className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[12px] font-semibold text-muted-foreground", on && "text-foreground")}
-                >
-                  <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors", on && "bg-secondary")}>
-                    <r.icon className="size-5" aria-hidden />
-                  </span>
-                  {r.label}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      )}
     </div>
   );
 }

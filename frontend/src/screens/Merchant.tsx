@@ -18,6 +18,8 @@ import { useEvents } from "../useCity";
 import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
 import { MyShop } from "./MyShop";
+import { OwnerStart } from "./OwnerStart";
+import { clearOwner, useOwner } from "../lib/owner";
 import { ProfitBars } from "../ui/ProfitBars";
 import { useWidth } from "../ui/useWidth";
 
@@ -30,6 +32,9 @@ export function Merchant({ tab }: { tab: string | null }) {
   useEffect(() => {
     if (sync.room && sync.status === "ok" && !sync.you) void claim();
   }, [sync.room, sync.status, sync.you]);
+  const owner = useOwner();
+  // 로그인이 없으므로 처음 온 사장님(로컬 모드)은 반디가 지역 → 상호·주소부터 묻는다. 방 모드는 서버가 가게를 배정한다
+  if (!sync.room && !owner) return <OwnerStart />;
   const me = sync.you ? shopById.get(sync.you) : undefined;
   if (!me) return <Waiting />;
   return <MerchantFor key={me.id} me={me} tab={tab} />;
@@ -60,6 +65,8 @@ function Waiting() {
 
 function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
   const sync = useSync();
+  const owner = useOwner();
+  const named = !sync.room && owner?.shop === me.id ? owner : null;
   const live = useLive();
   const pledges = sync.pledges;
   const mine = pledges.find((p) => p.shop === me.id);
@@ -126,15 +133,16 @@ function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
           <Store className="size-5" />
         </span>
         <div className="min-w-0 flex-1 basis-40">
-          <h1 className="wrap-text text-xl font-bold tracking-tight md:text-2xl">{me.addr}</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="wrap-text text-xl font-bold tracking-tight md:text-2xl">{named ? named.name : me.addr}</h1>
+          <p className="wrap-text text-sm text-muted-foreground">
+            {named ? `${me.addr} · ` : ""}
             {me.kind} · 평소 {hourLabel(CLOSE)} 마감{sync.room ? ` · 방 ${sync.room}` : ""}
           </p>
         </div>
         {tab !== "shop" && !sync.room && (
-          <a href={href("/owner", null, "shop")} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
-            <MapPin className="size-4" aria-hidden /> 위치 바꾸기
-          </a>
+          <button type="button" onClick={clearOwner} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
+            <MapPin className="size-4" aria-hidden /> 가게 바꾸기
+          </button>
         )}
         <NaverLink query={`삼청동 ${me.addr}`} />
       </div>
@@ -342,10 +350,10 @@ function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
         </div>
       )}
 
-      {/* 모바일: 약속 버튼은 아래 탭 바 위에 고정 */}
+      {/* 모바일: 약속 버튼은 화면 아래에 고정 */}
       {/* 내 가게 탭은 가게를 고르는 화면이라 약속 버튼을 띄우지 않는다(정하기 버튼과 겹침) */}
       {tab !== "shop" && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border/60 bg-background/90 px-4 py-3 backdrop-blur-md md:hidden">{action}</div>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">{action}</div>
       )}
     </Page>
   );

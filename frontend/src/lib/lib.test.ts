@@ -257,3 +257,40 @@ describe("핫플 지역 3D — src/data/areas", async () => {
     await expect(loadArea3D("nope")).rejects.toThrow();
   });
 });
+
+describe("사장님 첫 방문 — 지역 → 상호·주소", async () => {
+  const { setOwner, clearOwner, ownerNow, regions, inPilot, shopsNear } = await import("./owner");
+  const { search } = await import("./search");
+  const { alleyCenter } = await import("./nearby");
+  it("동네 이름으로 지역을 찾고, 삼청동만 시범 운영 안", () => {
+    const sam = search("삼청동", regions)[0];
+    expect(sam.name).toBe("삼청동");
+    expect(inPilot(sam)).toBe(true);
+    const gn = search("강남역", regions)[0];
+    expect(inPilot(gn)).toBe(false);
+  });
+  it("가까운 골목 가게 순, 상호가 비었거나 골목 밖 가게면 저장 안 함", () => {
+    const near = shopsNear(alleyCenter);
+    expect(near[0].m).toBeLessThanOrEqual(near[1].m);
+    clearOwner();
+    expect(setOwner("  ", near[0].s.id)).toBe(false);
+    expect(setOwner("삼청 국숫집", "nope")).toBe(false);
+    expect(setOwner(" 삼청 국숫집 ", near[0].s.id)).toBe(true);
+    expect(ownerNow()).toEqual({ name: "삼청 국숫집", shop: near[0].s.id });
+    clearOwner();
+    expect(ownerNow()).toBeNull();
+  });
+});
+
+describe("경제 효과 — 산업연관표 계수 · 부가세", async () => {
+  const { economy, IO } = await import("./model");
+  it("1.1억 원(부가세 포함) 매출 → 공급가 1억, 매출세액 1천만, 의제매입 뺀 부가세, 계수대로 번진다", () => {
+    const e = economy(110_000_000, 0.35);
+    expect(e.supply).toBeCloseTo(1e8);
+    expect(e.vatOut).toBeCloseTo(1e7);
+    expect(e.vat).toBeCloseTo(1e7 - 0.35e8 * (8 / 108));
+    expect(e.localVat).toBeCloseTo(e.vat * 0.253);
+    expect(e.output).toBeCloseTo(1e8 * IO.output);
+    expect(e.jobs).toBeCloseTo(0.1 * 18.4);
+  });
+});

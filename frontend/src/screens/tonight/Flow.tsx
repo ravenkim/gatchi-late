@@ -3,6 +3,8 @@
 // 묻는 화면에는 마스코트 반디가 나와 말풍선으로 묻는다. 기획: docs/screens.md §5.0
 import { ArrowLeft, ChevronRight, Flame, LocateFixed, MapPin, MoonStar, PartyPopper, Search, TrainFront, Utensils } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Ask } from "@/app/Ask";
+export { Ask };
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
@@ -23,6 +25,7 @@ import type { POI, ShopView } from "../../twin/scene";
 import { Alley3D } from "../../ui/Alley3D";
 import { search } from "../../lib/search";
 import { clock, leftLabel, LINE_COLOR, type RouteResult, type StationNow } from "../../lib/transit";
+import { spotPOIs } from "../../twin/pois";
 import { href, useSync } from "../../sync";
 import type { CityEvent } from "../../useCity";
 import { useWidth } from "../../ui/useWidth";
@@ -34,18 +37,6 @@ const go = (room: string | null, where?: { area?: string | null; spot?: string |
 };
 
 // ── 반디가 묻는 말풍선 ─────────────────────────────────────────────────
-export function Ask({ pose, title, children, compact = false }: { pose: Pose; title: ReactNode; children?: ReactNode; compact?: boolean }) {
-  return (
-    <section className={cn("flex items-start gap-3 md:gap-4", !compact && "py-2")}>
-      <Mascot pose={pose} eager className={cn("shrink-0", compact ? "w-16 md:w-20" : "w-20 sm:w-28 md:w-32")} />
-      <div className="relative min-w-0 flex-1 rounded-3xl rounded-tl-md border border-border bg-card p-4 md:p-5">
-        <h2 className={cn("wrap-text font-bold tracking-tight", compact ? "text-lg" : "text-xl md:text-2xl")}>{title}</h2>
-        {children}
-      </div>
-    </section>
-  );
-}
-
 /** 0. 집 묻기 — 가까운 지하철역. 이 기기에만 저장, '나중에' 가능 */
 export function HomeAsk({ compact = false, why }: { compact?: boolean; why?: string }) {
   return (
@@ -347,28 +338,6 @@ function SpotView({ areaKey, center, spot, events, st, route }: { areaKey: strin
       {train && (home ? route && <TrainList st={st} route={route} /> : <HomeAsk compact why="막차를 집 방향으로 보려면 집 근처 역을 알려 주세요." />)}
     </>
   );
-}
-
-/** 지역 3D 표지판 — 근처 역(막차를 켰을 때, 집 방향 시각) · 오늘 행사 · 야경 */
-function spotPOIs(spot: LatLon, events: CityEvent[], st: StationNow[], route: RouteResult | null): POI[] {
-  const out: POI[] = [];
-  const names = new Set<string>();
-  for (const s of st) {
-    if (names.has(s.st.name) || names.size >= 4) continue; // 가까운 역 4곳까지 — 좁은 화면에서 표지판이 겹치지 않게
-    names.add(s.st.name);
-    out.push({ id: `st-${s.st.id}`, kind: "subway", lat: s.st.lat, lon: s.st.lon, title: `${s.st.name}역`, tag: s.st.line, color: LINE_COLOR[s.st.line], dist: s.m, lines: [stationLabel(s, route)] });
-  }
-  for (const { item: e, m } of nearbyEvents(events, spot, 1200).slice(0, 3))
-    out.push({ id: `ev-${e.id}`, kind: "event", lat: e.lat!, lon: e.lon!, title: e.title.replace(/^\[[^\]]*\]\s*/, ""), tag: e.festival ? "축제" : e.cat.split(/[-/]/)[0], dist: m, lines: [e.place] });
-  for (const { item: n, m } of nearbySpots(spot, 1500).slice(0, 2))
-    out.push({ id: `nv-${n.id}`, kind: "night", lat: n.lat, lon: n.lon, title: n.name, tag: "야경", dist: m, lines: [n.hours.slice(0, 18)] });
-  return out;
-}
-/** 역 이름표 한 줄 — 집이 있으면 집 방향 막차 */
-function stationLabel(s: StationNow, route: RouteResult | null) {
-  const r = route?.routes.find((x) => x.from.st.name === s.st.name);
-  if (r) return r.train.left >= 0 ? `집 ${r.train.est ? "늦어도 " : ""}${clock(r.train.t)}${r.via ? ` · ${r.via.name} 환승` : ""}` : "집 가는 막차 끝";
-  return s.latest ? `막차 ${clock(s.latest.t)}${s.latest.left <= 120 ? ` · ${leftLabel(s.latest.left)} 남음` : ` ${s.latest.dest}행`}` : "오늘 막차 끝";
 }
 
 /** 4. 막차 — 집까지 가장 늦게 나서도 되는 길 + 근처 역 막차 */

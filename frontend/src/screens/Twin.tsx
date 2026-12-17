@@ -43,6 +43,8 @@ import { hourLabel } from "../lib/model";
 import { useLive } from "../useLive";
 import type { Layers, Preset, ShopView, TwinScene } from "../twin/scene";
 import { readTheme, webglOK } from "../twin/theme";
+import { areas3d } from "../twin/areas";
+import { AreaSwitch, TwinArea } from "./TwinArea";
 
 const H_MIN = 21, H_MAX = 26, H_DEFAULT = 22, STEP_MS = 1200;
 const SHOPS = demo.alley.shops;
@@ -119,7 +121,13 @@ function IconBtn({ label, tip, onClick, pressed, disabled, children, className }
   );
 }
 
-export function Twin() {
+/** 관제 — 삼청동 골목(가게·약속) 또는 핫플 지역 3D (?area=POI…) */
+export function Twin({ area }: { area?: string | null }) {
+  const a3 = area ? areas3d.find((a) => a.code === area) : undefined;
+  return a3 ? <TwinArea key={a3.code} area={a3} /> : <AlleyTwin />;
+}
+
+function AlleyTwin() {
   const rootRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const creditsRef = useRef<HTMLDivElement>(null);
@@ -388,10 +396,11 @@ export function Twin() {
               </span>
             )}
           </p>
+          <AreaSwitch value="samcheong" />
         </div>
 
         {/* 왼쪽 도구: 시점 · 회전 · 전체 화면 · 레이어 */}
-        <div className="absolute left-3 top-[104px] z-10 flex flex-col gap-2 md:left-4 md:top-[128px]">
+        <div className="absolute left-3 top-[152px] z-10 flex flex-col gap-2 md:left-4 md:top-[180px]">
           <div className={cn(GLASS, "flex gap-0.5 p-1 md:flex-col")} role="toolbar" aria-label="시점">
             <IconBtn label="전체 골목" tip="전체 골목 (R)" onClick={() => fly("alley")}>
               <RotateCcw />
