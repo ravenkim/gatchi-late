@@ -33,7 +33,7 @@ export function Join() {
 
   if (!me) {
     const [pose, title, body] =
-      sync.status === "full" ? (["map", "가게가 다 찼어요", "손님 화면에서 골목이 켜지는 걸 봐 주세요."] as const)
+      sync.status === "full" ? (["map", "가게가 다 찼어요", "일반 사용자 화면에서 골목이 켜지는 걸 봐 주세요."] as const)
       : sync.status === "missing" ? (["sleep", "방이 없거나 만료됐어요", "발표 화면의 QR을 다시 찍어 주세요."] as const)
       : sync.status === "offline" || sync.status === "nostore" ? (["sleep", "연결하지 못했어요", "와이파이를 확인해 주세요. 연결되면 이어져요."] as const)
       : (["wave", "가게를 배정받는 중…", null] as const);
@@ -44,7 +44,7 @@ export function Join() {
           {sync.status === "missing" && <RoomEntry />}
           {sync.status === "full" && (
             <div className="mt-4">
-              <Button asChild variant="outline"><a href={href("/tonight", sync.room)}>손님 화면</a></Button>
+              <Button asChild variant="outline"><a href={href("/tonight", sync.room)}>일반 사용자 화면</a></Button>
             </div>
           )}
         </Empty>

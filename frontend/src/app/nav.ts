@@ -22,7 +22,7 @@ export const ROLES: NavRole[] = [
   },
   {
     key: "guest",
-    label: "손님",
+    label: "일반 사용자",
     icon: MoonStar,
     path: "/tonight",
     line: "오늘 밤 켜진 골목과 갈 곳",

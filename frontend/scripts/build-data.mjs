@@ -106,9 +106,18 @@ const pledges = [
   ...p23.map((s) => ({ shop: s.id, until: 23, minShops: 4 })),
 ];
 
+// 상권 중심 좌표 — 상권 영역(data/raw/relm.json)의 XCNTS/YDNTS는 EPSG:5181 (중부원점 GRS80, 가산 500000)
+//   일반 사용자 '지역 추천'에서 핫플·내 위치 근처 상권을 고를 때 쓴다.
+const EPSG5181 = "+proj=tmerc +lat_0=38 +lon_0=127 +k=1 +x_0=200000 +y_0=500000 +ellps=GRS80 +units=m +no_defs";
+const relm = new Map(read("raw/relm.json").map((r) => [r.TRDAR_CD, r]));
+const r5 = (v) => Math.round(v * 1e5) / 1e5;
 const seoulRows = ev.rows
   .filter((r) => r.dinner)
-  .map((r) => ({ cd: r.cd, name: r.name, type: r.type, gu: r.gu, dong: r.dong, stores: r.stores, popRet: r.pop_ret, salesRet: r.sales_ret, conv: r.conv, closed: r.closed, missedQ: r.missed_q }));
+  .map((r) => {
+    const g = relm.get(r.cd);
+    const [lon, lat] = g ? proj4(EPSG5181, "WGS84", [Number(g.XCNTS_VALUE), Number(g.YDNTS_VALUE)]) : [];
+    return { cd: r.cd, name: r.name, type: r.type, gu: r.gu, dong: r.dong, stores: r.stores, popRet: r.pop_ret, salesRet: r.sales_ret, conv: r.conv, closed: r.closed, missedQ: r.missed_q, ...(g && { lat: r5(lat), lon: r5(lon) }) };
+  });
 
 const s = ev.seoul;
 const out = {
@@ -116,7 +125,7 @@ const out = {
     quarter: s["기준 분기"],
     built: new Date().toISOString().slice(0, 10),
     sources: [
-      "서울시 상권분석서비스 추정매출·점포·길단위인구 2026년 2분기 (서울 열린데이터광장)",
+      "서울시 상권분석서비스 추정매출·점포·길단위인구 2026년 2분기, 상권 영역 (서울 열린데이터광장)",
       "서울시 종로구 일반·휴게음식점 인허가 정보 (서울 열린데이터광장)",
       "서울시 실시간 도시데이터 · 문화행사 정보 · 야경명소 정보 · 서울교통공사 막차 시각 (서울 열린데이터광장)",
       "도로: © OpenStreetMap contributors (ODbL)",

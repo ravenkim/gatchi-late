@@ -26,27 +26,36 @@ import { href, useSync } from "../sync";
 import { hotspots, searchHotspots, useArea, useEvents, type CityEvent, type Hotspot, type Live } from "../useCity";
 import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
+import { areaOf, SAMCHEONG, SAMCHEONG_CD, spotByCd } from "../lib/area";
+import { setHome, useHome } from "../lib/home";
+import { AreaRecs, AreaView, FlowBar, HomeAsk, NeedLocation, PickArea } from "./tonight/Flow";
+import { DestPicker, lastBest, RouteBox } from "./tonight/train";
 import { useWidth } from "../ui/useWidth";
 
 type TabId = "alley" | "train" | "hot" | "fest" | "night";
 
-export function Tonight({ tab }: { tab: string | null }) {
+export function Tonight({ tab, area: areaKey = null, spot: spotCd = null }: { tab: string | null; area?: string | null; spot?: string | null }) {
   const sync = useSync();
+  const geo = useGeo();
+  const { home, later } = useHome();
   const go = (t: TabId) => {
-    location.hash = href("/tonight", sync.room, t === "alley" ? null : t);
+    location.hash = href("/tonight", sync.room, t === "alley" ? null : t, t === "alley" ? { area: areaKey, spot: spotCd } : undefined);
   };
-  // 탭 사이에서 이어지는 것: 지금 시각·가까운 역, 고른 목적지, 3D에 켤 것
+  // 흐름: 지역(area) → 상권(spot). 막차·3D는 고른 상권(없으면 지역 가운데)을 기준으로
+  const area = areaOf(areaKey, myCenter(geo));
+  const spot = spotCd ? spotByCd.get(spotCd) ?? null : null;
+  const alley = areaKey === "samcheong" ? !spot || spot.cd === SAMCHEONG_CD : spot?.cd === SAMCHEONG_CD;
+  const center: LatLon = alley ? alleyCenter : spot ?? area?.center ?? alleyCenter;
+  const where = alley ? "삼청동 골목" : spot?.name ?? area?.name ?? "삼청동 골목";
+  // 탭 사이에서 이어지는 것: 지금 시각·가까운 역, 집, 3D에 켤 것
   const nowMs = useMinute();
-  const st = useMemo(() => stationsNow(nowMs), [nowMs]);
-  const [dest, setDest] = useState<string>(() => recentDest()[0] ?? "");
-  const route = useMemo(() => (dest ? routeTo(dest, nowMs, st) : null), [dest, nowMs, st]);
+  const st = useMemo(() => stationsNow(nowMs, center), [nowMs, center.lat, center.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  const route = useMemo(() => (home ? routeTo(home, nowMs, st) : null), [home, nowMs, st]);
   const [show, setShow] = useState<Record<ShowKey, boolean>>({ shops: true, subway: true, event: true, night: true });
   const [stOn, setStOn] = useState<Set<string>>(() => new Set(stationsNow().slice(0, 2).map((x) => x.st.id)));
-  const pickDest = (d: string) => {
-    setDest(d);
-    if (!d) return;
-    saveDest(d);
-    // 갈 수 있는 역 표지판을 3D에 켠다
+  const pickHome = (d: string) => {
+    if (!d || !setHome(d)) return;
+    // 집 쪽으로 갈 수 있는 역 표지판을 3D에 켠다
     const ids = routeTo(d, nowMs, st)?.routes.map((r) => r.from.st.id) ?? [];
     if (ids.length) setStOn((cur) => new Set([...cur, ...ids]));
   };
@@ -61,15 +70,24 @@ export function Tonight({ tab }: { tab: string | null }) {
   const seeIn3D = (id: string) => {
     setStOn((cur) => new Set([...cur, id]));
     setShow((cur) => ({ ...cur, subway: true }));
-    go("alley");
+    location.hash = href("/tonight", sync.room, null, { area: "samcheong" });
   };
-  const trip: Trip = { nowMs, st, dest, route, show, setShow, stOn, toggleSt };
+  const trip: Trip = { nowMs, st, dest: home ?? "", route, show, setShow, stOn, toggleSt };
+  const { data: evData } = useEvents();
+  const events = evData?.events ?? [];
+
+  let flow: ReactNode;
+  if (!home && !later) flow = <HomeAsk />;
+  else if (!areaKey) flow = <PickArea events={events} />;
+  else if (alley) flow = <AlleyTab trip={trip} back={spot && areaKey !== "samcheong" && area ? { href: href("/tonight", sync.room, null, { area: area.key }), label: `${area.name} 추천` } : undefined} />;
+  else if (!area) flow = areaKey === "my" ? <NeedLocation /> : <PickArea events={events} />;
+  else flow = <AreaView area={area} spot={spot} events={events} st={st} route={route} />;
 
   return (
     <Page>
-      <h1 className="sr-only">손님 — {tab === "train" ? "막차" : tab === "hot" ? "핫플" : tab === "fest" ? "축제" : tab === "night" ? "야경" : "오늘 밤"}</h1>
+      <h1 className="sr-only">일반 사용자 — {tab === "train" ? "막차" : tab === "hot" ? "핫플" : tab === "fest" ? "축제" : tab === "night" ? "야경" : "오늘 밤"}</h1>
       {tab === "train" ? (
-        <TrainTab trip={trip} onDest={pickDest} seeIn3D={seeIn3D} />
+        <TrainTab trip={trip} where={where} alley={alley || !areaKey} onDest={pickHome} seeIn3D={seeIn3D} />
       ) : tab === "hot" ? (
         <>
           <HotTab />
@@ -80,7 +98,7 @@ export function Tonight({ tab }: { tab: string | null }) {
       ) : tab === "night" ? (
         <NightTab go={() => go("alley")} />
       ) : (
-        <AlleyTab go={go} trip={trip} />
+        flow
       )}
     </Page>
   );
@@ -98,9 +116,9 @@ type Trip = {
 };
 
 // ── 탭 1. 오늘 밤 골목 ────────────────────────────────────────────────────
-function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
-  const geo = useGeo();
+function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: string } }) {
   const { nowMs, st, route, show, setShow, stOn } = trip;
+  const { home } = useHome();
   const sync = useSync();
   const live = useLive();
   const pledges = sync.pledges;
@@ -132,15 +150,11 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
   );
 
   const best = lastBest(st);
-  // 내 근처 보기: 위치를 묻고(누른 뒤에만) 내 근처 판으로 내려간다
-  const seeNear = () => {
-    if (geo.status === "off") locate();
-    const el = document.getElementById("h-nearme");
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
-  };
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="order-1 min-w-0 lg:col-span-12">
+        <FlowBar step={3} back={back?.href ?? href("/tonight", sync.room, null)} backLabel={back?.label ?? "지역 바꾸기"} />
+      </div>
       <div className="order-1 min-w-0 lg:col-span-8">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
@@ -149,13 +163,13 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
             </p>
             <button
               type="button"
-              onClick={() => go("train")}
+              onClick={() => (location.hash = href("/tonight", sync.room, "train"))}
               className="press mt-1 flex min-h-8 items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
             >
               <TrainFront className="size-4 shrink-0" aria-hidden />
               {goal && goal.train.left >= 0 ? (
                 <span>
-                  {route!.dest}까지 막차 <b className="text-foreground tabular-nums">{clock(goal.train.t)}</b> {goal.from.st.name}역
+                  집({route!.dest})까지 막차 <b className="text-foreground tabular-nums">{clock(goal.train.t)}</b> {goal.from.st.name}역
                   {" · "}{goal.leaveIn >= 0 ? `${plusMin(goal.train.t, -(goal.from.walk + SPARE_MIN))}엔 나서기` : "지금 나서기"}
                 </span>
               ) : best ? (
@@ -180,23 +194,6 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
               </button>
             </span>
           </span>
-        </div>
-        {/* 첫 화면의 두 갈래 — 내 근처 / 핫플 */}
-        <div className="mb-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={seeNear} className="press flex min-h-14 min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3 text-left hover:bg-accent md:px-4">
-            <LocateFixed className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="min-w-0">
-              <span className="block font-semibold">내 근처 보기</span>
-              <span className="block text-xs text-muted-foreground break-keep">가까운 행사·야경</span>
-            </span>
-          </button>
-          <button type="button" onClick={() => go("hot")} className="press flex min-h-14 min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3 text-left hover:bg-accent md:px-4">
-            <Flame className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="min-w-0">
-              <span className="block font-semibold">핫플 확인하기</span>
-              <span className="block text-xs text-muted-foreground break-keep">지금 붐비는 곳</span>
-            </span>
-          </button>
         </div>
         {view === "3d" ? (
           <Alley3D views={views} pois={pois} shops={show.shops} selected={selected} onPick={setSelected} className="h-[440px] md:h-[520px]" fallback={map2d} />
@@ -260,7 +257,8 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
             {hourLabel(h)} 대기 {waiting(pledges, now, h).length}곳 — 조건 미달이면 평소대로
           </p>
         ))}
-        <NearMe go={go} events={evData?.events ?? []} />
+        {show.subway && !home && <HomeAsk compact why="막차를 집 방향으로 보려면 집 근처 역을 알려 주세요." />}
+        <AreaRecs area={SAMCHEONG} events={evData?.events ?? []} current={SAMCHEONG_CD ?? undefined} />
         </div>
         {live && <div className="order-4 min-w-0"><LiveStrip live={live} /></div>}
       </div>
@@ -268,9 +266,6 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
     </div>
   );
 }
-
-/** 지금 탈 수 있는 막차 중 가장 늦은 것 */
-const lastBest = (st: StationNow[]) => st.filter((s) => s.latest).sort((a, b) => b.latest!.left - a.latest!.left)[0];
 
 const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
 
@@ -322,144 +317,6 @@ function stationLine(s: StationNow, route?: RouteResult | null) {
   return s.latest ? `막차 ${clock(s.latest.t)}${s.latest.left <= 300 ? ` · ${leftLabel(s.latest.left)} 남음` : ` ${s.latest.dest}행`}` : "오늘 막차 끝";
 }
 
-const DEST_KEY = "gatchi-late-recent-dest";
-function recentDest(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(DEST_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string" && allStations[x]) : [];
-  } catch {
-    return [];
-  }
-}
-function saveDest(d: string) {
-  try {
-    localStorage.setItem(DEST_KEY, JSON.stringify([d, ...recentDest().filter((x) => x !== d)].slice(0, 3)));
-  } catch {
-    /* 저장 못 해도 됨 */
-  }
-}
-const STN_ITEMS = stationNames.map((name) => ({ name, cat: allStations[name].join("·") }));
-
-/** 목적지 입력 — 역 이름(초성도 됨) 자동완성 + 최근 3곳 */
-function DestPicker({ value, onPick }: { value: string; onPick: (d: string) => void }) {
-  const [q, setQ] = useState(value);
-  const [open, setOpen] = useState(false);
-  useEffect(() => setQ(value), [value]);
-  const hits = q.trim() && q !== value ? search(q.replace(/역$/, ""), STN_ITEMS, 6) : [];
-  const recents = recentDest().filter((d) => d !== value);
-  const choose = (d: string) => {
-    setQ(d);
-    setOpen(false);
-    onPick(d);
-  };
-  return (
-    <div className="relative">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (hits[0]) choose(hits[0].name);
-        }}
-        className="relative"
-      >
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder="어디로 가세요? 역 이름 — 예: 연신내, 여의도"
-          aria-label="목적지 역 (초성도 돼요)"
-          autoComplete="off"
-          className="h-12 rounded-full bg-secondary pr-12 pl-12 text-base"
-        />
-        {q && (
-          <Button type="button" variant="ghost" size="icon" className="absolute top-1/2 right-0.5 -translate-y-1/2" onClick={() => choose("")} aria-label="목적지 지우기">
-            <X className="size-4" aria-hidden />
-          </Button>
-        )}
-      </form>
-      {open && hits.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-2xl border border-border bg-popover p-1 shadow-xl" role="listbox" aria-label="역 고르기">
-          {hits.map((h) => (
-            <li key={h.name}>
-              <button type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(h.name)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left hover:bg-accent">
-                <span className="font-medium">{h.name}역</span>
-                <span className="ml-auto flex gap-1">
-                  {allStations[h.name].slice(0, 3).map((l) => (
-                    <span key={l} className="rounded-md px-1.5 text-[11px] font-bold text-white" style={{ background: LINE_COLOR[l] ?? "#777" }}>{l}</span>
-                  ))}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!q && recents.length > 0 && (
-        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          최근
-          {recents.map((d) => (
-            <button key={d} type="button" onClick={() => choose(d)} className="press min-h-8 rounded-full border border-border px-3 font-medium text-foreground">{d}</button>
-          ))}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** 목적지까지 — 가장 늦게 탈 수 있는 역·열차, 나서야 할 시각 */
-function RouteBox({ route }: { route: RouteResult }) {
-  const [best, ...rest] = route.routes;
-  if (!best)
-    return (
-      <div className="mt-3 rounded-2xl bg-secondary p-4 text-sm">
-        <p>
-          <b>{route.dest}역</b>은 {route.lines.join("·")}이라 근처 역(3·5호선)에서 갈아타야 해요.
-        </p>
-        <p className="mt-1 text-muted-foreground">아래 시간표를 보고 길찾기로 확인해 주세요.</p>
-        <NaverLink query={`${route.dest}역`} label="네이버 지도" className="mt-1" />
-      </div>
-    );
-  if (best.train.left < 0)
-    return (
-      <div className="mt-3 rounded-2xl bg-secondary p-4 text-sm">
-        <p><b>오늘 {route.dest}까지 가는 막차는 끝났어요</b> — 심야버스·택시를 이용하세요.</p>
-        <NaverLink query={`${route.dest}역`} label="네이버 지도" className="mt-1" />
-      </div>
-    );
-  const leave = plusMin(best.train.t, -(best.from.walk + SPARE_MIN));
-  return (
-    <div className="mt-3 rounded-2xl border border-lit/50 bg-lit-soft/40 p-4" aria-live="polite">
-      <p className="text-xs font-semibold text-lit">{route.dest}까지 — 가게에서 가장 늦게 나서도 되는 길</p>
-      <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-lg font-bold">
-        <span className="rounded-md px-1.5 text-[11px] font-bold text-white" style={{ background: LINE_COLOR[best.from.st.line] }}>{best.from.st.line}</span>
-        {best.from.st.name}역 <span className="text-lit tabular-nums">{clock(best.train.t)}</span> {best.train.dest}행
-      </p>
-      <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
-        {best.stops}정거장 · 약 {best.ride}분 · 도착 약 {plusMin(best.train.t, best.ride)}
-      </p>
-      <p className="mt-2 text-[15px]">
-        {best.leaveIn >= 0 ? (
-          <>가게에서 <b className="tabular-nums">{leave}</b>엔 나서세요 <span className="text-muted-foreground">· 걸어서 {best.from.walk}분 + 여유 {SPARE_MIN}분{best.leaveIn <= 120 && ` · ${leftLabel(best.leaveIn)} 남음`}</span></>
-        ) : (
-          <><b>지금 바로 나서야 해요</b> <span className="text-muted-foreground">· 걸어서 {best.from.walk}분</span></>
-        )}
-      </p>
-      {rest.length > 0 && (
-        <ul className="mt-2 grid gap-0.5 text-sm text-muted-foreground">
-          {rest.map((r) => (
-            <li key={r.from.st.id} className={cn("tabular-nums", r.train.left < 0 && "line-through")}>
-              또는 {r.from.st.name}역 {clock(r.train.t)} {r.train.dest}행 · 걸어서 {r.from.walk}분
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 type ShowKey = POI["kind"] | "shops";
 const SHOW: { key: ShowKey; label: string; dot: string }[] = [
   { key: "shops", label: "같이 늦게 가게", dot: "bg-lit" },
@@ -469,27 +326,25 @@ const SHOW: { key: ShowKey; label: string; dot: string }[] = [
 ];
 
 // ── 탭 2. 막차 — 목적지까지 막차와 나설 시각, 가까운 역 시간표 ─────────────────────
-function TrainTab({ trip, onDest, seeIn3D }: { trip: Trip; onDest: (d: string) => void; seeIn3D: (id: string) => void }) {
-  return (
-<HomeWay st={trip.st} on={trip.stOn} see={seeIn3D} dest={trip.dest} route={trip.route} onDest={onDest} />
-  );
+function TrainTab({ trip, where, alley, onDest, seeIn3D }: { trip: Trip; where: string; alley: boolean; onDest: (d: string) => void; seeIn3D: (id: string) => void }) {
+  return <HomeWay st={trip.st} on={trip.stOn} see={alley ? seeIn3D : undefined} where={where} dest={trip.dest} route={trip.route} onDest={onDest} />;
 }
 
 /** 집에 가는 길 — 가까운 역의 방향별 막차 (행선지마다 마지막 열차). see: 그 역 표지판을 켜고 3D로 */
-function HomeWay({ st, on, see, dest, route, onDest }: { st: StationNow[]; on: Set<string>; see: (id: string) => void; dest: string; route: RouteResult | null; onDest: (d: string) => void }) {
+function HomeWay({ st, on, see, where, dest, route, onDest }: { st: StationNow[]; on: Set<string>; see?: (id: string) => void; where: string; dest: string; route: RouteResult | null; onDest: (d: string) => void }) {
   const best = lastBest(st);
   return (
     <section aria-labelledby="h-home" className="scroll-mt-36 rounded-3xl border border-border bg-card p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="h-home" className="flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl"><TrainFront className="size-5 text-lit" aria-hidden /> 집에 가는 막차</h2>
-          <p className="mt-1 text-[15px] text-muted-foreground">목적지를 넣으면 어느 역에서 몇 시에 나서면 되는지 알려 드려요.</p>
+          <p className="mt-1 text-[15px] text-muted-foreground">집 근처 역을 정해 두면 {where}에서 몇 시에 어느 역으로 나서면 되는지 알려 드려요.</p>
         </div>
         <span className="text-xs text-muted-foreground">{transitSource.split(" · ")[0]}</span>
       </div>
       <DestPicker value={dest} onPick={onDest} />
       {route && <RouteBox route={route} />}
-      <p className="mt-4 mb-2 text-xs font-semibold text-muted-foreground">역별 시간표</p>
+      <p className="mt-4 mb-2 text-xs font-semibold text-muted-foreground">{where} 근처 역 시간표</p>
       {!route && best ? (
         <p className="mb-3 text-[15px]">
           가장 늦게 타는 막차 <b className="text-lit tabular-nums">{clock(best.latest!.t)}</b> — {best.st.name}역 {best.latest!.dest}행
@@ -506,6 +361,7 @@ function HomeWay({ st, on, see, dest, route, onDest }: { st: StationNow[]; on: S
               {s.st.name}역
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">걸어서 {s.walk}분</span>
             </p>
+            {see && (
             <button
               type="button"
               onClick={() => see(s.st.id)}
@@ -513,6 +369,7 @@ function HomeWay({ st, on, see, dest, route, onDest }: { st: StationNow[]; on: S
             >
               <Box className="size-3.5" aria-hidden /> 3D 골목에서 보기{on.has(s.st.id) && <span className="sr-only"> (표시 중)</span>}
             </button>
+            )}
             {s.dirs.map((d) => (
               <p key={d.name} className="mt-1.5 text-sm leading-snug">
                 <span className="text-muted-foreground">{d.name}</span>{" "}
@@ -526,7 +383,7 @@ function HomeWay({ st, on, see, dest, route, onDest }: { st: StationNow[]; on: S
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">행선지마다 마지막 열차 · 평일·토·휴일 시간표 (공휴일은 반영 안 됨) · 이동 시간은 역당 약 2분으로 어림, 갈아타는 길은 아직 안 찾아요</p>
+      <p className="mt-2 text-xs text-muted-foreground">행선지마다 마지막 열차 · 평일·토·휴일 시간표 (공휴일은 반영 안 됨) · 이동 시간은 역당 약 2분·갈아타기 4분으로 어림 · 한 번 갈아타는 길까지 찾아요</p>
     </section>
   );
 }
@@ -608,65 +465,7 @@ function NearMeBar({ geo, className }: { geo: Geo; className?: string }) {
   );
 }
 
-const pickHot = (code: string) => {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([code, ...recent().filter((c) => c !== code)].slice(0, 3)));
-  } catch {
-    /* 저장 못 해도 됨 */
-  }
-};
-
-/** 오늘 밤 탭 — 내 근처 추천: 골목까지 거리 + 가까운 핫플 · 오늘 저녁 행사 · 밤에도 열린 야경 */
-function NearMe({ go, events }: { go: (t: TabId) => void; events: CityEvent[] }) {
-  const geo = useGeo();
-  const me = myCenter(geo);
-  const rec = useMemo(() => (me ? recommend(me, events) : null), [me, events]);
-  if (!me || !rec)
-    return (
-      <section aria-labelledby="h-nearme" className="rounded-3xl border border-border bg-card p-5">
-        <h2 id="h-nearme" className="flex items-center gap-2 font-semibold"><LocateFixed className="size-4 text-muted-foreground" aria-hidden /> 내 근처 오늘 밤</h2>
-        <p className="mt-1 text-sm text-muted-foreground">가까운 핫플·오늘 행사·야경과 삼청동 골목까지 거리를 알려 드려요.</p>
-        <NearMeBar geo={geo} className="mt-2" />
-      </section>
-    );
-  const toAlley = meters(me, alleyCenter);
-  return (
-    <section aria-labelledby="h-nearme" className="rounded-3xl border border-border bg-card p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="h-nearme" className="flex items-center gap-2 font-semibold"><LocateFixed className="size-4 text-lit" aria-hidden /> 내 근처 오늘 밤</h2>
-        <Button variant="ghost" size="sm" className="h-9 rounded-full text-muted-foreground" onClick={forget}>끄기</Button>
-      </div>
-      <p className="mt-1 text-sm">
-        삼청동 골목까지 <b className="tabular-nums">{toAlley < 300 ? "바로 여기" : howFar(toAlley)}</b>
-        {toAlley >= 300 && <NaverLink query="삼청동 삼청로" label="길찾기" className="ml-2 inline-flex" />}
-      </p>
-      <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
-        {rec.hot && (
-          <NearRow k="핫플" title={rec.hot.item.name} sub={`${rec.hot.item.cat} · ${howFar(rec.hot.m)}`} onClick={() => { pickHot(rec.hot!.item.code); go("hot"); }} />
-        )}
-        {rec.event && (
-          <NearRow k={rec.event.item.festival ? "축제" : "오늘 행사"} title={rec.event.item.title} sub={`${rec.event.item.place} · ${howFar(rec.event.m)}`} href={rec.event.item.url} />
-        )}
-        {rec.night && (
-          <NearRow k="야경" title={rec.night.item.name} sub={`${rec.night.item.hours.slice(0, 20)} · ${howFar(rec.night.m)}`} onClick={() => go("night")} />
-        )}
-      </ul>
-    </section>
-  );
-}
-
-function recommend(me: LatLon, events: CityEvent[]) {
-  const hot = hotspots
-    .filter((h) => typeof h.lat === "number" && typeof h.lon === "number")
-    .map((h) => ({ item: h, m: meters(me, { lat: h.lat!, lon: h.lon! }) }))
-    .sort((a, b) => a.m - b.m)[0];
-  const ev = nearbyEvents(events, me, 5000);
-  const event = ev.find((x) => isEvening(x.item) || x.item.festival) ?? ev[0];
-  const night = nearbySpots(me, 8000).find((x) => lateSpot(x.item));
-  return { hot, event, night };
-}
-
-function NearRow({ k, title, sub, href, onClick }: { k: string; title: string; sub: string; href?: string; onClick?: () => void }) {
+export function NearRow({ k, title, sub, href, onClick }: { k: string; title: string; sub: string; href?: string; onClick?: () => void }) {
   const inner = (
     <>
       <span className="w-14 shrink-0 text-xs font-semibold text-muted-foreground">{k}</span>
@@ -785,7 +584,7 @@ function recent(): string[] {
   }
 }
 
-function AreaCard({ code }: { code: string | null }) {
+export function AreaCard({ code }: { code: string | null }) {
   const { data, loading, error } = useArea(code);
   const spot = hotspots.find((h) => h.code === code);
   if (!code) return <Empty pose="map" title="장소를 골라 주세요" />;

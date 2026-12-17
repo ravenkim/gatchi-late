@@ -1,9 +1,8 @@
 // 앱 틀 — 위: 역할 메뉴(PC) + 기능 탭 줄(모든 폭) / 모바일 아래: 역할 탭 바. 방 코드·연결 상태·소개·색상 셋은 오른쪽 위
 // 메뉴 지도는 ./nav.ts 한 곳 — docs/screens.md §2
-import { ChevronDown, Presentation, WifiOff } from "lucide-react";
+import { ChevronDown, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { demo } from "@/store";
 import { href, useSync } from "@/sync";
@@ -24,6 +23,8 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
   const sync = useSync();
   const offline = room && (sync.status === "offline" || sync.status === "nostore");
   const role = roleOf(path);
+  // 일반 사용자는 자기 화면만 쓰므로 모바일 아래 역할 바를 두지 않는다(다른 역할은 로고 → 대문)
+  const roleBar = role?.key !== "guest";
   const cur = tabOf(path, tab);
   return (
     <div className="flex min-h-dvh flex-col">
@@ -67,9 +68,6 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
                 방 {room}
               </Badge>
             )}
-            <Button asChild variant="ghost" size="icon" aria-label="서비스 소개 — 발표 슬라이드">
-              <a href="#/about"><Presentation className="size-5" aria-hidden /></a>
-            </Button>
             <ThemePicker />
           </div>
         </div>
@@ -105,7 +103,7 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
       <div id="main" className="flex-1">{children}</div>
 
       {!bare && (
-        <footer className="mx-auto w-full max-w-6xl px-4 pt-10 pb-28 text-xs leading-relaxed text-muted-foreground md:px-6 md:pb-10">
+        <footer className={cn("mx-auto w-full max-w-6xl px-4 pt-10 text-xs leading-relaxed text-muted-foreground md:px-6 md:pb-10", roleBar ? "pb-28" : "pb-[calc(2.5rem+env(safe-area-inset-bottom))]")}>
           <details className="group">
             <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
               <span>데모 — 약속은 실제 가게가 한 것이 아니에요</span>
@@ -113,8 +111,6 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
               <span className="inline-flex items-center gap-1 font-semibold text-foreground/80 underline-offset-4 group-hover:underline">
                 데이터 출처 <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden />
               </span>
-              <span aria-hidden>·</span>
-              <a className="underline underline-offset-4 hover:text-foreground" href="#/about">서비스 소개</a>
             </summary>
             <p className="mt-1">가게 위치·업종만 인허가 데이터에서 가져왔어요.</p>
             <p className="mt-1">{demo.meta.sources.join(" · ")} · 공공누리</p>
@@ -122,7 +118,8 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
         </footer>
       )}
 
-      {/* 모바일 아래 탭 바 — 역할 셋 */}
+      {/* 모바일 아래 탭 바 — 역할 셋 (일반 사용자 화면에서는 없음) */}
+      {roleBar && (
       <nav aria-label="누가 쓰나" className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         <ul className="grid grid-cols-3">
           {ROLES.map((r) => {
@@ -144,6 +141,7 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
           })}
         </ul>
       </nav>
+      )}
     </div>
   );
 }

@@ -9,12 +9,12 @@
 
 | 데이터 | ID / API | 받는 방법 | 어디에 | 주기 |
 |---|---|---|---|---|
-| 상권분석서비스 추정매출·점포·길단위인구·영역 | OA-15572 외, `VwsmTrdarSelngQq` `VwsmTrdarStorQq` `VwsmTrdarFlpopQq` `TbgisTrdarRelm` | `bash data/scripts/fetch.sh` → `data/scripts/analyze.py` → `npm run data` | 손익 기준값, 닫히는 골목, 늦게까지 순위 | 분기 (2026년 2분기) |
+| 상권분석서비스 추정매출·점포·길단위인구·영역 | OA-15572 외, `VwsmTrdarSelngQq` `VwsmTrdarStorQq` `VwsmTrdarFlpopQq` `TbgisTrdarRelm` | `bash data/scripts/fetch.sh` → `data/scripts/analyze.py` → `npm run data` (영역의 중심 좌표 XCNTS/YDNTS는 EPSG:5181 → WGS84로 바꿔 상권마다 `lat`·`lon`) | 손익 기준값, 닫히는 골목, 늦게까지 순위, 일반 사용자 '지역 추천'의 근처 상권 | 분기 (2026년 2분기) |
 | 일반·휴게음식점 인허가 (종로구) | LOCALDATA_072404_JN, LOCALDATA_072405_JN | 파일 → `scripts/build-data.mjs` | 삼청동 가게 83곳 위치·업종 (좌표 EPSG:5174) | 빌드 |
 | 실시간 도시데이터 | OA-21285 `citydata` | 서버 `/api/live` (5분 캐시), 장애 대비 스냅샷 `npm run live:snapshot` | 오늘 밤 인구 예보, 핫플 121곳 혼잡·결제·기온 | 5분 |
 | 서울시 주요 121장소 영역 | OA-21285 첨부 shapefile | `npm run hotspots` | 핫플 목록·분류·좌표 | 빌드 |
 | 문화행사 정보 | OA-15486 `culturalEventInfo` | 서버 `/api/events` (30분 캐시), 스냅샷 `npm run events:snapshot` | 오늘 축제, 핫플 근처 행사, 사장님 "오늘 밤 근처에서"(골목 1.5km 안·그날 요일 기준 19시 이후까지 하는 행사 먼저), 손님 야경 코스 | 30분 |
-| 지하철 막차 (서울교통공사) | OA-15492 계열 `SearchLastTrainTimeByIDService` (역·요일·상하행별 행선지·출발 시각) | `npm run lasttrain` → `src/data/last-train.json` (안국·경복궁 3호선, 광화문 5호선 — 행선지마다 마지막 열차) | 손님 3D 역 표지판 '막차 00:56', '집에 가는 길' 방향별 막차·남은 시간 | 빌드 (2026-12-16) |
+| 지하철 막차 (서울교통공사) | OA-15492 계열 `SearchLastTrainTimeByIDService` (역·요일·상하행별 행선지·출발 시각) | `npm run lasttrain` → `src/data/last-train.json` (2~9호선 355역 — 행선지마다 마지막 열차. 1호선·코레일·민자선은 API 자료 없음) · 역 위치 `subwayStationMaster` · 노선 순서 `SearchSTNBySubwayLineInfo` | 일반 사용자 3D 역 표지판, 상권 지도 역 이름표, '집에 가는 막차'(한 번 갈아타기까지) | 빌드 (2026-12-17) |
 | 역 위치 (역사마스터) | `subwayStationMaster` | 같은 스크립트 | 역 좌표 → 3D 표지판 방향·거리, 걸어서 몇 분 | 빌드 |
 | 지하철역 정보 (노선별 역 순서) | `SearchSTNBySubwayLineInfo` (역명·노선·외부코드 FR_CODE) | 같은 스크립트 → `last-train.json`의 `lines`(3·5호선 역 순서, 5호선은 하남검단산·마천 두 갈래), `allStations`(서울 지하철역 이름 → 노선) | 손님 '집에 가는 길' 목적지 입력 — 그 역까지 가는 마지막 열차(행선지가 목적지와 같거나 더 먼 열차)·가게에서 나설 시각, 다른 노선이면 '갈아타야 해요' 안내 | 빌드 (2026-12-16) |
 | 야경명소 정보 | OA-22579 `viewNightSpot` | `npm run night` → `src/data/night-spots.json` (51곳, 설명은 HTML을 벗겨 앞 두 문장만) | 손님 "야경" 탭(골목에서 가까운 순·밤에도 열린 곳), 오늘 밤 코스, 사장님 "오늘 밤 근처에서"(2km 안 밤에도 열린 곳) | 빌드 (2026-12-16) |

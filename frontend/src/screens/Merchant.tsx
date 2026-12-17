@@ -39,7 +39,7 @@ function Waiting() {
   const sync = useSync();
   const [title, body] =
     sync.status === "missing" ? ["방이 없거나 만료됐어요", "발표 화면의 QR을 다시 찍어 주세요."]
-    : sync.status === "full" ? ["가게가 다 찼어요", "손님 화면에서 골목이 켜지는 걸 봐 주세요."]
+    : sync.status === "full" ? ["가게가 다 찼어요", "일반 사용자 화면에서 골목이 켜지는 걸 봐 주세요."]
     : sync.status === "offline" || sync.status === "nostore" ? ["연결하지 못했어요", "잠시 뒤 다시 시도해요."]
     : ["가게를 배정받는 중…", null];
   return (
@@ -49,7 +49,7 @@ function Waiting() {
         {(sync.status === "full" || sync.status === "missing") && (
           <div className="mt-4">
             <Button asChild variant="outline">
-              <a href={href("/tonight", sync.status === "full" ? sync.room : null)}>손님 화면</a>
+              <a href={href("/tonight", sync.status === "full" ? sync.room : null)}>일반 사용자 화면</a>
             </Button>
           </div>
         )}
@@ -298,10 +298,10 @@ function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
               <MoonStar className="size-5 shrink-0 text-lit" aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">골목에 불이 켜졌어요</span>
-                <span className="block text-sm text-muted-foreground">손님 화면에서 우리 가게가 이렇게 보여요</span>
+                <span className="block text-sm text-muted-foreground">일반 사용자 화면에서 우리 가게가 이렇게 보여요</span>
               </span>
               <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-                손님 화면 <ArrowRight className="size-4" aria-hidden />
+                일반 사용자 화면 <ArrowRight className="size-4" aria-hidden />
               </span>
             </a>
           )}
@@ -403,7 +403,7 @@ function NearbyPanel({ near, until, full = false }: { near: Nearby; until: numbe
           </li>
         ))}
       </ul>
-      {near.events.length > (full ? 12 : 3) && <p className="mt-2 text-xs text-muted-foreground">외 행사 {near.events.length - (full ? 12 : 3)}개 · 손님 화면 &lsquo;축제&rsquo;·&lsquo;야경&rsquo; 탭에서 같이 보여요</p>}
+      {near.events.length > (full ? 12 : 3) && <p className="mt-2 text-xs text-muted-foreground">외 행사 {near.events.length - (full ? 12 : 3)}개 · 일반 사용자 화면 &lsquo;축제&rsquo;·&lsquo;야경&rsquo; 탭에서 같이 보여요</p>}
     </Panel>
   );
 }

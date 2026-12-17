@@ -28,23 +28,33 @@ const ME_KEY = "gatchi-late-me"; // 로컬 모드에서 사장님이 고른 '내
 export const seedPledges: RoomPledge[] = demo.pledges.map((p, i) => ({ shop: p.shop, tiers: [{ until: p.until, minShops: p.minShops }], by: "seed", at: i }));
 
 // ── 주소 ───────────────────────────────────────────────────────────────
-export type Route = { path: string; room: string | null; tab: string | null };
+export type Route = { path: string; room: string | null; tab: string | null; area: string | null; spot: string | null };
+/** 일반 사용자 흐름의 지역 — 핫플 코드(POI066) · my(내 위치) · samcheong(같이 늦게 골목) */
+export const AREA_RE = /^(POI\d{3}|my|samcheong)$/;
+/** 상권 코드 (서울시 상권분석서비스 TRDAR_CD) */
+export const SPOT_RE = /^\d{6,8}$/;
 export function parseHash(hash: string): Route {
   const h = hash.replace(/^#/, "") || "/";
   const [path, q = ""] = h.split("?");
   const sp = new URLSearchParams(q);
   const room = sp.get("room");
   const tab = sp.get("tab");
+  const area = sp.get("area");
+  const spot = sp.get("spot");
   return {
     path: path || "/",
     room: room && /^[A-HJ-NP-Z2-9]{4}$/.test(room.toUpperCase()) ? room.toUpperCase() : null,
     tab: tab && /^[a-z]{2,10}$/.test(tab) ? tab : null,
+    area: area && AREA_RE.test(area) ? area : null,
+    spot: spot && SPOT_RE.test(spot) ? spot : null,
   };
 }
-/** 화면 주소 — 기능 탭(tab)과 방(room)을 붙인다. #/tonight?tab=train&room=K7QX */
-export function href(path: string, room: string | null, tab?: string | null): string {
+/** 화면 주소 — 기능 탭(tab)과 방(room), 일반 사용자 흐름의 지역·상권을 붙인다. #/tonight?area=POI066&spot=3110055 */
+export function href(path: string, room: string | null, tab?: string | null, where?: { area?: string | null; spot?: string | null }): string {
   const q = new URLSearchParams();
   if (tab) q.set("tab", tab);
+  if (where?.area) q.set("area", where.area);
+  if (where?.spot) q.set("spot", where.spot);
   if (room) q.set("room", room);
   const s = q.toString();
   return `#${path}${s ? `?${s}` : ""}`;

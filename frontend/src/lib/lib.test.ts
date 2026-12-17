@@ -154,20 +154,82 @@ describe("transit — 근처 역 막차", async () => {
     expect(an.train.dest).toBe("구파발");
     expect(an.train.t).toBe("24:40");
     expect(an.stops).toBe(7);
-    expect(r.routes.some((x) => x.from.st.line === "5호선")).toBe(false);
+    // 5호선 역(광화문·종로3가)에서는 한 번 갈아타는 길 (연신내는 3·6호선)
+    const l5 = r.routes.filter((x) => x.from.st.line === "5호선");
+    expect(l5.length).toBeGreaterThan(0);
+    expect(l5.every((x) => x.via && ["3호선", "6호선"].includes(x.via.line))).toBe(true);
+    // 환승역은 같은 역의 다른 노선도 출발역 (종로3가 3호선)
+    expect(r.routes.some((x) => x.from.st.name === "종로3가" && x.from.st.line === "3호선" && !x.via)).toBe(true);
     // 늦게 나서도 되는 길부터 (안국 00:40 − 걸어서 20분 > 경복궁 00:42 − 25분)
     expect(r.routes[0].from.st.name).toBe("안국");
     expect(r.routes.every((x, i, a) => !i || a[i - 1].leaveIn >= x.leaveIn)).toBe(true);
     // 5호선 갈래: 마천 지선(둔촌동)은 마천행만, 하남 쪽(길동)은 마천행으로 못 간다
-    expect(routeTo("둔촌동", at("22:00"))!.routes[0].train.dest).toBe("마천");
-    const gd = routeTo("길동", at("22:00"))!.routes[0];
-    expect(gd.from.st.name).toBe("광화문");
-    expect(gd.train.dest).not.toBe("마천");
-    // 다른 노선은 경로 없음 + 노선 안내, 모르는 역은 null
+    const direct = (d: string) => routeTo(d, at("22:00"))!.routes.find((x) => !x.via && x.from.st.line === "5호선")!;
+    expect(direct("둔촌동").train.dest).toBe("마천");
+    expect(direct("길동").train.dest).not.toBe("마천");
+    // 다른 노선은 한 번 갈아타서 (안국 3호선 → 2호선)
     const gn = routeTo("강남", at("22:00"))!;
-    expect(gn.routes).toHaveLength(0);
     expect(gn.lines).toContain("2호선");
+    expect(gn.routes[0].via?.line).toBe("2호선");
+    expect(gn.routes[0].stops).toBeGreaterThan(5);
     expect(routeTo("없는역이름", at("22:00"))).toBeNull();
     expect(plusMin("24:40", 25)).toBe("01:05");
+  });
+});
+
+describe("transit — 서울 전체 역 · 순환선 · 기준점", async () => {
+  const { routeTo, stationsNow, stationByName } = await import("./transit");
+  const at = (hhmm: string, day = "2026-12-16") => Date.parse(`${day}T${hhmm}:00+09:00`);
+  const hongdae = { lat: 37.5571, lon: 126.9245 };
+  it("기준점 근처 역만, 가까운 순", () => {
+    const near = stationsNow(at("22:00"), hongdae);
+    expect(near[0].st.name).toBe("홍대입구");
+    expect(near.every((x, i, a) => x.m <= 1700 && (!i || a[i - 1].m <= x.m))).toBe(true);
+    expect(stationByName("강남", "2호선")?.line).toBe("2호선");
+  });
+  it("2호선 순환 — 홍대입구에서 강남까지 같은 노선으로", () => {
+    const near = stationsNow(at("22:00"), hongdae);
+    const r = routeTo("강남", at("22:00"), near)!;
+    const d = r.routes.find((x) => x.from.st.name === "홍대입구" && !x.via)!;
+    expect(d).toBeTruthy();
+    // 상행(내선)·하행(외선) 중 더 늦은 열차, 한 바퀴보다 짧게
+    expect(d.stops).toBeGreaterThan(0);
+    expect(d.stops).toBeLessThan(43);
+  });
+});
+
+describe("오늘 밤 흐름 — 지역·추천", async () => {
+  const { areaOf, recommend, nearbyLate, SAMCHEONG, SAMCHEONG_CD, spots } = await import("./area");
+  it("주소의 area → 지역 (my는 위치가 있어야)", () => {
+    expect(areaOf("samcheong")).toBe(SAMCHEONG);
+    expect(areaOf("my")).toBeNull();
+    expect(areaOf("my", { lat: 37.55, lon: 126.92 })?.kind).toBe("my");
+    expect(areaOf("POI066")?.code).toBe("POI066");
+    expect(areaOf("POI999")).toBeNull();
+  });
+  it("상권 480곳 모두 서울 안 좌표 · 삼청동 상권이 있다", () => {
+    expect(spots.length).toBe(demo.seoul.rows.length);
+    expect(spots.every((s) => s.lat > 37.4 && s.lat < 37.72 && s.lon > 126.75 && s.lon < 127.2)).toBe(true);
+    expect(SAMCHEONG_CD).not.toBeNull();
+  });
+  it("늦게까지 붐비는 상권 — 반경 안, 닫히는 골목은 뒤로, 밤 매출 많이 남는 순", () => {
+    const late = nearbyLate(SAMCHEONG.center);
+    expect(late.every((x) => x.m <= 1500)).toBe(true);
+    const open = late.filter((x) => !x.item.closed);
+    expect(late.slice(0, open.length).every((x) => !x.item.closed)).toBe(true);
+    expect(open.every((x, i, a) => !i || a[i - 1].item.salesRet >= x.item.salesRet)).toBe(true);
+    const rec = recommend(SAMCHEONG, []);
+    expect(rec.events).toHaveLength(0);
+    expect(rec.late.length).toBeLessThanOrEqual(5);
+    expect(rec.night.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("집 — 이 기기에만", async () => {
+  const { setHome, homeNow } = await import("./home");
+  it("아는 역만 집으로 ('역'은 떼고)", () => {
+    expect(setHome("없는역")).toBe(false);
+    expect(setHome("연신내역")).toBe(true);
+    expect(homeNow().home).toBe("연신내");
   });
 });

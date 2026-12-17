@@ -46,7 +46,7 @@ const POSES: [Pose, string, string][] = [
   ["wave", "손 흔들기", "대문 · 참여 화면"],
   ["think", "동전 안고 고민", "사장님 — 모이는 중"],
   ["cheer", "두 팔 들고 환호", "약속 성립 · 발표 화면"],
-  ["map", "지도 펼쳐 보기", "손님 — 검색 결과 없음"],
+  ["map", "지도 펼쳐 보기", "일반 사용자 — 검색 결과 없음"],
   ["watch", "망원경으로 보기", "서울시 3D 관제"],
   ["sleep", "불빛 안고 졸기", "빈 화면 · 오프라인"],
 ];
@@ -95,7 +95,7 @@ function slides(origin: string): Slide[] {
             <Arrow />
             <Box2 className="flex-1" icon={<Radar />} title="조건이 채워지면 성립">안 채워지면 평소대로 — 손해 없음</Box2>
             <Arrow />
-            <Box2 className="flex-1 border-lit glow-lit" icon={<MoonStar />} title="손님에게 켜진 골목만">오늘 밤 갈 곳이 생긴다</Box2>
+            <Box2 className="flex-1 border-lit glow-lit" icon={<MoonStar />} title="일반 사용자에게 켜진 골목만">오늘 밤 갈 곳이 생긴다</Box2>
           </div>
           <p className="text-[32px] text-muted-foreground">먼저 여는 사람이 손해 보지 않으니, 누구나 누를 수 있다.</p>
         </div>
@@ -139,10 +139,10 @@ function slides(origin: string): Slide[] {
       title: "세 사용자",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="사용자">사장님·손님·서울시가 한 골목을 함께 켭니다</Title>
+          <Title kicker="사용자">사장님·일반 사용자·서울시가 한 골목을 함께 켭니다</Title>
           <div className="grid grid-cols-3 gap-8">
             <Box2 icon={<Store />} title="사장님">약속하기 · 근처 행사 · 우리 골목 · 계산 근거 · 내 가게</Box2>
-            <Box2 icon={<MoonStar />} title="손님">오늘 밤 3D · 막차 · 핫플 · 축제 · 야경</Box2>
+            <Box2 icon={<MoonStar />} title="일반 사용자">집 → 지역 → 추천 → 지도 → 막차</Box2>
             <Box2 icon={<Landmark />} title="서울시">닫히는 골목 · 3D 관제(디지털 트윈)</Box2>
           </div>
           <p className="text-[28px] text-muted-foreground">모바일·폴드폰·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
@@ -160,12 +160,12 @@ function slides(origin: string): Slide[] {
               <tr><th className="pb-4 font-medium">데이터</th><th className="pb-4 font-medium">어디에</th><th className="pb-4 font-medium">주기</th></tr>
             </thead>
             <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-4">
-              <tr><td className="font-semibold">상권분석서비스 추정매출·점포·길단위인구</td><td>손익 기준값 · 닫히는 골목 · 늦게까지 순위</td><td className="text-muted-foreground">분기</td></tr>
+              <tr><td className="font-semibold">상권분석서비스 추정매출·점포·인구·영역</td><td>손익 기준값 · 닫히는 골목 · 지역 추천 상권</td><td className="text-muted-foreground">분기</td></tr>
               <tr><td className="font-semibold">일반·휴게음식점 인허가 (종로구)</td><td>삼청동 가게 {A.shops.length}곳 위치·업종</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
               <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 사장님 &lsquo;근처 행사라 늦게 열 이유&rsquo;</td><td className="text-muted-foreground">30분</td></tr>
-              <tr><td className="font-semibold">야경명소 정보 (51곳)</td><td>손님 야경 탭 · 야경→행사→골목 코스</td><td className="text-muted-foreground">빌드</td></tr>
-              <tr><td className="font-semibold">지하철 막차 · 역사마스터 · 역 정보</td><td>손님 3D 역 표지판 · 목적지까지 막차·나설 시각</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold">야경명소 정보 (51곳)</td><td>일반 사용자 야경 탭 · 야경→행사→골목 코스</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold">지하철 막차(2~9호선 355역) · 역사마스터 · 역 정보</td><td>집 방향 막차·나설 시각 (한 번 갈아타기까지)</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold">생활인구 (250m)</td><td>실증 KPI — 성립한 밤 vs 아닌 밤</td><td className="text-muted-foreground">실증</td></tr>
               <tr><td className="font-semibold">+ 3D·사진 데이터 4종</td><td>건물·지형·도로·장소 사진 — 다음 장</td><td className="text-muted-foreground">빌드</td></tr>
             </tbody>
@@ -221,7 +221,7 @@ function slides(origin: string): Slide[] {
         <div className="flex h-full flex-col justify-between">
           <Title kicker="구성">화면 하나, 함수 셋, 저장소 하나로 돌아갑니다</Title>
           <div className="flex items-center gap-6">
-            <Box2 className="flex-1" icon={<Smartphone />} title="웹 앱">사장님 · 손님 · 서울시 · 관제 · 발표</Box2>
+            <Box2 className="flex-1" icon={<Smartphone />} title="웹 앱">사장님 · 일반 사용자 · 서울시 · 관제 · 발표</Box2>
             <Arrow />
             <Box2 className="flex-[1.3]" icon={<Server />} title="Vercel 함수 (서울)">
               <span className="font-mono text-[26px]">/api/room</span> 약속 방<br />

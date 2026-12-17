@@ -64,7 +64,8 @@ function Loading() {
 }
 
 function App() {
-  const { path, room, tab } = useRoute();
+  const route = useRoute();
+  const { path, room, tab } = route;
   useEffect(() => {
     document.title = TITLES[path] ?? TITLES["/"];
   }, [path]);
@@ -79,7 +80,7 @@ function App() {
 
   const page =
     path === "/owner" ? <Merchant tab={tabOf(path, tab)} />
-    : path === "/tonight" ? <Tonight tab={tabOf(path, tab)} />
+    : path === "/tonight" ? <Tonight tab={tabOf(path, tab)} area={route.area} spot={route.spot} />
     : path === "/seoul" ? <Seoul />
     : path === "/join" ? <Join />
     : path === "/twin" ? (
