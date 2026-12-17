@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dot, Page, PageHead, Panel } from "@/app/bits";
+import { fairSort } from "../lib/fair";
 import { pct } from "../lib/model";
 import { demo } from "../store";
 import { useWidth } from "../ui/useWidth";
@@ -11,18 +12,32 @@ import { useWidth } from "../ui/useWidth";
 type Row = (typeof demo.seoul.rows)[number];
 const S = demo.seoul;
 const eok = (v: number) => `${Math.round(v / 1e8).toLocaleString("ko-KR")}억`;
+/** 점수대 폭 — 90점대·80점대… 같은 점수대 안에서는 기기마다 순서가 다르다 (lib/fair.ts) */
+const BAND = 10;
+const SORTS = [
+  { key: "score", label: "점수 순" },
+  { key: "missed", label: "놓친 매출 순" },
+] as const;
 
 export function Seoul() {
   const closed = useMemo(() => S.rows.filter((r) => r.closed).sort((a, b) => b.missedQ - a.missedQ), []);
-  const [selected, setSelected] = useState<string>(closed.find((r) => r.name === demo.alley.name)?.cd ?? closed[0].cd);
+  const byScore = useMemo(() => fairSort(S.rows, (r) => r.score, (r) => r.cd, BAND), []);
+  const rank = useMemo(() => new Map([...S.rows].sort((a, b) => b.score - a.score).map((r, i) => [r.cd, i + 1])), []);
+  const [sort, setSort] = useState<(typeof SORTS)[number]["key"]>("score");
+  const list = sort === "score" ? byScore : closed;
+  const [selected, setSelected] = useState<string>(S.rows.find((r) => r.name === demo.alley.name)?.cd ?? byScore[0].cd);
   const [all, setAll] = useState(false);
   const [plotRef, plotW] = useWidth<HTMLDivElement>(640);
   const sel = S.rows.find((r) => r.cd === selected)!;
-  const shown = all ? closed : closed.slice(0, 9);
+  const shown = all ? list : list.slice(0, 9);
 
   const csv = () => {
-    const head = "상권코드,상권,유형,자치구,행정동,외식점포,밤인구유지율,밤매출유지율,전환비율,놓친밤매출_분기_원";
-    const body = closed.map((r) => [r.cd, r.name, r.type, r.gu, r.dong, r.stores, r.popRet, r.salesRet, r.conv, r.missedQ].join(",")).join("\n");
+    const head = "상권코드,상권,유형,자치구,행정동,외식점포,닫히는골목,점수,점수순위,밤수요_백분위,공급부족_백분위,소비격차_백분위,밤시간당유동인구,밤인구유지율,밤매출유지율,전환비율,놓친밤매출_분기_원";
+    const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const body = [...S.rows]
+      .sort((a, b) => b.score - a.score)
+      .map((r) => [r.cd, q(r.name), r.type, r.gu, r.dong, r.stores, r.closed ? "Y" : "", r.score, rank.get(r.cd), r.parts.demand, r.parts.supply, r.parts.spend, r.nightPop, r.popRet, r.salesRet, r.conv, r.missedQ].join(","))
+      .join("\n");
     const url = URL.createObjectURL(new Blob(["﻿" + head + "\n" + body], { type: "text/csv" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `닫히는골목_${demo.meta.quarter.replace(/ /g, "")}.csv` });
     a.click();
@@ -75,16 +90,49 @@ export function Seoul() {
               <Mini k="밤에 남는 매출" v={pct(sel.salesRet)} />
               <Mini k={sel.closed ? "놓친 매출·분기" : "외식 점포"} v={sel.closed ? eok(sel.missedQ) : `${sel.stores}곳`} />
             </div>
+            <ScoreParts r={sel} rank={rank.get(sel.cd)!} />
           </div>
         </Panel>
 
-        <Panel className="lg:col-span-5" id="h-table" title="놓친 밤 매출 순" meta={all ? `${closed.length}곳` : `상위 9 / ${closed.length}`}>
+        <Panel
+          className="lg:col-span-5"
+          id="h-table"
+          title={sort === "score" ? "사람은 있는데 일찍 닫는 골목" : "놓친 밤 매출 순"}
+          meta={all ? `${list.length}곳` : `상위 9 / ${list.length}`}
+        >
+          <div className="mb-3 flex rounded-full border border-border p-0.5" role="group" aria-label="정렬">
+            {SORTS.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                aria-pressed={sort === o.key}
+                onClick={() => setSort(o.key)}
+                className={`flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold ${sort === o.key ? "bg-foreground text-background" : "text-muted-foreground"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          {sort === "score" && (
+            <p className="mb-2 text-xs text-muted-foreground wrap-text">
+              점수 = √(밤 수요 × (0.6 × 공급 부족 + 0.4 × 소비 격차)), 저녁 외식 상권 {S.dinner}곳 안 백분위. 같은 점수대({BAND}점 단위) 안에서는 기기마다 순서가 달라요 — 한 곳만 늘 위에 오지 않게.
+            </p>
+          )}
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>상권</TableHead>
-                <TableHead className="text-right">사람</TableHead>
-                <TableHead className="text-right">매출</TableHead>
+                {sort === "score" ? (
+                  <>
+                    <TableHead className="text-right">점수</TableHead>
+                    <TableHead className="text-right">전환</TableHead>
+                  </>
+                ) : (
+                  <>
+                    <TableHead className="text-right">사람</TableHead>
+                    <TableHead className="text-right">매출</TableHead>
+                  </>
+                )}
                 <TableHead className="text-right">분기</TableHead>
               </TableRow>
             </TableHeader>
@@ -99,18 +147,32 @@ export function Seoul() {
                   className="h-12 cursor-pointer aria-selected:bg-secondary"
                 >
                   <TableCell className="max-w-[180px]">
-                    <span className="block line-clamp-2 wrap-text font-medium">{short(r.name)}</span>
-                    <span className="block text-xs text-muted-foreground">{r.gu}</span>
+                    <span className="flex items-start gap-1.5">
+                      {sort === "score" && <Dot className={`mt-1.5 ${r.closed ? "bg-lit" : "bg-dot"}`} />}
+                      <span className="min-w-0">
+                        <span className="block line-clamp-2 wrap-text font-medium">{short(r.name)}</span>
+                        <span className="block text-xs text-muted-foreground">{r.gu}</span>
+                      </span>
+                    </span>
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">{pct(r.popRet)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{pct(r.salesRet)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{eok(r.missedQ)}</TableCell>
+                  {sort === "score" ? (
+                    <>
+                      <TableCell className="text-right font-semibold tabular-nums">{Math.round(r.score)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">{r.conv.toFixed(2)}</TableCell>
+                    </>
+                  ) : (
+                    <>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">{pct(r.popRet)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{pct(r.salesRet)}</TableCell>
+                    </>
+                  )}
+                  <TableCell className="text-right tabular-nums">{r.missedQ ? eok(r.missedQ) : "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
           <Button variant="outline" className="mt-3 w-full" onClick={() => setAll(!all)}>
-            {all ? "상위 9곳만" : `${closed.length}곳 모두`}
+            {all ? "상위 9곳만" : `${list.length}곳 모두`}
           </Button>
         </Panel>
       </div>
@@ -132,6 +194,35 @@ function Mini({ k, v }: { k: string; v: string }) {
     <div className="rounded-xl bg-card px-2 py-2">
       <p className="text-xs text-muted-foreground">{k}</p>
       <p className="font-semibold tabular-nums">{v}</p>
+    </div>
+  );
+}
+
+/** 고른 상권의 점수와 그 재료 세 가지 (저녁 외식 상권 안 백분위) */
+function ScoreParts({ r, rank }: { r: Row; rank: number }) {
+  const parts = [
+    { k: "밤 수요", v: r.parts.demand, hint: `밤 시간당 ${Math.round(r.nightPop).toLocaleString("ko-KR")}명` },
+    { k: "공급 부족", v: r.parts.supply, hint: `전환 ${r.conv.toFixed(2)}` },
+    { k: "소비 격차", v: r.parts.spend, hint: r.missedQ ? `분기 ${eok(r.missedQ)}원` : "중앙값 이상" },
+  ];
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span className="font-semibold">점수 <span className="text-xl tabular-nums">{r.score.toFixed(1)}</span></span>
+        <span className="text-muted-foreground tabular-nums">{S.dinner}곳 중 {rank}위</span>
+      </p>
+      <ul className="mt-2 grid gap-1.5">
+        {parts.map((p) => (
+          <li key={p.k} className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-xs">
+            <span className="text-muted-foreground">{p.k}</span>
+            <span className="h-2 overflow-hidden rounded-full bg-card" role="img" aria-label={`${p.k} 백분위 ${Math.round(p.v * 100)}`}>
+              <span className="block h-full rounded-full bg-foreground/70" style={{ width: `${Math.round(p.v * 100)}%` }} />
+            </span>
+            <span className="text-right tabular-nums">{Math.round(p.v * 100)}</span>
+            <span className="col-span-3 -mt-1 pl-[5rem] text-muted-foreground wrap-text">{p.hint}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

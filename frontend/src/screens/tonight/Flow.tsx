@@ -167,7 +167,7 @@ function HotBrowse({ events }: { events: CityEvent[] }) {
   const sync = useSync();
   const [q, setQ] = useState("");
   const [more, setMore] = useState(false);
-  const all = useMemo(() => hotList(events).sort((a, b) => b.n - a.n || a.h.name.localeCompare(b.h.name, "ko")), [events]);
+  const all = useMemo(() => hotList(events), [events]);
   const hits = q.trim() ? search(q, all.map((x) => ({ ...x.h, n: x.n })), 12).map((h) => ({ h, n: h.n })) : all.slice(0, more ? all.length : 10);
   const evening = useMemo(
     () => events.filter((e) => typeof e.lat === "number" && (isEvening(e) || e.festival)).slice(0, 6),

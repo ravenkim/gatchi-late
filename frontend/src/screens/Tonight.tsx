@@ -28,6 +28,8 @@ import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
 import { areaOf, SAMCHEONG, SAMCHEONG_CD, spotByCd } from "../lib/area";
 import { setHome, useHome } from "../lib/home";
+import { fairSort } from "../lib/fair";
+import { EAT_MIN, lastOrder, type LastOrder } from "../lib/lastOrder";
 import { AreaRecs, AreaView, FlowBar, HomeAsk, NeedLocation, PickArea } from "./tonight/Flow";
 import { DestPicker, lastBest, RouteBox } from "./tonight/train";
 import { useWidth } from "../ui/useWidth";
@@ -123,7 +125,8 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
   const live = useLive();
   const pledges = sync.pledges;
   const now = resolve(pledges);
-  const gs = groups(now);
+  // 같은 마감 시각 안의 가게 순서는 기기마다 다르게 — 늘 같은 가게가 맨 위에 오지 않게 (lib/fair.ts)
+  const gs = groups(now).map((g) => ({ ...g, shops: fairSort(g.shops, () => 0, (id) => id, 1) }));
   const [selected, setSelected] = useState<string | null>(null);
   const [mapRef, mapW] = useWidth<HTMLDivElement>(720);
   const pendingHours = [...new Set(pledges.flatMap((p) => p.tiers.map((t) => t.until)))].filter((h) => waiting(pledges, now, h).length > 0);
@@ -231,6 +234,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
             <ul className="divide-y divide-border">
               {g.shops.map((id) => {
                 const s = shopById.get(id)!;
+                const lo = lastOrder(s, g.until, home, nowMs);
                 return (
                   <li key={id} className="flex items-center gap-2">
                     <button
@@ -243,6 +247,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
                       <span className="min-w-0">
                         <span className="block line-clamp-3 wrap-text font-medium">{s.addr}</span>
                         <span className="block text-xs text-muted-foreground">{s.kind}</span>
+                        {lo && <LastOrderLine lo={lo} />}
                       </span>
                     </button>
                     <NaverLink query={`삼청동 ${s.addr} ${s.kind}`} label="" className="size-11 justify-center" />
@@ -252,6 +257,12 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
             </ul>
           </Panel>
         ))}
+        {gs.length > 0 && (
+          <p className="px-1 text-xs text-muted-foreground wrap-text">
+            마지막 주문 = {home ? `집(${home}) 가는 막차에 맞춰 가게에서 나설 시각과 가게 마감 중 이른 쪽` : "가게 마감"} − 다 먹기까지 걸리는 시간
+            (가정: {Object.entries(EAT_MIN).map(([k, v]) => `${k} ${v}분`).join(" · ")}). 역까지 걷는 거리는 가게마다 따로 계산해요.
+          </p>
+        )}
         {pendingHours.map((h) => (
           <p key={h} className="rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
             {hourLabel(h)} 대기 {waiting(pledges, now, h).length}곳 — 조건 미달이면 평소대로
@@ -264,6 +275,30 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
       </div>
 
     </div>
+  );
+}
+
+/** 가게 한 곳의 마지막 주문 추천 — 무엇 때문에 그 시각인지 함께 */
+function LastOrderLine({ lo }: { lo: LastOrder }) {
+  const past = lo.left < 0;
+  const r = lo.route;
+  return (
+    <span className="mt-0.5 block text-xs wrap-text">
+      <Clock className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" aria-hidden />
+      {past ? (
+        <span className="text-muted-foreground">마지막 주문 {lo.clock} 지남</span>
+      ) : (
+        <>
+          마지막 주문 <b className="tabular-nums">{lo.clock}</b>
+        </>
+      )}
+      <span className="text-muted-foreground">
+        {" · "}
+        {lo.by === "train" && r
+          ? `${lo.leave}엔 나서기 — ${r.from.st.name}역까지 걸어서 ${r.from.walk}분, 막차 ${clock(r.train.t)}`
+          : "가게 마감 기준"}
+      </span>
+    </span>
   );
 }
 

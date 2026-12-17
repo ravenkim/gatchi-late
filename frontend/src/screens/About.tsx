@@ -8,7 +8,7 @@ import { Mark } from "@/app/Shell";
 import { Mascot, type Pose } from "@/app/Mascot";
 import { ThemePicker } from "@/app/ThemePicker";
 import { cn } from "@/lib/utils";
-import { convAlone, conv, economy, extension, IO, pct, TAX } from "../lib/model";
+import { convAlone, conv, DISPLACEMENT, economy, extension, IO, netOf, pct, TAX } from "../lib/model";
 import { MIN_TEAMS } from "../lib/match";
 import placePhotos from "../data/place-photos.json";
 import { demo } from "../store";
@@ -187,7 +187,7 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold">AWS Terrain Tiles<br /><span className="text-[22px] font-normal text-muted-foreground">원자료 SRTM 등</span></td><td>3D 받침대 지형 경사 (삼청동 해발 43~131m · 핫플 8곳, 10m 격자)</td><td className="text-muted-foreground">공개 데이터 · 출처 표기</td></tr>
               <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 3D 도로·길 이름 · 랜드마크 · 핫플 8곳 3D 건물 11,707동(높이 일부 추정)</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors</td></tr>
               <tr><td className="font-semibold">위키백과 · 위키미디어 공용</td><td>핫플·야경명소 사진 {Object.keys(placePhotos).length}곳 (나머지는 분류 그림)</td><td className="text-muted-foreground">CC BY·BY-SA·CC0·PD·공공누리 — 사진마다 작가 표기</td></tr>
-              <tr><td className="font-semibold">한국은행 산업연관표·고용표 (2020)</td><td>경제 효과 — 생산·부가가치·일자리 유발계수 (음식점및숙박서비스)</td><td className="text-muted-foreground">공표 통계 · 출처 표기</td></tr>
+              <tr><td className="font-semibold">한국은행 산업연관표·고용표 (2020) · 대체 효과 연구</td><td>경제 효과 — 유발계수(음식점및숙박서비스), 옮겨 온 소비 비율(카드 데이터 워킹페이퍼 · 영국 HCA 지침)</td><td className="text-muted-foreground">공표 통계·논문 · 출처 표기</td></tr>
               <tr><td className="font-semibold">FLUX.1 schnell 생성</td><td>마스코트 반디 · 핫플 분류 그림 5장</td><td className="text-muted-foreground">Apache-2.0 · "실제 사진 아님" 표기</td></tr>
             </tbody>
           </table>
@@ -329,7 +329,7 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "경제 효과",
-      src: <>한국은행 2020년 기준년 산업연관표·고용표 · 부가가치세법·지방세법 (국가법령정보센터) · 서울시 상권분석서비스 {demo.meta.quarter} · 계산식 frontend/src/lib/model.ts</>,
+      src: <>한국은행 2020년 기준년 산업연관표·고용표 · 부가가치세법·지방세법 (국가법령정보센터) · Gonzalez-Navarro·이재철·이수진 워킹페이퍼 · 영국 HCA Additionality Guide(2014) · 서울시 상권분석서비스 {demo.meta.quarter} · 계산식 frontend/src/lib/model.ts</>,
       body: <Economy />,
     },
     {
@@ -514,43 +514,48 @@ function Worked() {
 /** 경제 효과 — 닫히는 골목이 놓치는 밤 매출을 되찾으면 (lib/model.ts economy, 산업연관분석) */
 function Economy() {
   const S = demo.seoul;
-  const e = economy(S.missedYear, demo.model.foodCostRate);
-  const e10 = economy(S.missedYear * 0.1, demo.model.foodCostRate);
+  const f = demo.model.foodCostRate;
+  const disp = DISPLACEMENT.evidence;
+  const p1 = (v: number) => `${(v * 100).toFixed(1)}%`;
+  const net = netOf(S.missedYear, disp);
+  const e = economy(net, f);
+  const eStd = economy(netOf(S.missedYear, DISPLACEMENT.standard), f);
+  const eMax = economy(S.missedYear, f);
   const ppl = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}명`;
   const cell = (n: string, unit: string, label: ReactNode) => (
     <div>
-      <p className="whitespace-nowrap text-[96px] leading-[1] font-extrabold tracking-[-0.04em] tabular-nums">
+      <p className="whitespace-nowrap text-[88px] leading-[1] font-extrabold tracking-[-0.04em] tabular-nums">
         {n}
-        <span className="ml-1 text-[48px] tracking-normal">{unit}</span>
+        <span className="ml-1 text-[44px] tracking-normal">{unit}</span>
       </p>
-      <p className="mt-3 text-[28px] leading-[36px] text-muted-foreground">{label}</p>
+      <p className="mt-3 text-[26px] leading-[34px] text-muted-foreground">{label}</p>
     </div>
   );
   return (
-    <div className="flex h-full flex-col justify-between gap-8">
-      <Title kicker="경제 효과">닫히는 골목이 밤 매출을 되찾으면 세금과 일자리가 함께 늘어납니다</Title>
-      <div className="grid grid-cols-[1fr_1.15fr] gap-14">
-        <div className="grid grid-cols-2 content-start gap-x-10 gap-y-12">
+    <div className="flex h-full flex-col justify-between gap-7">
+      <Title kicker="경제 효과">옮겨 온 소비를 빼고도, 닫히는 골목의 밤 매출은 세금과 일자리를 늘립니다</Title>
+      <div className="grid grid-cols-[1fr_1.2fr] gap-14">
+        <div className="grid grid-cols-2 content-start gap-x-10 gap-y-10">
           {cell(eok(e.vat), "원", <>부가세 · 해마다<br />그중 지방소비세 {eok(e.localVat)}원</>)}
           {cell(Math.round(e.jobs).toLocaleString("ko-KR"), "명", "일자리 (취업 유발)")}
           {cell(eok(e.output), "원", "생산 유발")}
           {cell(eok(e.valueAdded), "원", "부가가치 유발")}
         </div>
-        <table className="w-full self-start text-[26px] leading-[36px] tabular-nums">
-          <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3 [&_td]:align-top">
-            <tr><td className="pr-6 font-semibold whitespace-nowrap">놓친 밤 매출</td><td>연 {eok(S.missedYear)}원 (사업성 장, 추정) ÷ 1.1 = 공급가 {eok(e.supply)}원</td></tr>
-            <tr><td className="pr-6 font-semibold whitespace-nowrap">부가세</td><td>공급가 × {Math.round(TAX.vat * 100)}% − 재료비 {pct(demo.model.foodCostRate)} × 108분의 8 <span className="text-muted-foreground">(의제매입세액 · 재료비 전부 농·수산물로 가정)</span></td></tr>
-            <tr><td className="pr-6 font-semibold whitespace-nowrap">지방소비세</td><td>부가세 × {(TAX.localShare * 100).toFixed(1)}% <span className="text-muted-foreground">— 서울시·자치구 몫</span></td></tr>
-            <tr><td className="pr-6 font-semibold whitespace-nowrap">파급 효과</td><td>공급가 × 생산 {IO.output} · 부가가치 {IO.valueAdded} · 일자리 {IO.jobsPerBillion}명/10억 원 <span className="text-muted-foreground">({IO.sector} 계수)</span></td></tr>
+        <table className="w-full self-start text-[24px] leading-[34px] tabular-nums">
+          <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-2.5 [&_td]:align-top">
+            <tr><td className="pr-6 font-semibold whitespace-nowrap">놓친 밤 매출</td><td>연 {eok(S.missedYear)}원 <span className="text-muted-foreground">— 닫히는 골목 {S.closed}곳의 밤 매출 유지율을 서울 중앙값까지만 올린 값</span></td></tr>
+            <tr><td className="pr-6 font-semibold whitespace-nowrap">옮겨 온 몫 빼기</td><td>× (1 − {p1(disp)}) = 순증 <b>{eok(net)}원</b> <span className="text-muted-foreground">— 카드 데이터 논문④의 대체 비율 (유사 업종, 가정)</span></td></tr>
+            <tr><td className="pr-6 font-semibold whitespace-nowrap">부가세</td><td>순증 ÷ 1.1 × {Math.round(TAX.vat * 100)}% − 재료비 {pct(f)} × 108분의 8 <span className="text-muted-foreground">(의제매입세액)</span> · 지방소비세 {(TAX.localShare * 100).toFixed(1)}%</td></tr>
+            <tr><td className="pr-6 font-semibold whitespace-nowrap">파급 효과</td><td>공급가 × 생산 {IO.output} · 부가가치 {IO.valueAdded} · 일자리 {IO.jobsPerBillion}명/10억 원 <span className="text-muted-foreground">({IO.sector})</span></td></tr>
           </tbody>
         </table>
       </div>
-      <div className="grid gap-2 text-[22px] leading-[32px] text-muted-foreground">
-        <p className="text-[26px] text-foreground">
-          10%만 되찾아도 부가세 {eok(e10.vat)}원 · 일자리 {ppl(e10.jobs)} — 다른 시간·지역에서 옮겨 온 소비(대체 효과)는 빼지 않은 <b>상한</b>입니다
+      <div className="grid gap-2 text-[21px] leading-[30px] text-muted-foreground">
+        <p className="text-[24px] leading-[34px] text-foreground">
+          대체 비율에 따라: 영국 정부 표준 &lsquo;중간&rsquo; {pct(DISPLACEMENT.standard)}⑤면 부가세 {eok(eStd.vat)}원 · 일자리 {ppl(eStd.jobs)} — 옮겨 온 몫을 하나도 빼지 않은 상한은 {eok(eMax.vat)}원 · {ppl(eMax.jobs)}
         </p>
-        <p>참고 ① 한국은행 「2020년 기준년 산업연관표」 작성 결과(2024.4) 품목별 생산·부가가치유발계수 ② 한국은행 「2020년 고용표」 작성 결과(2024.6) 취업유발계수</p>
-        <p>③ 부가가치세법 제30·42·72조 · 지방세법 제69조 ④ 지역별 야간 수요: 신지민·홍찬영·이가인·우영진(2025) 「야간경제 활성화를 위한 지역별 수요의 시공간적 분석: 서울시 사례를 중심으로」 한국경제지리학회지 28(1)</p>
+        <p>① 한국은행 「2020년 기준년 산업연관표」(2024.4) 생산·부가가치유발계수 ② 한국은행 「2020년 고용표」(2024.6) 취업유발계수 ③ 부가가치세법 제30·42·72조 · 지방세법 제69조</p>
+        <p>④ Gonzalez-Navarro·이재철·이수진 「Restricting Large Firms to Protect Small Businesses」 워킹페이퍼 표3 — 2019 수도권 카드 거래, 마트 휴업일에 사라진 매출의 17.5+20.4+24.6+1.0% = {p1(disp)}가 다른 가게·날로 옮겨 감 ⑤ 영국 HCA 「Additionality Guide」 4판(2014) 표4.8</p>
       </div>
     </div>
   );

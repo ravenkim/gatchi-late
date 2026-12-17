@@ -116,7 +116,7 @@ const seoulRows = ev.rows
   .map((r) => {
     const g = relm.get(r.cd);
     const [lon, lat] = g ? proj4(EPSG5181, "WGS84", [Number(g.XCNTS_VALUE), Number(g.YDNTS_VALUE)]) : [];
-    return { cd: r.cd, name: r.name, type: r.type, gu: r.gu, dong: r.dong, stores: r.stores, popRet: r.pop_ret, salesRet: r.sales_ret, conv: r.conv, closed: r.closed, missedQ: r.missed_q, ...(g && { lat: r5(lat), lon: r5(lon) }) };
+    return { cd: r.cd, name: r.name, type: r.type, gu: r.gu, dong: r.dong, stores: r.stores, popRet: r.pop_ret, salesRet: r.sales_ret, conv: r.conv, closed: r.closed, missedQ: r.missed_q, score: r.score, nightPop: r.night_pop_h, parts: r.score_parts, ...(g && { lat: r5(lat), lon: r5(lon) }) };
   });
 
 const s = ev.seoul;

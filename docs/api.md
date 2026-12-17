@@ -130,5 +130,6 @@
 | `gatchi-late-host` | 이 브라우저가 만든 방의 호스트 키 | P-01 |
 | `gatchi-late-recent-dest` | 막차 목적지 최근 기록 (예전 이름, 집으로 옮겨 옴) | U-07 |
 | `gatchi-late-theme` | 색상 셋 | C-09 |
+| `gatchi-late-seed` | 같은 점수대 순서를 섞는 이 기기의 무작위 시드 | C-10 |
 
 위치(GPS) 좌표는 어디에도 저장하지 않는다.

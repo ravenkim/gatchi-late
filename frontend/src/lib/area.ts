@@ -4,6 +4,7 @@
 import { demo } from "../store";
 import { alleyCenter, meters, nearbyEvents, nearbySpots, lateSpot, type LatLon, type Near, type NightSpot } from "./nearby";
 import { hotspots } from "./search";
+import { fairSort } from "./fair";
 import type { CityEvent } from "./events";
 
 export type Area = {
@@ -36,13 +37,16 @@ export const spotByCd = new Map(spots.map((s) => [s.cd, s]));
 /** 같이 늦게 골목이 있는 상권 — 누르면 삼청동 3D로 */
 export const SAMCHEONG_CD = spots.find((s) => s.name === "삼청동")?.cd ?? null;
 
-/** 늦게까지 붐비는 상권 — 밤(21~24시) 매출이 저녁 대비 많이 남는 순. 닫히는 골목은 뒤로 */
-export function nearbyLate(center: LatLon, radius = AREA_RADIUS): Near<Spot>[] {
-  return spots
-    .map((s) => ({ item: s, m: meters(center, s) }))
-    .filter((x) => x.m <= radius)
-    .sort((a, b) => Number(a.item.closed) - Number(b.item.closed) || b.item.salesRet - a.item.salesRet);
+/**
+ * 늦게까지 붐비는 상권 — 밤(21~24시) 매출이 저녁 대비 많이 남는 순(10%p 단위 점수대). 닫히는 골목은 뒤로.
+ * 같은 점수대 안에서는 기기마다 순서가 다르다 (lib/fair.ts)
+ */
+export function nearbyLate(center: LatLon, radius = AREA_RADIUS, seed?: string): Near<Spot>[] {
+  const near = spots.map((s) => ({ item: s, m: meters(center, s) })).filter((x) => x.m <= radius);
+  return fairSort(near, (x) => (x.item.closed ? -1000 : 0) + x.item.salesRet * 100, (x) => x.item.cd, LATE_BAND, seed);
 }
+/** '늦게까지 붐비는 상권' 점수대 폭 — 밤 매출 유지율 10%p */
+export const LATE_BAND = 10;
 
 export type Recs = { events: Near<CityEvent>[]; night: Near<NightSpot>[]; late: Near<Spot>[] };
 /** 지역 추천 세 묶음 — 오늘 행사 · 야경 명소(밤에도 여는 곳 먼저) · 늦게까지 붐비는 상권 */
@@ -55,9 +59,10 @@ export function recommend(area: Area, events: CityEvent[], dow?: number): Recs {
   };
 }
 
-/** 핫플 둘러보기 — 오늘 행사가 많은 곳 먼저, 같으면 이름순 */
-export function hotList(events: CityEvent[], dow?: number) {
-  return hotspots
+/** 핫플 둘러보기 — 오늘 행사가 많은 곳 먼저, 같은 수면 기기마다 다른 순서 (lib/fair.ts) */
+export function hotList(events: CityEvent[], dow?: number, seed?: string) {
+  const all = hotspots
     .filter((h) => typeof h.lat === "number" && typeof h.lon === "number")
     .map((h) => ({ h, n: nearbyEvents(events, { lat: h.lat!, lon: h.lon! }, 1000, dow).length }));
+  return fairSort(all, (x) => x.n, (x) => x.h.code, 1, seed);
 }

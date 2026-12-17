@@ -212,12 +212,13 @@ describe("오늘 밤 흐름 — 지역·추천", async () => {
     expect(spots.every((s) => s.lat > 37.4 && s.lat < 37.72 && s.lon > 126.75 && s.lon < 127.2)).toBe(true);
     expect(SAMCHEONG_CD).not.toBeNull();
   });
-  it("늦게까지 붐비는 상권 — 반경 안, 닫히는 골목은 뒤로, 밤 매출 많이 남는 순", () => {
-    const late = nearbyLate(SAMCHEONG.center);
+  it("늦게까지 붐비는 상권 — 반경 안, 닫히는 골목은 뒤로, 밤 매출 많이 남는 점수대 순", () => {
+    const late = nearbyLate(SAMCHEONG.center, undefined, "0123456789abcdef");
     expect(late.every((x) => x.m <= 1500)).toBe(true);
     const open = late.filter((x) => !x.item.closed);
     expect(late.slice(0, open.length).every((x) => !x.item.closed)).toBe(true);
-    expect(open.every((x, i, a) => !i || a[i - 1].item.salesRet >= x.item.salesRet)).toBe(true);
+    const band = (x: (typeof late)[number]) => Math.floor(x.item.salesRet * 10 + 1e-9);
+    expect(open.every((x, i, a) => !i || band(a[i - 1]) >= band(x))).toBe(true);
     const rec = recommend(SAMCHEONG, []);
     expect(rec.events).toHaveLength(0);
     expect(rec.late.length).toBeLessThanOrEqual(5);
@@ -292,5 +293,87 @@ describe("경제 효과 — 산업연관표 계수 · 부가세", async () => {
     expect(e.localVat).toBeCloseTo(e.vat * 0.253);
     expect(e.output).toBeCloseTo(1e8 * IO.output);
     expect(e.jobs).toBeCloseTo(0.1 * 18.4);
+  });
+  it("옮겨 온 몫을 빼고 순증만 — 논문 표3 대체 비율 63.5%, 영국 표준 '중간' 50%", async () => {
+    const { DISPLACEMENT, netOf } = await import("./model");
+    expect(DISPLACEMENT.evidence).toBeCloseTo(0.635, 6);
+    expect(DISPLACEMENT.standard).toBe(0.5);
+    expect(netOf(1000, DISPLACEMENT.evidence)).toBeCloseTo(365);
+    // 순증이 상한보다 작고, 표준값 쪽이 그 사이
+    const g = demo.seoul.missedYear;
+    const lo = economy(netOf(g, DISPLACEMENT.evidence), 0.35).vat, mid = economy(netOf(g, DISPLACEMENT.standard), 0.35).vat, hi = economy(g, 0.35).vat;
+    expect(lo).toBeLessThan(mid);
+    expect(mid).toBeLessThan(hi);
+  });
+});
+
+describe("같은 점수대는 기기마다 다른 순서", async () => {
+  const { fairSort, bandOf } = await import("./fair");
+  const items = Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, score: [95, 91, 88, 84, 72][i % 5] }));
+  const sortBy = (seed: string) => fairSort(items, (x) => x.score, (x) => x.id, 10, seed);
+  it("점수대가 다르면 점수 순서를 지킨다", () => {
+    const a = sortBy("aaaaaaaaaaaaaaaa");
+    expect(a.every((x, i) => !i || bandOf(a[i - 1].score, 10) >= bandOf(x.score, 10))).toBe(true);
+  });
+  it("같은 기기(시드)는 늘 같은 순서, 다른 기기는 다른 순서", () => {
+    const ids = (seed: string) => sortBy(seed).map((x) => x.id).join();
+    expect(ids("aaaaaaaaaaaaaaaa")).toBe(ids("aaaaaaaaaaaaaaaa"));
+    const seeds = ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb", "cccccccccccccccc", "dddddddddddddddd"];
+    expect(new Set(seeds.map(ids)).size).toBeGreaterThan(1);
+  });
+  it("같은 점수대 맨 앞이 한 곳으로 몰리지 않는다", () => {
+    const firsts = new Set(Array.from({ length: 30 }, (_, i) => sortBy(i.toString(16).padStart(16, "0"))[0].id));
+    expect(firsts.size).toBeGreaterThan(3);
+  });
+});
+
+describe("닫히는 골목 점수", () => {
+  const rows = demo.seoul.rows;
+  it("저녁 외식 상권 모두 0~100 점수, 식대로 계산된다", () => {
+    expect(rows.every((r) => r.score >= 0 && r.score <= 100)).toBe(true);
+    for (const r of rows.slice(0, 50)) {
+      const { demand, supply, spend } = r.parts;
+      expect(r.score).toBeCloseTo(100 * Math.sqrt(demand * (0.6 * supply + 0.4 * spend)), 0);
+    }
+  });
+  it("점수가 높은 곳은 대부분 '닫히는 골목'이다", () => {
+    const top = [...rows].sort((a, b) => b.score - a.score).slice(0, 50);
+    expect(top.filter((r) => r.closed).length).toBeGreaterThan(40);
+  });
+});
+
+describe("손님 기준 마지막 주문 추천", async () => {
+  const { lastOrder, eatMin } = await import("./lastOrder");
+  const { routeTo, stationsNow, serviceNow } = await import("./transit");
+  // 2026-12-16(수) 21:00 KST
+  const ms = Date.UTC(2026, 11, 16, 12, 0);
+  const shops = demo.alley.shops;
+  const yangsik = shops.find((s) => s.kind === "양식")!;
+  it("집을 모르면 가게 마감 − 먹는 시간", () => {
+    const lo = lastOrder(yangsik, 24, null, ms)!;
+    expect(lo.by).toBe("close");
+    expect(lo.at).toBe(24 * 60 - eatMin("양식"));
+    expect(lo.clock).toBe("23:00");
+    expect(lo.left).toBe(24 * 60 - 60 - serviceNow(ms).min);
+  });
+  it("집이 있으면 가게 좌표에서 막차에 맞춰 나설 시각과 마감 중 이른 쪽", () => {
+    const lo = lastOrder(yangsik, 26, "연신내", ms)!;
+    const r = routeTo("연신내", ms, stationsNow(ms, yangsik))!.routes[0];
+    const leave = serviceNow(ms).min + r.leaveIn;
+    expect(lo.by).toBe(leave < 26 * 60 ? "train" : "close");
+    expect(lo.at).toBe(Math.min(leave, 26 * 60) - eatMin("양식"));
+  });
+  it("역에서 먼 가게일수록 더 일찍 주문해야 한다 (같은 업종·같은 마감)", () => {
+    const han = shops.filter((s) => s.kind === "한식");
+    const los = han.map((s) => ({ s, lo: lastOrder(s, 26, "연신내", ms)! })).filter((x) => x.lo.by === "train");
+    expect(los.length).toBeGreaterThan(3);
+    for (const a of los) for (const b of los) {
+      if (a.lo.route!.from.st.id === b.lo.route!.from.st.id && a.lo.route!.train.t === b.lo.route!.train.t && a.lo.route!.from.walk < b.lo.route!.from.walk) {
+        expect(a.lo.at).toBeGreaterThan(b.lo.at);
+      }
+    }
+  });
+  it("모르는 역을 집으로 주면 마감 기준으로 돌아간다", () => {
+    expect(lastOrder(yangsik, 23, "없는역", ms)!.by).toBe("close");
   });
 });

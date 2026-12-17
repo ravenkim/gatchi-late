@@ -14,6 +14,12 @@
 - 분석 대상 = 외식 점포 30곳 이상 상권. '저녁 외식 상권' = 그중 저녁 외식 매출이 중앙값 이상(저녁에 사람들이 먹으러 오는 곳)
 - '닫히는 골목' = 저녁 외식 상권 중 밤 전환 비율 ≤ 0.5 (밤 9시 이후 사람은 남는데 매출은 그 절반도 안 남는 곳)
 - 놓친 밤 매출(보수 추정) = '닫히는 골목'의 밤 매출 유지율을 저녁 외식 상권 중앙값까지만 올렸을 때 늘어나는 분기 21~24시 외식 매출
+- '닫히는 골목 점수'(0~100, 저녁 외식 상권끼리 비교) = 100 × √(밤 수요 × (0.6 × 공급 부족 + 0.4 × 소비 격차))
+  · 밤 수요 = 밤(21~24시) 시간당 유동인구의 백분위
+  · 공급 부족 = 1 − 밤 전환 비율(0~1로 자름)의 백분위 — 사람이 남은 만큼 가게 매출이 따라오지 못하는 정도
+  · 소비 격차 = 밤 매출 유지율을 저녁 외식 상권 중앙값까지 올릴 때 늘어나는 분기 21~24시 외식 매출(원)의 백분위 — 돈으로 본 빈자리
+    (1인당 밤 지출은 사람이 많을수록 낮아져 밤 수요와 겹치므로 쓰지 않는다)
+  · 백분위는 저녁 외식 상권 안에서 0(가장 낮음)~1(가장 높음). 밤 수요가 0이면 점수도 0 — 사람이 없는 곳은 고르지 않는다
 - 00~06시는 6시간 묶음이라 새벽 귀가·출근 전 인구가 섞여 유지율 비교에서 빼고, 매출 비중·0 여부만 따로 본다
 """
 import json
@@ -79,6 +85,7 @@ for f in flp:
         "gu": relm.get(cd, {}).get("SIGNGU_CD_NM", ""), "dong": relm.get(cd, {}).get("ADSTRD_CD_NM", ""),
         "stores": stores[cd], "total": a["total"], "eve": a["eve"], "night": a["night"], "dawn": a["dawn"],
         "pop_ret": pop_ret, "sales_ret": sales_ret, "conv": sales_ret / pop_ret,
+        "night_pop_h": f["TMZON_21_24_FLPOP_CO"] / 3,
     })
 
 med_eve = st.median(r["eve"] for r in rows)
@@ -89,6 +96,27 @@ for r in closed:
     # 밤 매출 유지율을 저녁 외식 상권 중앙값까지 올릴 때 늘어나는 분기 21~24시 매출
     r["missed_q"] = max(0.0, (med_sales_ret_dinner - r["sales_ret"]) * (r["eve"] / 4) * 3)
 missed = sum(r["missed_q"] for r in closed)
+
+
+def pct_rank(items, key):
+    """0(가장 낮음)~1(가장 높음) 백분위. 같은 값은 같은 백분위"""
+    vals = sorted(key(r) for r in items)
+    n = len(vals)
+    pos = {}
+    for i, v in enumerate(vals):
+        pos.setdefault(v, []).append(i)
+    return lambda r: (sum(pos[key(r)]) / len(pos[key(r)])) / (n - 1) if n > 1 else 0.0
+
+
+for r in dinner:
+    r["gap_q"] = max(0.0, (med_sales_ret_dinner - r["sales_ret"]) * (r["eve"] / 4) * 3)
+demand = pct_rank(dinner, lambda r: r["night_pop_h"])
+supply_gap = pct_rank(dinner, lambda r: 1 - min(1.0, r["conv"]))
+spend_gap = pct_rank(dinner, lambda r: r["gap_q"])
+for r in dinner:
+    d, sg, cg = demand(r), supply_gap(r), spend_gap(r)
+    r["score"] = 100 * (d * (0.6 * sg + 0.4 * cg)) ** 0.5
+    r["score_parts"] = {"demand": d, "supply": sg, "spend": cg}
 
 
 def ratio(items, num, den):
@@ -152,7 +180,9 @@ med_conv_dinner = st.median(r["conv"] for r in dinner)
 seoul["밤 전환 비율 (저녁 외식 상권 중앙값)"] = med_conv_dinner
 out = {"seoul": seoul, "by_type": by_type, "demo": demo,
        "rows": [{k: (round(r[k], 4) if isinstance(r[k], float) else r[k]) for k in keep + ["dinner", "closed", "dawn_pop_ratio"]}
-                | {"missed_q": round(r.get("missed_q", 0))} for r in rows],
+                | {"missed_q": round(r.get("missed_q", 0))}
+                | ({"score": round(r["score"], 1), "night_pop_h": round(r["night_pop_h"]),
+                    "score_parts": {k: round(v, 3) for k, v in r["score_parts"].items()}} if "score" in r else {}) for r in rows],
        "closed": [{k: r[k] for k in keep} | {"missed_q": r["missed_q"]} for r in top]}
 (D / "evidence.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
 
@@ -169,6 +199,11 @@ L += [f"| {t} | {v['상권 수']} | {pct(v['밤 인구 유지율'])} | {pct(v['�
 L += ["", f"## '닫히는 골목' — 놓친 밤 매출 순 (전체 {len(closed)}곳 중 상위 30)", "",
       "| 상권 | 유형 | 자치구·동 | 외식 점포 | 밤 인구 유지율 | 밤 매출 유지율 | 전환 비율 | 놓친 밤 매출(분기) |", "|---|---|---|---|---|---|---|---|"]
 L += [f"| {r['name']} | {r['type']} | {r['gu']} {r['dong']} | {r['stores']:.0f} | {pct(r['pop_ret'])} | {pct(r['sales_ret'])} | {r['conv']:.2f} | {won(r['missed_q'])} |" for r in top[:30]]
+by_score = sorted(dinner, key=lambda r: r["score"], reverse=True)
+L += ["", f"## '닫히는 골목 점수' 순 (저녁 외식 상권 {len(dinner)}곳 중 상위 30)", "",
+      "점수 = 100 × √(밤 수요 × (0.6 × 공급 부족 + 0.4 × 소비 격차)), 세 값은 저녁 외식 상권 안 백분위(0~1).", "",
+      "| 상권 | 자치구·동 | 점수 | 밤 수요 | 공급 부족 | 소비 격차 | 밤 시간당 유동인구 | 전환 비율 | 닫히는 골목 |", "|---|---|---|---|---|---|---|---|---|"]
+L += [f"| {r['name']} | {r['gu']} {r['dong']} | {r['score']:.1f} | {r['score_parts']['demand']:.2f} | {r['score_parts']['supply']:.2f} | {r['score_parts']['spend']:.2f} | {r['night_pop_h']:,.0f} | {r['conv']:.2f} | {'✓' if r in closed else ''} |" for r in by_score[:30]]
 L += ["", "## 데모·실증 후보", "",
       "| 골목 | 유형 | 외식 점포 | 밤 인구 유지율 | 밤 매출 유지율 | 전환 비율 | 저녁 외식 상권 | 닫히는 골목 |", "|---|---|---|---|---|---|---|---|"]
 L += [f"| {r['label']} | {r['type']} | {r['stores']:.0f} | {pct(r['pop_ret'])} | {pct(r['sales_ret'])} | {r['conv']:.2f} | {'✓' if r['dinner'] else ''} | {'✓' if r['closed'] else ''} |" for r in demo]

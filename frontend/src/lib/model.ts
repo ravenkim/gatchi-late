@@ -66,9 +66,21 @@ export const pct = (v: number) => `${Math.round(v * 100)}%`;
 // 계수: 한국은행 「2020년 기준년 산업연관표」(2024-04) 품목별 생산·부가가치유발계수, 「2020년 고용표」(2024-06) 취업유발계수
 //   — 33부문 '음식점및숙박서비스' (음식점만 따로 나온 계수는 없어 숙박 포함 값을 쓴다)
 // 세금: 부가가치세법 제30조(세율 10%) · 제42조(음식점 의제매입세액 108분의 8) · 제72조 / 지방세법 제69조(지방소비세 1천분의 253)
-// 다른 시간·지역에서 옮겨 온 소비(대체 효과)와 재료 외 과세 매입은 빼지 않았으므로 상한으로 읽는다
+// 늘어난 매출 가운데 다른 시간·가게·지역에서 옮겨 온 몫(대체 효과)은 DISPLACEMENT로 먼저 빼서 '순증'만 계산한다.
+// 재료 외 과세 매입은 빼지 않았다 (부가세는 조금 크게 나온다)
 export const IO = { source: "한국은행 2020년 기준년 산업연관표·고용표", sector: "음식점및숙박서비스", output: 2.2161, valueAdded: 0.8225, jobsPerBillion: 18.4 };
 export const TAX = { vat: 0.1, deemed: 8 / 108, localShare: 0.253 };
+
+/**
+ * 대체 효과 — 새로 생긴 매출 중 다른 곳에서 옮겨 온 비율. 둘 다 원문에서 확인한 값 (docs/data-sources.md §2.5)
+ * evidence: Gonzalez-Navarro·이재철·이수진, "Restricting Large Firms to Protect Small Businesses" 워킹페이퍼 Table 3
+ *   — 2019 수도권 카드 거래, 대형마트 의무휴업일에 사라진 매출의 17.5%(독립 소매점)+20.4%(다른 업태)+24.6%(같은 마트 다른 날)+1.0%(다른 구 마트)
+ *   = 63.5%가 다른 곳·다른 날로 옮겨 갔다. 업종이 달라(생필품 소매) 우리 계산에는 '유사 업종 근거, 가정'으로 쓴다.
+ * standard: 영국 HCA 「Additionality Guide」 4판(2014) Table 4.8 — 지역 정보가 없을 때의 표준값 '중간' 50%
+ */
+export const DISPLACEMENT = { evidence: 0.175 + 0.204 + 0.246 + 0.01, standard: 0.5 };
+/** 옮겨 온 몫을 뺀 순증 매출 */
+export const netOf = (gross: number, displacement: number) => gross * (1 - displacement);
 
 export type Economy = { sales: number; supply: number; vatOut: number; deemed: number; vat: number; localVat: number; output: number; valueAdded: number; jobs: number };
 /** 늘어난 매출(부가세 포함 카드 매출, 원) → 세금·생산·부가가치·일자리 */
