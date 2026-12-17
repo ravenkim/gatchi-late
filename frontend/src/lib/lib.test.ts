@@ -199,7 +199,7 @@ describe("transit — 서울 전체 역 · 순환선 · 기준점", async () => 
 });
 
 describe("오늘 밤 흐름 — 지역·추천", async () => {
-  const { areaOf, recommend, nearbyLate, SAMCHEONG, SAMCHEONG_CD, spots } = await import("./area");
+  const { areaOf, recommend, nearbyLate, litAlleysNear, SAMCHEONG, SAMCHEONG_CD, spots } = await import("./area");
   it("주소의 area → 지역 (my는 위치가 있어야)", () => {
     expect(areaOf("samcheong")).toBe(SAMCHEONG);
     expect(areaOf("my")).toBeNull();
@@ -223,6 +223,13 @@ describe("오늘 밤 흐름 — 지역·추천", async () => {
     expect(rec.events).toHaveLength(0);
     expect(rec.late.length).toBeLessThanOrEqual(5);
     expect(rec.night.length).toBeLessThanOrEqual(3);
+  });
+  it("켜진 골목은 고른 지역 근처(1.5km)일 때만 — 북촌은 뜨고 강남역은 안 뜬다", () => {
+    const bukchon = areaOf("POI066")!;
+    const near = litAlleysNear(bukchon.center);
+    expect(near.map((x) => x.item.key)).toEqual(["samcheong"]);
+    expect(near[0].m).toBeLessThan(1500);
+    expect(litAlleysNear({ lat: 37.4979, lon: 127.0276 })).toHaveLength(0);
   });
 });
 

@@ -30,7 +30,7 @@ import { areaOf, SAMCHEONG, SAMCHEONG_CD, spotByCd } from "../lib/area";
 import { setHome, useHome } from "../lib/home";
 import { fairSort } from "../lib/fair";
 import { EAT_MIN, lastOrder, type LastOrder } from "../lib/lastOrder";
-import { AreaRecs, AreaView, FlowBar, HomeAsk, NeedLocation, PickArea } from "./tonight/Flow";
+import { AreaRecs, AreaView, FlowBar, HomeAsk, HomeLine, NeedLocation, PickArea } from "./tonight/Flow";
 import { DestPicker, lastBest, RouteBox } from "./tonight/train";
 import { useWidth } from "../ui/useWidth";
 
@@ -263,6 +263,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
             (가정: {Object.entries(EAT_MIN).map(([k, v]) => `${k} ${v}분`).join(" · ")}). 역까지 걷는 거리는 가게마다 따로 계산해요.
           </p>
         )}
+        {gs.length > 0 && <div className="px-1"><HomeLine /></div>}
         {pendingHours.map((h) => (
           <p key={h} className="rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
             {hourLabel(h)} 대기 {waiting(pledges, now, h).length}곳 — 조건 미달이면 평소대로
@@ -692,11 +693,11 @@ function Forecast({ live }: { live: Live }) {
   const max = Math.max(...pts.map((p) => p.ppl), 1);
   return (
     <figure className="mt-5">
-      <figcaption className="mb-2 text-sm font-semibold text-muted-foreground">시간대별 예상 인구</figcaption>
+      <figcaption className="mb-2 text-sm font-semibold text-muted-foreground">시간대별 예상 인구 <span className="font-normal">· 밝은 막대 = 밤 21시부터</span></figcaption>
       <div className="flex h-24 items-end gap-1" aria-hidden>
         {pts.map((p) => (
           <div key={p.t} className="flex flex-1 flex-col items-center gap-1">
-            <div className={cn("w-full rounded-t-md", p.h >= 21 ? "bg-lit" : "bg-[var(--alone)]")} style={{ height: `${Math.max(4, (p.ppl / max) * 80)}px` }} />
+            <div className={cn("w-full rounded-t-md", p.h >= 21 ? "bg-foreground/85" : "bg-[var(--alone)]")} style={{ height: `${Math.max(4, (p.ppl / max) * 80)}px` }} />
             <span className="text-[10px] text-muted-foreground tabular-nums">{p.h % 24}</span>
           </div>
         ))}

@@ -11,7 +11,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { Mascot, type Pose } from "@/app/Mascot";
 import { Dot, NaverLink } from "@/app/bits";
 import { cn } from "@/lib/utils";
-import { hotList, nearbyLate, recommend, SAMCHEONG_CD, type Area, type Spot } from "../../lib/area";
+import { hotList, litAlleysNear, nearbyLate, recommend, SAMCHEONG_CD, type Area, type Spot } from "../../lib/area";
 import { locate, howFar, useGeo } from "../../lib/geo";
 import { homeLater, setHome, useHome } from "../../lib/home";
 import { resolve } from "../../lib/match";
@@ -59,8 +59,8 @@ export function HomeAsk({ compact = false, why }: { compact?: boolean; why?: str
   );
 }
 
-/** 집 한 줄 — "집 연신내역 · 바꾸기" */
-function HomeLine() {
+/** 집 한 줄 — "집 연신내역 · 바꾸기". 집으로 계산하는 곳(막차·마지막 주문) 바로 옆에 둔다 */
+export function HomeLine() {
   const { home } = useHome();
   const [edit, setEdit] = useState(false);
   if (edit || !home)
@@ -109,7 +109,6 @@ export function PickArea({ events }: { events: CityEvent[] }) {
   const geo = useGeo();
   const [want, setWant] = useState(false);
   const [browse, setBrowse] = useState(false);
-  const lit = resolve(sync.pledges).size;
   useEffect(() => {
     if (want && geo.status === "on") go(sync.room, { area: "my" });
   }, [want, geo.status, sync.room]);
@@ -149,15 +148,6 @@ export function PickArea({ events }: { events: CityEvent[] }) {
       </div>
       {note && <p className="text-sm text-muted-foreground" aria-live="polite">{note}</p>}
       {browse && <HotBrowse events={events} />}
-      <a href={href("/tonight", sync.room, null, { area: "samcheong" })} className="press flex min-h-16 min-w-0 items-center gap-3 rounded-3xl border border-lit/40 bg-lit-soft/30 px-4 py-3 hover:border-lit">
-        <Dot className="bg-lit" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">같이 늦게 켜진 골목 · 삼청동 <span className="text-lit tabular-nums">{lit}곳</span></span>
-          <span className="block wrap-text text-sm text-muted-foreground">사장님들이 같이 늦게 열기로 한 곳을 3D로 봐요</span>
-        </span>
-        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-      </a>
-      <HomeLine />
     </div>
   );
 }
@@ -166,57 +156,83 @@ export function PickArea({ events }: { events: CityEvent[] }) {
 function HotBrowse({ events }: { events: CityEvent[] }) {
   const sync = useSync();
   const [q, setQ] = useState("");
+  // 검색칸을 누르면 핫플 목록, 아니면 오늘 저녁 행사 (닫기 · Esc로 돌아간다)
+  const [finding, setFinding] = useState(false);
   const [more, setMore] = useState(false);
   const all = useMemo(() => hotList(events), [events]);
   const hits = q.trim() ? search(q, all.map((x) => ({ ...x.h, n: x.n })), 12).map((h) => ({ h, n: h.n })) : all.slice(0, more ? all.length : 10);
   const evening = useMemo(
-    () => events.filter((e) => typeof e.lat === "number" && (isEvening(e) || e.festival)).slice(0, 6),
+    () => events.filter((e) => typeof e.lat === "number" && (isEvening(e) || e.festival)).slice(0, 8),
     [events],
   );
-  const nearestHot = (p: LatLon) => all.map((x) => ({ x, m: meters(p, { lat: x.h.lat!, lon: x.h.lon! }) })).sort((a, b) => a.m - b.m)[0]?.x.h.code;
+  const nearestHot = (p: LatLon) => all.map((x) => ({ x, m: meters(p, { lat: x.h.lat!, lon: x.h.lon! }) })).sort((a, b) => a.m - b.m)[0]?.x.h;
+  const close = () => { setFinding(false); setQ(""); setMore(false); };
   return (
     <section id="hot-browse" aria-labelledby="h-hotb" className="rounded-3xl border border-border bg-card p-4 md:p-5">
       <h2 id="h-hotb" className="sr-only">핫플 둘러보기</h2>
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="핫플 이름 — 예: 홍대" aria-label="핫플 찾기 (초성도 돼요)" className="h-12 rounded-full bg-secondary pl-12 text-base" />
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setFinding(true); }}
+            onFocus={() => setFinding(true)}
+            onKeyDown={(e) => { if (e.key === "Escape") { close(); e.currentTarget.blur(); } }}
+            placeholder="핫플 이름 — 예: 홍대"
+            aria-label="핫플 찾기 (초성도 돼요)"
+            aria-expanded={finding}
+            aria-controls="hot-list"
+            className="h-12 rounded-full bg-secondary pl-12 text-base"
+          />
+        </div>
+        {finding && (
+          <Button variant="ghost" className="h-12 shrink-0 rounded-full px-4 text-muted-foreground" onClick={close}>닫기</Button>
+        )}
       </div>
-      <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1 sm:grid-cols-2">
-        {hits.map(({ h, n }) => (
-          <li key={h.code}>
-            <a href={href("/tonight", sync.room, null, { area: h.code })} className="press flex min-h-12 items-center gap-2 rounded-2xl px-3 py-1.5 hover:bg-accent">
-              <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block wrap-text font-medium">{h.name}</span>
-                <span className="block text-xs text-muted-foreground">{h.cat}</span>
-              </span>
-              {n > 0 && <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold tabular-nums">행사 {n}</span>}
-            </a>
-          </li>
-        ))}
-      </ul>
-      {!q.trim() && !more && (
-        <Button variant="ghost" className="mt-1 h-11 w-full rounded-full text-muted-foreground" onClick={() => setMore(true)}>핫플 {all.length}곳 모두 보기</Button>
-      )}
-      {!q.trim() && evening.length > 0 && (
+      {finding ? (
         <>
-          <h3 className="mt-4 mb-1 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><PartyPopper className="size-4" aria-hidden /> 오늘 저녁 행사</h3>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
-            {evening.map((e) => {
-              const code = nearestHot({ lat: e.lat!, lon: e.lon! });
-              return (
-                <li key={e.id}>
-                  <a href={href("/tonight", sync.room, null, { area: code })} className="press flex min-h-12 items-center gap-2 rounded-2xl px-3 py-1.5 hover:bg-accent">
-                    <span className="min-w-0 flex-1">
-                      <span className="block line-clamp-2 wrap-text font-medium">{e.title}</span>
-                      <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{e.place}</span>
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  </a>
-                </li>
-              );
-            })}
+          <ul id="hot-list" className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1 sm:grid-cols-2">
+            {hits.map(({ h, n }) => (
+              <li key={h.code}>
+                <a href={href("/tonight", sync.room, null, { area: h.code })} className="press flex min-h-12 items-center gap-2 rounded-2xl px-3 py-1.5 hover:bg-accent">
+                  <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block wrap-text font-medium">{h.name}</span>
+                    <span className="block text-xs text-muted-foreground">{h.cat}</span>
+                  </span>
+                  {n > 0 && <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold tabular-nums">행사 {n}</span>}
+                </a>
+              </li>
+            ))}
           </ul>
+          {q.trim() && hits.length === 0 && <p className="mt-3 px-1 text-sm text-muted-foreground">맞는 핫플이 없어요. 다른 이름이나 초성으로 찾아 보세요.</p>}
+          {!q.trim() && !more && (
+            <Button variant="ghost" className="mt-1 h-11 w-full rounded-full text-muted-foreground" onClick={() => setMore(true)}>핫플 {all.length}곳 모두 보기</Button>
+          )}
+        </>
+      ) : (
+        <>
+          <h3 className="mt-4 mb-1 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><PartyPopper className="size-4" aria-hidden /> 오늘 저녁 행사 — 누르면 가까운 핫플로</h3>
+          {evening.length ? (
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
+              {evening.map((e) => {
+                const h = nearestHot({ lat: e.lat!, lon: e.lon! });
+                return (
+                  <li key={e.id}>
+                    <a href={href("/tonight", sync.room, null, { area: h?.code })} className="press flex min-h-12 items-center gap-2 rounded-2xl px-3 py-1.5 hover:bg-accent">
+                      <span className="min-w-0 flex-1">
+                        <span className="block line-clamp-2 wrap-text font-medium">{e.title}</span>
+                        <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{e.place}{h ? ` · ${h.name} 근처` : ""}</span>
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="px-1 text-sm text-muted-foreground">오늘 저녁 행사가 없어요. 위 검색칸을 눌러 핫플을 골라 보세요.</p>
+          )}
         </>
       )}
     </section>
@@ -234,6 +250,7 @@ export function AreaView({ area, spot, events, st, route }: { area: Area; spot: 
         <p className="text-2xl font-bold tracking-tight md:text-[28px]">{spot ? spot.name : area.name}</p>
         {spot && <p className="text-sm text-muted-foreground">{area.name} 근처 · {spot.gu} {spot.dong}</p>}
       </div>
+      {!spot && <LitNear center={area.center} />}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-7">
         {spot ? (
           <SpotView areaKey={area.key} center={spot} spot={spot} events={events} st={st} route={route} />
@@ -248,6 +265,31 @@ export function AreaView({ area, spot, events, st, route }: { area: Area; spot: 
         <AreaRecs area={area} events={events} current={spot?.cd} />
       </div>
     </div>
+  );
+}
+
+/** 고른 지역 근처에 같이 늦게 켜진 골목이 있으면 맨 위에 (불빛 색 = 같이 늦게) */
+function LitNear({ center }: { center: LatLon }) {
+  const sync = useSync();
+  const near = useMemo(() => litAlleysNear(center), [center]);
+  // 약속은 지금 삼청동 시범 골목 가게뿐이라 켜진 가게 수 = 성립한 약속 수
+  const lit = resolve(sync.pledges).size;
+  if (!near.length) return null;
+  return (
+    <ul aria-label="이 근처 같이 늦게 켜진 골목" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 lg:col-span-12">
+      {near.map(({ item: a, m }) => (
+        <li key={a.key}>
+          <a href={href("/tonight", sync.room, null, { area: a.key })} className="press flex min-h-16 min-w-0 items-center gap-3 rounded-3xl border border-lit/40 bg-lit-soft/30 px-4 py-3 hover:border-lit">
+            <Dot className="bg-lit" />
+            <span className="min-w-0 flex-1">
+              <span className="block wrap-text font-semibold">이 근처 같이 늦게 켜진 골목 · {a.name.replace(/ 골목$/, "")} <span className="text-lit tabular-nums">{lit}곳</span></span>
+              <span className="block wrap-text text-sm text-muted-foreground">{howFar(m)} · 사장님들이 같이 늦게 열기로 한 가게를 3D로 봐요</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -355,6 +397,7 @@ function TrainList({ st, route }: { st: StationNow[]; route: RouteResult }) {
           </li>
         ))}
       </ul>
+      <div className="mt-2 border-t border-border pt-1"><HomeLine /></div>
     </section>
   );
 }

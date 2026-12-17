@@ -21,6 +21,14 @@ export const SAMCHEONG: Area = { key: "samcheong", name: "삼청동 골목", cen
 /** 추천을 모으는 반경(m) — 걸어서 20분 남짓 */
 export const AREA_RADIUS = 1500;
 
+/** 같이 늦게가 열린 골목 — 지금은 삼청동 시범 한 곳. 골목이 늘면 여기에 더한다 */
+export const LIT_ALLEYS: Area[] = [SAMCHEONG];
+/** 고른 지역에서 걸어갈 만한(반경 안) 같이 늦게 골목, 가까운 순. 없으면 빈 배열 */
+export const litAlleysNear = (center: LatLon, radius = AREA_RADIUS): Near<Area>[] =>
+  LIT_ALLEYS.map((a) => ({ item: a, m: meters(center, a.center) }))
+    .filter((x) => x.m <= radius)
+    .sort((a, b) => a.m - b.m);
+
 /** 주소의 area → 지역. my는 위치가 있어야 한다 */
 export function areaOf(key: string | null, me?: LatLon): Area | null {
   if (!key) return null;
