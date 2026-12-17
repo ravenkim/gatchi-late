@@ -1,6 +1,6 @@
 // 메뉴 지도 — 역할 3개 × 기능 탭. 위 메뉴·모바일 아래 탭·기능 탭 줄·대문 칩이 모두 여기서 나온다.
 // 화면 정의: docs/screens.md §2
-import { Calculator, Flame, Handshake, Landmark, Map as MapIcon, MoonStar, PartyPopper, Radar, Sparkles, Store, TrainFront, TrendingDown, type LucideIcon } from "lucide-react";
+import { Calculator, Flame, Handshake, Landmark, Map as MapIcon, MapPin, MoonStar, PartyPopper, Radar, Sparkles, Store, TrainFront, TrendingDown, type LucideIcon } from "lucide-react";
 
 export type NavTab = { id: string | null; label: string; icon: LucideIcon; path: string; hint: string };
 export type NavRole = { key: string; label: string; icon: LucideIcon; path: string; line: string; tabs: NavTab[] };
@@ -17,6 +17,7 @@ export const ROLES: NavRole[] = [
       { id: "near", label: "근처 행사", icon: PartyPopper, path: "/owner", hint: "늦게 열 이유" },
       { id: "alley", label: "우리 골목", icon: MapIcon, path: "/owner", hint: "누가 약속했나" },
       { id: "why", label: "계산 근거", icon: Calculator, path: "/owner", hint: "시간대별 손익" },
+      { id: "shop", label: "내 가게", icon: MapPin, path: "/owner", hint: "가게 위치 정하기" },
     ],
   },
   {

@@ -14,11 +14,12 @@ type Props = {
   pulse?: Set<string>; // 방금 불이 켜진 가게 — 한 번 커졌다 돌아온다 (발표 화면)
   selected?: string | null;
   label?: string;
+  onPick?: (id: string) => void; // 가게 고르기 (내 가게 화면) — 점마다 손가락 크기의 누름 영역
 };
 
 const PAD_M = 90; // focus 범위 바깥 여백 (m)
 
-export function AlleyMap({ result, width: W, height: H, focus, meId = null, pulse, selected = null, label }: Props) {
+export function AlleyMap({ result, width: W, height: H, focus, meId = null, pulse, selected = null, label, onPick }: Props) {
   const { bbox, streets, shops } = demo.alley;
   const geo = useMemo(() => {
     const lat0 = (bbox.north + bbox.south) / 2;
@@ -83,7 +84,8 @@ export function AlleyMap({ result, width: W, height: H, focus, meId = null, puls
           const on = lit(s);
           const ring = (meId !== null && s.id === meId) || selected === s.id;
           return (
-            <g key={s.id} transform={`translate(${geo.x(s.lon).toFixed(1)},${geo.y(s.lat).toFixed(1)})`}>
+            <g key={s.id} transform={`translate(${geo.x(s.lon).toFixed(1)},${geo.y(s.lat).toFixed(1)})`} onClick={onPick ? () => onPick(s.id) : undefined} style={onPick ? { cursor: "pointer" } : undefined}>
+              {onPick && <circle r={11} fill="transparent" />}
               {ring && <circle r={big ? 11 : 9} fill="none" stroke="var(--foreground)" strokeWidth={1.5} />}
               <circle className={pulse?.has(s.id) ? "pulse" : undefined} r={on ? (big ? 6 : 5) : big ? 3.5 : 2.6} fill={on ? "var(--lit)" : "var(--dot)"}>
                 <title>{`${s.addr} · ${s.kind}${on ? ` · ${result.get(s.id)}시까지` : ""}`}</title>

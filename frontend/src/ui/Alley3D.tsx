@@ -96,7 +96,7 @@ export function Alley3D({
           스크롤로 돌아가기
         </button>
       )}
-      <div ref={credits} className="pointer-events-none absolute right-3 bottom-1 left-3 truncate text-right text-[9px] text-muted-foreground opacity-70" />
+      <div ref={credits} className="pointer-events-none absolute right-3 bottom-1 left-3 wrap-text text-right text-[9px] leading-3 text-muted-foreground opacity-70" />
     </div>
   );
 }

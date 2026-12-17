@@ -39,7 +39,7 @@ export function PlacePhoto({ code, cat, className, eager = false }: { code: stri
 export function PhotoCredit({ code, cat, className }: { code: string; cat?: string; className?: string }) {
   const { photo } = placePhoto(code, cat);
   return (
-    <p className={cn("relative truncate text-[11px] leading-4", className)}>
+    <p className={cn("relative wrap-text text-[11px] leading-4", className)}>
       {photo ? (
         <a href={photo.source} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
           사진 {photo.credit} · {photo.license} · 위키미디어 공용<span className="sr-only"> (새 창)</span>

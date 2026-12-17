@@ -1,6 +1,6 @@
 // 서비스 소개 — 발표용 16:9 슬라이드. ← → · Space · 화면 탭으로 넘기고 F로 전체 화면.
 // 기획: docs/product-plan.md §5.7 · 화면: docs/design-system.md §8.8
-import { ArrowLeft, ArrowRight, Box, ChevronLeft, ChevronRight, Cloud, Database, Expand, Landmark, MoonStar, Radar, Server, Smartphone, Store, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, ChevronLeft, ChevronRight, Cloud, Database, Expand, Landmark, MoonStar, Mountain, Radar, Server, Smartphone, Store, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { Button } from "@/components/ui/button";
@@ -8,14 +8,16 @@ import { Mark } from "@/app/Shell";
 import { Mascot, type Pose } from "@/app/Mascot";
 import { ThemePicker } from "@/app/ThemePicker";
 import { cn } from "@/lib/utils";
-import { pct } from "../lib/model";
+import { convAlone, conv, extension, pct } from "../lib/model";
+import { MIN_TEAMS } from "../lib/match";
 import placePhotos from "../data/place-photos.json";
 import { demo } from "../store";
 
 const W = 1920, H = 1080;
 const eok = (v: number) => `${Math.round(v / 1e8).toLocaleString("ko-KR")}억`;
 
-type Slide = { title: string; body: ReactNode };
+/** src: 그 장의 숫자·그림이 어디서 왔는지 — 장 맨 아래 한 줄로 늘 같은 자리에 */
+type Slide = { title: string; body: ReactNode; src?: ReactNode };
 
 const Title = ({ kicker, children }: { kicker: string; children: ReactNode }) => (
   <header>
@@ -70,15 +72,16 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "문제",
+      src: <>서울시 상권분석서비스 추정매출·점포·길단위인구 {demo.meta.quarter} (서울 열린데이터광장) · 서울 저녁 외식 상권 {S.dinner}곳 팀 분석</>,
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="문제">혼자 늦게 열면 손해라서, 다 같이 일찍 닫는다</Title>
+          <Title kicker="문제">혼자 늦게 열면 손해라, 골목 전체가 일찍 꺼집니다</Title>
           <div className="grid grid-cols-3 items-start gap-16">
             <Big n={pct(A.popRet)} label="밤 9시 이후 삼청동에 남는 사람 (저녁 대비)" />
             <Big n={pct(A.salesRet)} label="같은 시간 남는 외식 매출" lit />
             <Big n={`${S.closed}곳`} label={`서울 저녁 외식 상권 ${S.dinner}곳 중 '닫히는 골목'`} />
           </div>
-          <p className="text-[28px] text-muted-foreground">상권분석서비스 {demo.meta.quarter} · 저녁 17~21시 대비 밤 21~24시 시간당</p>
+          <p className="text-[28px] text-muted-foreground">저녁 17~21시 대비 밤 21~24시, 시간당 기준</p>
         </div>
       ),
     },
@@ -86,7 +89,7 @@ function slides(origin: string): Slide[] {
       title: "해결",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="해결">조건부 약속 — "N곳이 같이 열면 나도 연다"</Title>
+          <Title kicker="해결">&ldquo;N곳이 같이 열면 나도 연다&rdquo; — 조건부 약속으로 풉니다</Title>
           <div className="flex items-center gap-8">
             <Box2 className="flex-1" icon={<Store />} title="사장님이 약속">나 포함 4곳이 모이면 24시까지</Box2>
             <Arrow />
@@ -100,10 +103,11 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "마스코트",
+      src: <>FLUX.1 schnell (Apache-2.0)로 팀이 생성 — 실제 인물·사진 아님</>,
       body: (
         <div className="grid h-full grid-cols-[1fr_1.3fr] items-center gap-16">
           <div className="flex h-full flex-col justify-between">
-            <Title kicker="마스코트">반딧불이 정령, 반디</Title>
+            <Title kicker="마스코트">모이면 환해지는 불빛, 반딧불이 반디입니다</Title>
             <p className="text-[44px] leading-[60px] font-semibold">
               한 마리 불빛은 작지만<br />
               <span className="text-lit">여럿이 모이면 밤이 환해져요.</span>
@@ -117,7 +121,7 @@ function slides(origin: string): Slide[] {
                 <li key={k}><b className="block text-[32px] leading-[42px] text-foreground">{k}</b>{v}</li>
               ))}
             </ul>
-            <p className="text-[24px] text-muted-foreground">FLUX.1 schnell로 만든 오리지널 · 같은 프롬프트·시드에 포즈만 바꿔 6장</p>
+            <p className="text-[24px] text-muted-foreground">오리지널 캐릭터 · 같은 프롬프트·시드에 포즈만 바꿔 6장</p>
           </div>
           <ul className="grid grid-cols-3 gap-6">
             {POSES.map(([pose, what, where]) => (
@@ -135,21 +139,22 @@ function slides(origin: string): Slide[] {
       title: "세 사용자",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="누가 쓰나">한 서비스, 세 개의 문 — 문마다 기능 탭</Title>
+          <Title kicker="사용자">사장님·손님·서울시가 한 골목을 함께 켭니다</Title>
           <div className="grid grid-cols-3 gap-8">
-            <Box2 icon={<Store />} title="사장님">약속하기 · 근처 행사 · 우리 골목 · 계산 근거</Box2>
+            <Box2 icon={<Store />} title="사장님">약속하기 · 근처 행사 · 우리 골목 · 계산 근거 · 내 가게</Box2>
             <Box2 icon={<MoonStar />} title="손님">오늘 밤 3D · 막차 · 핫플 · 축제 · 야경</Box2>
             <Box2 icon={<Landmark />} title="서울시">닫히는 골목 · 3D 관제(디지털 트윈)</Box2>
           </div>
-          <p className="text-[28px] text-muted-foreground">모바일·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
+          <p className="text-[28px] text-muted-foreground">모바일·폴드폰·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
         </div>
       ),
     },
     {
       title: "데이터",
+      src: <>서울 열린데이터광장 · 공공누리 출처 표시 — 데이터마다 이름은 표에</>,
       body: (
         <div className="flex h-full flex-col gap-10">
-          <Title kicker="데이터">서울 열린데이터광장 7종 + 3D·사진 데이터</Title>
+          <Title kicker="데이터">서울 열린데이터 7종으로 오늘 밤을 계산합니다</Title>
           <table className="w-full text-[28px] leading-[40px]">
             <thead className="text-left text-[24px] text-muted-foreground">
               <tr><th className="pb-4 font-medium">데이터</th><th className="pb-4 font-medium">어디에</th><th className="pb-4 font-medium">주기</th></tr>
@@ -165,7 +170,6 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold">+ 3D·사진 데이터 4종</td><td>건물·지형·도로·장소 사진 — 다음 장</td><td className="text-muted-foreground">빌드</td></tr>
             </tbody>
           </table>
-          <p className="mt-auto text-[24px] text-muted-foreground">서울 열린데이터광장 · 공공누리 출처 표시</p>
         </div>
       ),
     },
@@ -173,7 +177,7 @@ function slides(origin: string): Slide[] {
       title: "출처",
       body: (
         <div className="flex h-full flex-col gap-10">
-          <Title kicker="출처">어디서 받아 왔나 — 3D·사진·그림</Title>
+          <Title kicker="출처">3D·사진·그림, 모두 출처를 밝히고 씁니다</Title>
           <table className="w-full text-[26px] leading-[38px]">
             <thead className="text-left text-[22px] text-muted-foreground">
               <tr><th className="pb-4 font-medium">출처</th><th className="pb-4 font-medium">무엇에</th><th className="pb-4 font-medium">라이선스·표기</th></tr>
@@ -192,9 +196,10 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "계산",
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 (서울 열린데이터광장) · 2026년 최저임금 고시 (고용노동부)</>,
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="계산">한 시간 더 열면 남는 돈</Title>
+          <Title kicker="계산">한 시간 더 열면 얼마 남는지 보여 드립니다</Title>
           <div className="rounded-[32px] border-2 border-border bg-card p-12 text-[44px] leading-[72px] font-semibold">
             <p>저녁 점포당 시간당 매출</p>
             <p>× <span className="text-lit">오늘 밤 남는 사람</span> <span className="text-[30px] font-normal text-muted-foreground">실시간 인구 예보</span></p>
@@ -206,10 +211,15 @@ function slides(origin: string): Slide[] {
       ),
     },
     {
+      title: "계산 근거",
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 (서울 열린데이터광장) · 2026년 최저임금 고시 (고용노동부) · 계산식 frontend/src/lib/model.ts</>,
+      body: <Worked />,
+    },
+    {
       title: "구성",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="구성">화면 하나, 함수 셋, 저장소 하나</Title>
+          <Title kicker="구성">화면 하나, 함수 셋, 저장소 하나로 돌아갑니다</Title>
           <div className="flex items-center gap-6">
             <Box2 className="flex-1" icon={<Smartphone />} title="웹 앱">사장님 · 손님 · 서울시 · 관제 · 발표</Box2>
             <Arrow />
@@ -232,7 +242,7 @@ function slides(origin: string): Slide[] {
       title: "기술",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="기술">만든 것</Title>
+          <Title kicker="기술">직접 만들고, 실제 기기에서 검증했습니다</Title>
           <div className="grid grid-cols-2 gap-x-16 gap-y-10 text-[36px]">
             {[
               ["화면", "React 19 · TypeScript · Vite"],
@@ -255,12 +265,14 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "3D 관제",
+      src: <>건물 국토교통부 GIS건물통합정보 (브이월드) · 지형 AWS Terrain Tiles (SRTM 등) · 도로 © OpenStreetMap contributors (ODbL) · 가게 종로구 음식점 인허가</>,
       body: (
         <div className="flex h-full items-center gap-16">
           <div className="flex-1">
-            <Title kicker="서울시 관제">삼청로 디지털 트윈</Title>
-            <ul className="mt-12 grid gap-6 text-[34px] leading-[48px]">
-              <li className="flex items-center gap-5"><Box className="size-10 text-lit" aria-hidden />건물 1,180동 · 가게 {A.shops.length}곳 · 손님 화면에도</li>
+            <Title kicker="서울시 관제">삼청로의 오늘 밤을 3D로 한눈에 봅니다</Title>
+            <ul className="mt-10 grid gap-5 text-[34px] leading-[46px]">
+              <li className="flex items-start gap-5"><Box className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>실제 건물 1,180동</b><span className="block text-[26px] leading-[36px] text-muted-foreground">국토교통부 GIS건물통합정보의 윤곽·높이 그대로</span></span></li>
+              <li className="flex items-start gap-5"><Mountain className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>실제 지형</b><span className="block text-[26px] leading-[36px] text-muted-foreground">해발 43~131m 경사를 10m 격자로 · 가게 {A.shops.length}곳 실제 위치</span></span></li>
               <li className="flex items-center gap-5"><Radar className="size-10 text-lit" aria-hidden />빛기둥 높이 = 몇 시까지 여나</li>
               <li className="flex items-center gap-5"><MoonStar className="size-10 text-lit" aria-hidden />21→26시 슬라이더 · 실시간 변화 피드</li>
             </ul>
@@ -276,7 +288,7 @@ function slides(origin: string): Slide[] {
       title: "접근성",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="모두를 위해">누구나 쓸 수 있게</Title>
+          <Title kicker="접근성">누구나, 어떤 기기로든 쓸 수 있습니다</Title>
           <div className="grid grid-cols-3 gap-8">
             <Box2 title="색상 셋 6개">앰버 밤 · 네온 · 벚꽃 · 숲 · 낮 · <b className="text-foreground">고대비</b> — 모두 대비 4.5:1 이상</Box2>
             <Box2 title="키보드·스크린리더">건너뛰기 링크 · 초점 링 · 지도·차트 대체 텍스트 · 바뀌는 숫자 읽어 주기</Box2>
@@ -288,9 +300,10 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "사업성",
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} (서울 열린데이터광장) — 저녁 외식 상권 {S.dinner}곳의 밤 매출 유지율을 중앙값까지 올릴 때의 팀 추정</>,
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="사업성">골목의 &lsquo;오늘 밤 실제 영업&rsquo;을 처음 모으는 서비스</Title>
+          <Title kicker="사업성">골목의 &lsquo;오늘 밤 실제 영업&rsquo; 데이터를 처음 모읍니다</Title>
           <div className="grid grid-cols-[1fr_1.35fr] gap-12">
             <div className="grid content-start gap-8">
               <Big n={`${S.closed}곳`} label={`닫히는 골목 · 점포 ${S.closedStores.toLocaleString("ko-KR")}곳`} />
@@ -315,9 +328,10 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "실증",
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 생활인구 (서울 열린데이터광장)</>,
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="실증 계획">성립한 밤, 골목은 정말 붐볐나</Title>
+          <Title kicker="실증 계획">성립한 밤에 골목이 정말 붐비는지 확인하겠습니다</Title>
           <div className="flex items-center gap-8">
             <Box2 className="flex-1" title="1. 삼청동 상인 모집">약속 버튼만 — 가입 없이 문자 링크</Box2>
             <Arrow />
@@ -409,6 +423,7 @@ export function About() {
               className={cn("absolute inset-0 px-[96px] py-[88px] transition-[opacity,transform] duration-500 ease-[var(--ease-enter)]", k === i ? "opacity-100" : "pointer-events-none translate-x-6 opacity-0", k < i && "-translate-x-6")}
             >
               {s.body}
+              {s.src && <p className="absolute right-[96px] bottom-[30px] left-[96px] truncate text-[20px] text-muted-foreground/80">출처 · {s.src}</p>}
             </section>
           ))}
         </div>
@@ -435,6 +450,57 @@ export function About() {
         <ThemePicker />
       </nav>
       <span className="sr-only"><ArrowLeft /> <ArrowRight /></span>
+    </div>
+  );
+}
+
+/** 계산 근거 — 데모 가게(삼청로 141 · 양식)가 23→24시 한 시간 더 열 때, 같이(4곳) vs 혼자. 숫자는 손익 모델(lib/model.ts)이 그대로 낸다 */
+function Worked() {
+  const m = demo.model;
+  const me = demo.alley.shops.find((x) => x.id === demo.me) ?? demo.alley.shops[0];
+  const st = demo.alley.perStore[me.cat as keyof typeof demo.alley.perStore];
+  const H0 = 23, STAFF = 1;
+  const [t] = extension(m, st, H0, H0 + 1, MIN_TEAMS, STAFF);
+  const [a] = extension(m, st, H0, H0 + 1, 1, STAFF);
+  const n = (v: number) => Math.abs(v).toLocaleString("ko-KR");
+  const labor = Math.round(STAFF * m.wage * (H0 >= m.nightPremiumFrom ? 1.5 : 1));
+  const food = (r: typeof t) => r.sales - Math.round(r.sales * (1 - m.foodCostRate));
+  const rows: [ReactNode, string, string, ReactNode, boolean?][] = [
+    ["저녁 점포당 시간당 매출", `${n(st.eveHour)}원`, `${n(st.eveHour)}원`, <>상권분석서비스 추정매출 ÷ 점포 수 · 삼청동 {me.kind} {st.stores}곳 · {demo.meta.quarter}</>],
+    ["× 밤에 남는 사람", pct(m.popRet), pct(m.popRet), <>길단위인구 21~24시 ÷ 17~21시 · 시연 날은 <b className="text-foreground">실시간 인구 예보</b>로 바꿈</>],
+    ["× 남은 사람이 쓰는 비율", conv(m, MIN_TEAMS, convAlone(m, st)).toFixed(2), convAlone(m, st).toFixed(2), <>혼자 = 삼청동 {me.kind}의 실제 밤 매출에서 역산 · 같이 = 8곳이면 서울 중앙값 {m.convTogether.toFixed(2)}까지 <b className="text-foreground">(가정)</b></>],
+    ["= 매출", `${n(t.sales)}원`, `${n(a.sales)}원`, ""],
+    [`− 재료비 ${pct(m.foodCostRate)}`, `−${n(food(t))}`, `−${n(food(a))}`, <>외식업 식재료 원가율 <b className="text-foreground">(가정)</b></>],
+    [`− 인건비 ${STAFF}명`, `−${n(labor)}`, `−${n(labor)}`, <>2026 최저시급 {n(m.wage)}원 × 22시 이후 1.5배</>],
+    ["− 전기·가스", `−${n(m.utilityPerHour)}`, `−${n(m.utilityPerHour)}`, <>연장 1시간 <b className="text-foreground">(가정)</b></>],
+    ["= 남는 돈", `${t.profit >= 0 ? "+" : "−"}${n(t.profit)}원`, `${a.profit >= 0 ? "+" : "−"}${n(a.profit)}원`, "", true],
+  ];
+  return (
+    <div className="flex h-full flex-col justify-between gap-8">
+      <Title kicker="계산 근거">{me.addr} {me.kind}, {H0}시→{H0 + 1}시 한 시간을 직접 계산합니다</Title>
+      <table className="w-full text-[28px] leading-[38px] tabular-nums">
+        <thead className="text-left text-[22px] text-muted-foreground">
+          <tr>
+            <th className="pb-3 font-medium">항목</th>
+            <th className="pb-3 text-right font-medium text-lit">{MIN_TEAMS}곳 같이</th>
+            <th className="pb-3 text-right font-medium">혼자</th>
+            <th className="pb-3 pl-12 font-medium">근거</th>
+          </tr>
+        </thead>
+        <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3">
+          {rows.map(([k, tv, av, why, last], i) => (
+            <tr key={i} className={cn(last && "text-[40px] leading-[52px] font-extrabold", (i === 3 || last) && "[&_td]:border-t-2 [&_td]:border-foreground/40")}>
+              <td className={cn("font-semibold", !last && i !== 3 && "text-muted-foreground")}>{k}</td>
+              <td className={cn("text-right font-semibold", last && "text-lit")}>{tv}</td>
+              <td className={cn("text-right", last ? "text-negative" : "text-muted-foreground")}>{av}</td>
+              <td className="pl-12 text-[22px] leading-[30px] font-normal text-muted-foreground">{why}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-[24px] leading-[34px] text-muted-foreground">
+        혼자 열 때 값은 삼청동 {me.kind}의 실제 밤 매출과 같아지게 맞췄습니다(테스트로 확인). &lsquo;같이 열면 쓰는 비율이 오른다&rsquo;는 가정이라, 실증에서 생활인구·매출로 확인합니다. 5인 미만 가게는 야간 가산 의무가 없지만 보수적으로 넣었습니다.
+      </p>
     </div>
   );
 }

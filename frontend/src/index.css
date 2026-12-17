@@ -328,3 +328,10 @@ h1, h2, h3 { text-wrap: balance; }
 }
 
 .font-mono { font-variant-numeric: tabular-nums; }
+
+/* 글자 넘침 금지 — 한국어는 어절 단위로 줄바꿈하고, 상자보다 긴 토큰(주소·URL·영문)만 끊는다. 한 줄 '…' 대신 쓴다.
+   anywhere가 아니라 break-word: 최소 폭이 한 글자로 줄어 flex 줄에서 세로로 찌그러지는 일을 막는다 */
+@utility wrap-text {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

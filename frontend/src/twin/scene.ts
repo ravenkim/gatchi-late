@@ -892,6 +892,19 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const poiGroup = new Group();
   scene.add(poiGroup);
   const poiCards: HTMLElement[] = [];
+  /** 행사·역 카드가 3D 상자 밖으로 나가 글자가 잘리지 않게, 상자 안쪽으로 밀어 넣는다(가로) */
+  const keepCardsInside = () => {
+    if (!poiCards.length) return;
+    const box = el.getBoundingClientRect(), pad = 6;
+    for (const c of poiCards) {
+      if (!c.isConnected || c.style.display === "none") continue;
+      const shift = parseFloat(c.style.marginLeft) || 0;
+      const r = c.getBoundingClientRect();
+      const left = r.left - shift, right = r.right - shift;
+      const dx = left < box.left + pad ? box.left + pad - left : right > box.right - pad ? Math.max(box.left + pad - left, box.right - pad - right) : 0;
+      if (Math.abs(dx - shift) > 0.5) c.style.marginLeft = `${Math.round(dx)}px`;
+    }
+  };
   const COMPASS = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
   const compass = (x: number, n: number) => COMPASS[Math.round(((Math.atan2(x, n) * 180) / Math.PI + 360) / 45) % 8];
   const km = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`);
@@ -964,7 +977,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         const row = document.createElement("div");
         if (i) Object.assign(row.style, { marginTop: "4px", paddingTop: "4px", borderTop: "1px solid rgba(128,128,128,0.25)" });
         const head = document.createElement("div");
-        Object.assign(head.style, { display: "flex", alignItems: "center", gap: "5px", fontWeight: "700", fontSize: "12px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+        Object.assign(head.style, { display: "flex", alignItems: "flex-start", gap: "5px", fontWeight: "700", fontSize: "12px" });
         if (p.tag) {
           const tag = document.createElement("span");
           tag.textContent = p.tag;
@@ -972,14 +985,15 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
           head.append(tag);
         }
         const name = document.createElement("span");
-        Object.assign(name.style, { overflow: "hidden", textOverflow: "ellipsis" });
+        // 글자는 자르지 않고 두 줄까지 감싼다(한국어는 어절 단위)
+        Object.assign(name.style, { minWidth: "0", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical", wordBreak: "keep-all", overflowWrap: "anywhere" });
         name.textContent = p.title;
         head.append(name);
         row.append(head);
         for (const l of p.lines) {
           const d = document.createElement("div");
           d.textContent = l;
-          Object.assign(d.style, { opacity: "0.82", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+          Object.assign(d.style, { opacity: "0.82", wordBreak: "keep-all", overflowWrap: "anywhere" });
           row.append(d);
         }
         card.append(row);
@@ -1215,6 +1229,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       }
     }
     labelsR.render(scene, camera);
+    keepCardsInside();
   };
   raf = requestAnimationFrame(frame);
 

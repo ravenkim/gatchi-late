@@ -99,6 +99,7 @@ type Trip = {
 
 // ── 탭 1. 오늘 밤 골목 ────────────────────────────────────────────────────
 function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
+  const geo = useGeo();
   const { nowMs, st, route, show, setShow, stOn } = trip;
   const sync = useSync();
   const live = useLive();
@@ -131,6 +132,13 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
   );
 
   const best = lastBest(st);
+  // 내 근처 보기: 위치를 묻고(누른 뒤에만) 내 근처 판으로 내려간다
+  const seeNear = () => {
+    if (geo.status === "off") locate();
+    const el = document.getElementById("h-nearme");
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+  };
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
       <div className="order-1 min-w-0 lg:col-span-8">
@@ -172,6 +180,23 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
               </button>
             </span>
           </span>
+        </div>
+        {/* 첫 화면의 두 갈래 — 내 근처 / 핫플 */}
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={seeNear} className="press flex min-h-14 min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3 text-left hover:bg-accent md:px-4">
+            <LocateFixed className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0">
+              <span className="block font-semibold">내 근처 보기</span>
+              <span className="block text-xs text-muted-foreground break-keep">가까운 행사·야경</span>
+            </span>
+          </button>
+          <button type="button" onClick={() => go("hot")} className="press flex min-h-14 min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3 text-left hover:bg-accent md:px-4">
+            <Flame className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0">
+              <span className="block font-semibold">핫플 확인하기</span>
+              <span className="block text-xs text-muted-foreground break-keep">지금 붐비는 곳</span>
+            </span>
+          </button>
         </div>
         {view === "3d" ? (
           <Alley3D views={views} pois={pois} shops={show.shops} selected={selected} onPick={setSelected} className="h-[440px] md:h-[520px]" fallback={map2d} />
@@ -219,7 +244,7 @@ function AlleyTab({ go, trip }: { go: (t: TabId) => void; trip: Trip }) {
                     >
                       <Dot className="bg-lit" />
                       <span className="min-w-0">
-                        <span className="block truncate font-medium">{s.addr}</span>
+                        <span className="block line-clamp-3 wrap-text font-medium">{s.addr}</span>
                         <span className="block text-xs text-muted-foreground">{s.kind}</span>
                       </span>
                     </button>
@@ -646,8 +671,8 @@ function NearRow({ k, title, sub, href, onClick }: { k: string; title: string; s
     <>
       <span className="w-14 shrink-0 text-xs font-semibold text-muted-foreground">{k}</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground tabular-nums">{sub}</span>
+        <span className="block line-clamp-3 wrap-text font-medium">{title}</span>
+        <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground tabular-nums">{sub}</span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </>
@@ -735,8 +760,8 @@ function HotTab() {
               >
                 <PlacePhoto code={h.code} cat={h.cat} className="size-14 shrink-0 rounded-xl" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{h.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground tabular-nums">{h.cat}{dist(h) !== null && ` · ${howFar(dist(h)!)}`}</span>
+                  <span className="block line-clamp-3 wrap-text font-semibold">{h.name}</span>
+                  <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground tabular-nums">{h.cat}{dist(h) !== null && ` · ${howFar(dist(h)!)}`}</span>
                 </span>
                 <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5", code === h.code && "text-lit")} aria-hidden />
               </button>
@@ -935,7 +960,7 @@ function EventCard({ e, m }: { e: CityEvent; m?: number | null }) {
         {e.free && <Badge variant="outline" className="rounded-full">무료</Badge>}
       </div>
       <p className="mt-2 line-clamp-2 font-semibold leading-snug">{e.title}</p>
-      <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{m != null && <b className="font-semibold text-foreground">{howFar(m)} · </b>}{e.gu} · {e.place}</span></p>
+      <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="size-3.5 shrink-0" aria-hidden /><span className="line-clamp-2 wrap-text">{m != null && <b className="font-semibold text-foreground">{howFar(m)} · </b>}{e.gu} · {e.place}</span></p>
       <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums"><CalendarDays className="size-3.5 shrink-0" aria-hidden />{period}</p>
     </>
   );
@@ -1031,8 +1056,8 @@ function CourseStep({ n, k, title, sub, href }: { n: number; k: string; title: s
       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-lit text-sm font-bold text-lit-foreground tabular-nums">{n}</span>
       <span className="min-w-0">
         <span className="block text-xs text-muted-foreground">{k}</span>
-        <span className="block truncate font-semibold">{title}</span>
-        <span className="block truncate text-sm text-muted-foreground">{sub}</span>
+        <span className="block line-clamp-3 wrap-text font-semibold">{title}</span>
+        <span className="block line-clamp-2 wrap-text text-sm text-muted-foreground">{sub}</span>
       </span>
     </>
   );
@@ -1065,7 +1090,7 @@ function NightCard({ s, m, from }: { s: NightSpot; m: number; from: string }) {
         {s.desc && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{s.desc}</p>}
         <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1 text-sm">
           <li className="flex gap-1.5"><Clock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2">{s.hours || "운영시간 정보 없음"}</span></li>
-          {s.subway && <li className="flex gap-1.5"><TrainFront className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="truncate">{s.subway}</span></li>}
+          {s.subway && <li className="flex gap-1.5"><TrainFront className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{s.subway}</span></li>}
           <li className="flex gap-1.5 tabular-nums"><MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />{from}에서 {distLabel(m)}</li>
         </ul>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
@@ -1117,7 +1142,7 @@ function LateTab({ go }: { go: () => void }) {
             <li key={r.cd} className="grid min-h-14 grid-cols-[1.5rem_1fr_auto] items-center gap-3 py-2">
               <span className="text-center text-sm font-semibold text-muted-foreground tabular-nums">{i + 1}</span>
               <span className="min-w-0">
-                <span className="block truncate font-medium">{r.name.replace(/\(.*\)$/, "").trim()}</span>
+                <span className="block line-clamp-3 wrap-text font-medium">{r.name.replace(/\(.*\)$/, "").trim()}</span>
                 <span className="mt-1 flex items-center gap-2">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary" aria-hidden>
                     <span className="block h-full rounded-full bg-lit" style={{ width: `${(r.salesRet / max) * 100}%` }} />

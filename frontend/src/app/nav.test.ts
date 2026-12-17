@@ -15,6 +15,7 @@ describe("메뉴 지도와 주소", () => {
     expect(tabOf("/tonight", "nope")).toBeNull();
     expect(tabOf("/owner", "why")).toBe("why");
     expect(tabOf("/owner", "train")).toBeNull();
+    expect(tabOf("/owner", "shop")).toBe("shop");
   });
   it("3D 관제는 서울시 아래, 역할은 셋", () => {
     expect(ROLES.map((r) => r.label)).toEqual(["사장님", "손님", "서울시"]);

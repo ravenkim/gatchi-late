@@ -1,6 +1,6 @@
 // 사장님 — "오늘 밤 한 시간 더 열면 남을까, 몇 곳이 같이 여나?"  화면 설계: docs/design-system.md §8.3
 // 기능 탭(주소 ?tab=, 탭 줄은 Shell): 약속하기 · 근처 행사(near) · 우리 골목(alley) · 계산 근거(why)
-import { ArrowRight, ChevronRight, Lock, Map as MapIcon, MoonStar, PartyPopper, Store } from "lucide-react";
+import { ArrowRight, ChevronRight, Lock, Map as MapIcon, MapPin, MoonStar, PartyPopper, Store } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { cancel, claim, href, pledge, useSync } from "../sync";
 import { useEvents } from "../useCity";
 import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
+import { MyShop } from "./MyShop";
 import { ProfitBars } from "../ui/ProfitBars";
 import { useWidth } from "../ui/useWidth";
 
@@ -118,22 +119,29 @@ function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
   );
 
   return (
-    <Page className="pb-16 md:pb-0">
+    <Page className={tab === "shop" ? undefined : "pb-16 md:pb-0"}>
       {/* 가게 줄 */}
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex size-10 items-center justify-center rounded-2xl bg-secondary text-lit" aria-hidden>
           <Store className="size-5" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">{me.addr}</h1>
+        <div className="min-w-0 flex-1 basis-40">
+          <h1 className="wrap-text text-xl font-bold tracking-tight md:text-2xl">{me.addr}</h1>
           <p className="text-sm text-muted-foreground">
             {me.kind} · 평소 {hourLabel(CLOSE)} 마감{sync.room ? ` · 방 ${sync.room}` : ""}
           </p>
         </div>
+        {tab !== "shop" && !sync.room && (
+          <a href={href("/owner", null, "shop")} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground">
+            <MapPin className="size-4" aria-hidden /> 위치 바꾸기
+          </a>
+        )}
         <NaverLink query={`삼청동 ${me.addr}`} />
       </div>
 
-      {tab === "near" ? (
+      {tab === "shop" ? (
+        <MyShop me={me} />
+      ) : tab === "near" ? (
         near.ready && near.events.length + near.spots.length > 0 ? (
           <NearbyPanel near={near} until={until} full />
         ) : (
@@ -153,7 +161,7 @@ function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
                   <li key={p.shop} className="flex min-h-12 items-center gap-3 py-2">
                     <Dot className={on ? "bg-lit" : "bg-dot"} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
+                      <span className="block line-clamp-2 wrap-text font-medium">
                         {s.addr}
                         {p.shop === me.id && <span className="text-muted-foreground"> · 우리</span>}
                       </span>
@@ -217,7 +225,7 @@ function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
           <h2 id="h-decide" className="sr-only">
             오늘 밤 결정
           </h2>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
             <div className="rounded-2xl bg-lit-soft/60 p-4">
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
                 <Dot className="bg-lit" /> {nTogether}곳 같이
@@ -335,7 +343,10 @@ function MerchantFor({ me, tab }: { me: Shop; tab: string | null }) {
       )}
 
       {/* 모바일: 약속 버튼은 아래 탭 바 위에 고정 */}
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border/60 bg-background/90 px-4 py-3 backdrop-blur-md md:hidden">{action}</div>
+      {/* 내 가게 탭은 가게를 고르는 화면이라 약속 버튼을 띄우지 않는다(정하기 버튼과 겹침) */}
+      {tab !== "shop" && (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border/60 bg-background/90 px-4 py-3 backdrop-blur-md md:hidden">{action}</div>
+      )}
     </Page>
   );
 }
@@ -370,13 +381,13 @@ function NearbyPanel({ near, until, full = false }: { near: Nearby; until: numbe
             </Badge>
             <span className="min-w-0 flex-1">
               {e.url ? (
-                <a href={e.url} target="_blank" rel="noreferrer noopener" className="relative block truncate font-medium underline-offset-4 hover:underline">
+                <a href={e.url} target="_blank" rel="noreferrer noopener" className="relative block line-clamp-3 wrap-text font-medium underline-offset-4 hover:underline">
                   {e.title}<span className="sr-only"> (새 창)</span>
                 </a>
               ) : (
-                <span className="block truncate font-medium">{e.title}</span>
+                <span className="block line-clamp-3 wrap-text font-medium">{e.title}</span>
               )}
-              <span className="block truncate text-xs text-muted-foreground">{e.place}{e.time ? ` · ${e.time}` : ""}</span>
+              <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{e.place}{e.time ? ` · ${e.time}` : ""}</span>
             </span>
             <span className="shrink-0 text-sm text-muted-foreground tabular-nums">걸어서 {walkMin(m)}분</span>
           </li>
@@ -385,8 +396,8 @@ function NearbyPanel({ near, until, full = false }: { near: Nearby; until: numbe
           <li key={s.id} className="flex min-h-14 items-center gap-3 py-2">
             <Badge variant="outline" className="shrink-0 rounded-full">야경</Badge>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{s.name}</span>
-              <span className="block truncate text-xs text-muted-foreground">{s.hours}</span>
+              <span className="block line-clamp-2 wrap-text font-medium">{s.name}</span>
+              <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{s.hours}</span>
             </span>
             <span className="shrink-0 text-sm text-muted-foreground tabular-nums">걸어서 {walkMin(m)}분</span>
           </li>

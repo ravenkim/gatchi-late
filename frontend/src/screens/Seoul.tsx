@@ -34,7 +34,7 @@ export function Seoul() {
       <PageHead
         icon={<Landmark className="size-6 text-lit" aria-hidden />}
         title="닫히는 골목"
-        sub={<>사람은 남는데 매출은 절반도 안 남는 곳 <span className="font-semibold text-lit tabular-nums">{S.closed}곳</span></>}
+        sub={<>밤에 사람은 남는데 매출은 그만큼 남지 않는 곳 <span className="font-semibold text-lit tabular-nums">{S.closed}곳</span></>}
         right={
           <div className="flex flex-wrap gap-2">
             <Button onClick={csv}>
@@ -47,7 +47,7 @@ export function Seoul() {
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1">
         <Kpi label="놓친 밤 외식 매출 · 연" value={<>{eok(S.missedYear)}<span className="ml-0.5 text-base font-medium text-muted-foreground">원</span></>} lit />
         <Kpi label="닫히는 골목" value={<>{S.closed}<span className="ml-0.5 text-base font-medium text-muted-foreground">곳 / {S.dinner}</span></>} />
-        <Kpi label="밤 사람 → 밤 매출 (중앙값)" value={<>{pct(S.popRetMedian)} <ArrowRight className="inline size-5 text-muted-foreground" aria-label="에서" /> {pct(S.salesRetMedian)}</>} />
+        <Kpi label="밤에 남는 비율 · 사람 → 매출 (중앙값)" value={<>{pct(S.popRetMedian)} <ArrowRight className="inline size-5 text-muted-foreground" aria-label="에서" /> {pct(S.salesRetMedian)}</>} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
@@ -65,14 +65,14 @@ export function Seoul() {
           <div ref={plotRef}>
             <Scatter rows={S.rows} selected={selected} onSelect={setSelected} W={plotW} H={plotW < 500 ? Math.round(plotW * 0.85) : 380} />
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">저녁(17~21시) 대비 밤(21~24시) 시간당 · 점선 아래 = 매출이 사람의 절반도 안 남음</p>
+          <p className="mt-2 text-xs text-muted-foreground">저녁(17~21시) 대비 밤(21~24시)에 남는 비율, 시간당 · 점선 아래 = 매출이 남는 비율이 사람이 남는 비율의 절반 이하</p>
           <div className="mt-4 rounded-2xl bg-secondary p-4" aria-live="polite">
             <p className="font-semibold">
               {sel.name} <span className="font-normal text-muted-foreground">· {sel.gu} {sel.dong}</span>
             </p>
             <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-              <Mini k="밤 사람" v={pct(sel.popRet)} />
-              <Mini k="밤 매출" v={pct(sel.salesRet)} />
+              <Mini k="밤에 남는 사람" v={pct(sel.popRet)} />
+              <Mini k="밤에 남는 매출" v={pct(sel.salesRet)} />
               <Mini k={sel.closed ? "놓친 매출·분기" : "외식 점포"} v={sel.closed ? eok(sel.missedQ) : `${sel.stores}곳`} />
             </div>
             {sel.name === demo.alley.name && (
@@ -105,7 +105,7 @@ export function Seoul() {
                   className="h-12 cursor-pointer aria-selected:bg-secondary"
                 >
                   <TableCell className="max-w-[180px]">
-                    <span className="block truncate font-medium">{short(r.name)}</span>
+                    <span className="block line-clamp-2 wrap-text font-medium">{short(r.name)}</span>
                     <span className="block text-xs text-muted-foreground">{r.gu}</span>
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums">{pct(r.popRet)}</TableCell>
@@ -128,7 +128,7 @@ function Kpi({ label, value, lit = false }: { label: string; value: ReactNode; l
   return (
     <div className="rounded-3xl border border-border bg-card p-4 sm:p-5">
       <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1 whitespace-nowrap text-[24px] leading-9 font-bold tracking-tight tabular-nums sm:text-[32px] sm:leading-10 ${lit ? "text-lit" : ""}`}>{value}</p>
+      <p className={`mt-1 wrap-text text-[24px] leading-9 font-bold tracking-tight tabular-nums sm:text-[32px] sm:leading-10 ${lit ? "text-lit" : ""}`}>{value}</p>
     </div>
   );
 }
@@ -165,7 +165,7 @@ function Scatter({ rows, selected, onSelect, W, H }: { rows: Row[]; selected: st
       <text x={L + 8} y={T + 2} dominantBaseline="hanging" style={{ fill: "var(--muted-foreground)" }}>↑ 밤에 남는 매출</text>
       {W >= 500 && (
         <>
-          <text x={x(max) - 4} y={y(max / 2) - 8} textAnchor="end">매출 = 사람의 절반</text>
+          <text x={x(max) - 4} y={y(max / 2) - 8} textAnchor="end">매출 비율 = 사람 비율의 ½</text>
           <text x={W - R} y={y(0) - 8} textAnchor="end" style={{ fill: "var(--muted-foreground)" }}>밤에 남는 사람 →</text>
         </>
       )}

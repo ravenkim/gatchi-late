@@ -23,6 +23,7 @@ export const POLL_MS = 1500;
 const MAX_BACKOFF_MS = 6000;
 const LOCAL_KEY = "gatchi-late-demo-v1";
 const CLIENT_KEY = "gatchi-late-client";
+const ME_KEY = "gatchi-late-me"; // 로컬 모드에서 사장님이 고른 '내 가게' (골목 가게 ID)
 
 export const seedPledges: RoomPledge[] = demo.pledges.map((p, i) => ({ shop: p.shop, tiers: [{ until: p.until, minShops: p.minShops }], by: "seed", at: i }));
 
@@ -72,7 +73,17 @@ function loadLocal(): RoomPledge[] {
   }
   return seedPledges;
 }
-const localState = (): SyncState => ({ room: null, pledges: typeof localStorage === "undefined" ? seedPledges : loadLocal(), you: demo.me, locked: false, claims: 0, v: 0, status: "local", lastOk: null, error: null });
+/** 로컬 모드의 내 가게 — 고른 적 없거나 골목에 없는 ID면 데모 가게 */
+function loadMe(): string {
+  try {
+    const id = localStorage.getItem(ME_KEY);
+    if (id && demo.alley.shops.some((x) => x.id === id)) return id;
+  } catch {
+    /* 못 읽으면 데모 가게 */
+  }
+  return demo.me;
+}
+const localState = (): SyncState => ({ room: null, pledges: typeof localStorage === "undefined" ? seedPledges : loadLocal(), you: typeof localStorage === "undefined" ? demo.me : loadMe(), locked: false, claims: 0, v: 0, status: "local", lastOk: null, error: null });
 
 let state: SyncState = localState();
 let overlay: { shop: string; pledge: RoomPledge | null } | null = null; // 응답 오기 전 내 변경
@@ -214,6 +225,18 @@ function saveLocal(p: RoomPledge[]) {
     /* 저장 못 해도 화면은 동작 */
   }
 }
+/** 내 가게 바꾸기 — 로컬 모드만. 방 모드는 서버가 겹치지 않게 배정하므로 바꾸지 않는다 */
+export function setMyShop(id: string): boolean {
+  if (state.room || !demo.alley.shops.some((x) => x.id === id)) return false;
+  try {
+    localStorage.setItem(ME_KEY, id);
+  } catch {
+    /* 저장 못 해도 이번 화면에서는 바뀐다 */
+  }
+  set({ you: id, error: null });
+  return true;
+}
+
 export function resetLocal() {
   saveLocal(seedPledges);
   set({ pledges: seedPledges, error: null });

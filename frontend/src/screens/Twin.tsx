@@ -324,7 +324,7 @@ export function Twin() {
 
   if (state === "nogl")
     return (
-      <div className="grid h-[calc(100dvh-102px)] w-full place-items-center bg-background p-6 text-foreground">
+      <div className="grid h-[calc(100dvh-114px)] sm:h-[calc(100dvh-102px)] w-full place-items-center bg-background p-6 text-foreground">
         <div className={cn(GLASS, "max-w-sm p-6 text-center")}>
           <Building className="mx-auto mb-3 size-8 text-muted-foreground" aria-hidden="true" />
           <p className="text-base font-semibold">3D를 지원하지 않는 기기예요</p>
@@ -346,7 +346,7 @@ export function Twin() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div ref={rootRef} className="relative h-[calc(100dvh-102px)] w-full overflow-hidden bg-background text-foreground [&:fullscreen]:h-dvh">
+      <div ref={rootRef} className="relative h-[calc(100dvh-114px)] sm:h-[calc(100dvh-102px)] w-full overflow-hidden bg-background text-foreground [&:fullscreen]:h-dvh">
         {/* 3D */}
         <div ref={mapRef} role="application" aria-label={summary} tabIndex={0} className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" />
         {state === "loading" && (
@@ -458,7 +458,7 @@ export function Twin() {
             <span className="text-sm font-semibold tabular-nums">{litCount}곳</span>
             <Hourglass className="size-4 text-muted-foreground" aria-hidden="true" />
             <span className="text-sm tabular-nums">{waitingCount}</span>
-            {live && <span className="truncate text-xs text-muted-foreground">{live.congest}{live.weather ? ` · ${Math.round(live.weather.temp)}°` : ""}</span>}
+            {live && <span className="wrap-text text-xs text-muted-foreground">{live.congest}{live.weather ? ` · ${Math.round(live.weather.temp)}°` : ""}</span>}
             {sheet ? <ChevronDown className="ml-auto size-5" aria-hidden="true" /> : <ChevronUp className="ml-auto size-5" aria-hidden="true" />}
           </button>
           {/* 데스크톱 접기 */}
@@ -492,7 +492,7 @@ export function Twin() {
                   <li key={f.k}>
                     <button type="button" onClick={() => pick(f.id)} className="flex min-h-8 w-full items-center gap-2 rounded-md px-1 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
                       <Marker status={f.on ? "lit" : "none"} />
-                      <span className="min-w-0 flex-1 truncate">{f.text}</span>
+                      <span className="min-w-0 flex-1 line-clamp-2 wrap-text">{f.text}</span>
                       <time className="shrink-0 tabular-nums text-muted-foreground">{f.t}</time>
                     </button>
                   </li>
@@ -530,7 +530,7 @@ export function Twin() {
                         className={cn("flex h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring", s.id === selected && "bg-accent")}
                       >
                         <Marker status={v.status} />
-                        <span className="min-w-0 flex-1 truncate">
+                        <span className="min-w-0 flex-1 line-clamp-2 wrap-text">
                           {s.addr} <span className="text-muted-foreground">{s.kind}</span>
                         </span>
                         <span className={cn("shrink-0 text-xs tabular-nums", v.status === "lit" ? "font-semibold text-lit" : "text-muted-foreground")}>
@@ -551,7 +551,7 @@ export function Twin() {
             <div className="flex items-start gap-2">
               <Marker status={selView.status} className="mt-1.5" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{sel.addr}</p>
+                <p className="wrap-text text-sm font-semibold">{sel.addr}</p>
                 <p className="text-xs text-muted-foreground">
                   {sel.kind}
                   {sel.cat && sel.cat !== sel.kind ? ` · ${sel.cat}` : ""}
@@ -620,10 +620,10 @@ function Kpi({ icon, value, unit, label, accent, title }: { icon: ReactNode; val
     <div className="rounded-lg border border-border/70 bg-background/40 px-2 py-2 md:px-3" title={title}>
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground [&_svg]:size-3.5" aria-hidden="true">
         {icon}
-        <span className="truncate">{label}</span>
+        <span className="wrap-text">{label}</span>
       </div>
       <p className="mt-0.5 flex items-baseline gap-0.5">
-        <span className={cn("truncate text-lg font-bold tabular-nums md:text-2xl", accent && "text-lit")}>{value}</span>
+        <span className={cn("wrap-text text-lg font-bold tabular-nums md:text-2xl", accent && "text-lit")}>{value}</span>
         {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
         <span className="sr-only"> {label}</span>
       </p>

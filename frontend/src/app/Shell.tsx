@@ -77,16 +77,16 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
         {/* 기능 탭 줄 — 지금 역할로 할 수 있는 것 전부 */}
         {role && (
           <nav aria-label={`${role.label} 기능`} className="border-t border-border/40">
-            <ul className="no-scrollbar mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 md:px-4">
+            <ul className="no-scrollbar mx-auto flex max-w-6xl overflow-x-auto px-1 sm:gap-1 sm:px-2 md:px-4">
               {role.tabs.map((t) => {
                 const on = t.path === path && t.id === cur;
                 return (
-                  <li key={t.label} className="flex-1 shrink-0 md:flex-none">
+                  <li key={t.label} className="min-w-0 flex-1 sm:shrink-0 md:flex-none">
                     <a
                       href={href(t.path, room, t.id)}
                       aria-current={on ? "page" : undefined}
                       className={cn(
-                        "relative flex h-11 items-center justify-center gap-1.5 px-2 text-[14px] font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground md:px-3.5 md:text-[15px]",
+                        "relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground sm:h-11 sm:flex-row sm:gap-1.5 sm:px-2 sm:text-[14px] md:px-3.5 md:text-[15px]",
                         "after:absolute after:inset-x-2.5 after:bottom-0 after:h-[3px] after:rounded-full after:bg-foreground after:opacity-0 after:transition-opacity",
                         on && "text-foreground after:opacity-100",
                       )}
