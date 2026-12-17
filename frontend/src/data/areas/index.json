@@ -1,0 +1,98 @@
+[
+ {
+  "key": "hongdae",
+  "code": "POI007",
+  "name": "홍대 관광특구",
+  "bbox": {
+   "west": 126.916181,
+   "east": 126.926379,
+   "south": 37.549878,
+   "north": 37.557962
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ },
+ {
+  "key": "yeonnam",
+  "code": "POI073",
+  "name": "연남동",
+  "bbox": {
+   "west": 126.91724,
+   "east": 126.92744,
+   "south": 37.557578,
+   "north": 37.565662
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ },
+ {
+  "key": "seongsu",
+  "code": "POI068",
+  "name": "성수카페거리",
+  "bbox": {
+   "west": 127.051502,
+   "east": 127.061698,
+   "south": 37.538928,
+   "north": 37.547012
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ },
+ {
+  "key": "itaewon",
+  "code": "POI004",
+  "name": "이태원 관광특구",
+  "bbox": {
+   "west": 126.989282,
+   "east": 126.999478,
+   "south": 37.530398,
+   "north": 37.538482
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ },
+ {
+  "key": "ikseon",
+  "code": "POI116",
+  "name": "익선동",
+  "bbox": {
+   "west": 126.98453,
+   "east": 126.99473,
+   "south": 37.568618,
+   "north": 37.576702
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ },
+ {
+  "key": "seochon",
+  "code": "POI067",
+  "name": "서촌",
+  "bbox": {
+   "west": 126.964479,
+   "east": 126.974681,
+   "south": 37.576328,
+   "north": 37.584412
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ },
+ {
+  "key": "gangnam",
+  "code": "POI014",
+  "name": "강남역",
+  "bbox": {
+   "west": 127.023035,
+   "east": 127.033225,
+   "south": 37.494818,
+   "north": 37.502902
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ },
+ {
+  "key": "kondae",
+  "code": "POI015",
+  "name": "건대입구역",
+  "bbox": {
+   "west": 127.063102,
+   "east": 127.073298,
+   "south": 37.535928,
+   "north": 37.544012
+  },
+  "buildings": "© OpenStreetMap contributors (ODbL)"
+ }
+]

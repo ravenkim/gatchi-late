@@ -66,7 +66,7 @@ export type TwinScene = {
   setShops(views: Map<string, ShopView>, hour: number): void;
   setLayers(l: Layers): void;
   setSelected(id: string | null): void;
-  fly(target: Preset | { shop: string }, instant?: boolean): void;
+  fly(target: Preset | { shop: string } | { lat: number; lon: number }, instant?: boolean): void;
   setOrbit(on: boolean): void;
   /** 오른쪽 패널이 가리는 폭(px) — 장면 중심을 그만큼 왼쪽으로 */
   setInset(px: number): void;
@@ -101,10 +101,42 @@ type Opts = {
   reducedMotion: boolean;
   onPick(id: string | null): void;
   onOrbit(on: boolean): void;
+  /** 그릴 지역 (없으면 삼청동 골목) */
+  area?: AreaData;
 };
 
-const SHOPS = demo.alley.shops;
-const BBOX = demo.alley.bbox;
+type Street = { name?: string; major?: boolean; pts: number[][] };
+type Grid = { west: number; south: number; east: number; north: number; nx: number; ny: number; h: number[]; attribution?: string };
+type Landmark = { name: string; kind: string; lat: number; lon: number };
+type Shop = (typeof demo.alley.shops)[number];
+/** 3D로 그릴 지역 — 삼청동 골목(가게·빛기둥) 또는 핫플 지역(scripts/build-areas.mjs, 가게 없음) */
+export type AreaData = {
+  key: string;
+  name: string;
+  bbox: { west: number; east: number; south: number; north: number };
+  buildings: { attribution: string; b: unknown[] };
+  terrain: Grid;
+  streets: Street[];
+  landmarks: { items: Landmark[] };
+  shops?: Shop[];
+  /** 받침대 밖이어도 가장자리에 "○○ 쪽"을 세울 만큼 알려진 곳 */
+  edgeOk?: string[];
+};
+export const SAMCHEONG_3D: AreaData = {
+  key: "samcheong",
+  name: "삼청로",
+  bbox: demo.alley.bbox,
+  buildings: buildings as AreaData["buildings"],
+  terrain: terrain as Grid,
+  streets: demo.alley.streets as Street[],
+  landmarks,
+  shops: demo.alley.shops,
+  edgeOk: ["경복궁", "삼청공원", "감사원", "정독도서관"],
+};
+// 지금 그리는 지역 — createTwin이 loadArea로 바꾼다 (3D는 화면에 한 번에 하나)
+let AREA: AreaData = SAMCHEONG_3D;
+let SHOPS: Shop[] = [];
+let BBOX = SAMCHEONG_3D.bbox;
 /** 마감 시각 → 빛기둥 높이(m). 22시 42m … 새벽 2시 130m */
 export const pillarHeight = (until: number) => 20 + (until - 21) * 22;
 /** 디오라마라 건물 높이를 과장한다 */
@@ -116,18 +148,17 @@ const BLACK: RGBA = [0, 0, 0, 255];
 const WHITE: RGBA = [255, 255, 255, 255];
 
 // ── 좌표 ──────────────────────────────────────────────────────────────
-const LON0 = (BBOX.west + BBOX.east) / 2, LAT0 = (BBOX.south + BBOX.north) / 2;
-const M_LON = 111_320 * Math.cos((LAT0 * Math.PI) / 180), M_LAT = 111_320;
+let LON0 = 0, LAT0 = 0, M_LON = 1;
+const M_LAT = 111_320;
 const toX = (lon: number) => (lon - LON0) * M_LON;
 const toN = (lat: number) => (lat - LAT0) * M_LAT; // 북쪽(m). 장면 z = -N
-const HALF_W = ((BBOX.east - BBOX.west) / 2) * M_LON;
-const HALF_D = ((BBOX.north - BBOX.south) / 2) * M_LAT;
+let HALF_W = 0, HALF_D = 0;
 const PAD = 14;
 const PLINTH_T = 30;
 
 // ── 지형: 10m 격자(scripts/build-terrain.mjs) 이중선형 — 가장 낮은 곳이 y = 0 ──
-const TG = terrain as { west: number; south: number; east: number; north: number; nx: number; ny: number; h: number[] };
-const H0 = Math.min(...TG.h);
+let TG: Grid = SAMCHEONG_3D.terrain;
+let H0 = 0;
 /** 골목 좌표(동 x m, 북 n m) → 땅 높이(m) */
 function ground(x: number, n: number) {
   const lon = LON0 + x / M_LON, lat = LAT0 + n / M_LAT;
@@ -154,31 +185,49 @@ const hash = (n: number) => {
 // ── 건물: 윤곽 → 모서리 둥근 돌출, 하나로 합친다 ─────────────────────────
 /** kind 0 평지붕 · 1 한옥(목구조, 기와지붕) · 2 높이 추정. body = 벽 꼭짓점 수(그 뒤가 지붕) */
 type Bld = { h: number; ring: number[][]; kind: number; cx: number; cy: number; start: number; count: number; body: number; top: number };
-const BLDS: Bld[] = [];
-for (const [h, ring, kind = 0] of buildings.b as [number, number[][], number?][]) {
-  let cx = 0, cy = 0;
-  for (const [x, y] of ring) (cx += x), (cy += y);
-  cx /= ring.length;
-  cy /= ring.length;
-  // 받침대 밖은 버린다
-  if (Math.abs(toX(cx)) > HALF_W || Math.abs(toN(cy)) > HALF_D) continue;
-  BLDS.push({ h, ring, kind, cx, cy, start: 0, count: 0, body: 0, top: 0 });
-}
+let BLDS: Bld[] = [];
 /** 가게가 들어 있는 건물(없으면 15m 안 가장 가까운 건물) */
-const shopBuilding = new Map<string, number>();
-for (const s of SHOPS) {
-  let best = -1, bd = 15;
-  for (let i = 0; i < BLDS.length; i++) {
-    const b = BLDS[i];
-    const d = Math.hypot((b.cx - s.lon) * M_LON, (b.cy - s.lat) * M_LAT);
-    if (d > 80) continue;
-    if (inside(s.lon, s.lat, b.ring)) {
-      best = i;
-      break;
-    }
-    if (d < bd) (bd = d), (best = i);
+let shopBuilding = new Map<string, number>();
+let STREETS: Street[] = [];
+
+/** 지역을 바꾼다 — 좌표 원점·받침대 크기·지형·건물·도로·가게 */
+function loadArea(a: AreaData) {
+  AREA = a;
+  SHOPS = a.shops ?? [];
+  BBOX = a.bbox;
+  LON0 = (BBOX.west + BBOX.east) / 2;
+  LAT0 = (BBOX.south + BBOX.north) / 2;
+  M_LON = 111_320 * Math.cos((LAT0 * Math.PI) / 180);
+  HALF_W = ((BBOX.east - BBOX.west) / 2) * M_LON;
+  HALF_D = ((BBOX.north - BBOX.south) / 2) * M_LAT;
+  TG = a.terrain;
+  H0 = TG.h.reduce((m, v) => Math.min(m, v), Infinity);
+  STREETS = a.streets;
+  BLDS = [];
+  for (const [h, ring, kind = 0] of a.buildings.b as [number, number[][], number?][]) {
+    let cx = 0, cy = 0;
+    for (const [x, y] of ring) (cx += x), (cy += y);
+    cx /= ring.length;
+    cy /= ring.length;
+    // 받침대 밖은 버린다
+    if (Math.abs(toX(cx)) > HALF_W || Math.abs(toN(cy)) > HALF_D) continue;
+    BLDS.push({ h, ring, kind, cx, cy, start: 0, count: 0, body: 0, top: 0 });
   }
-  if (best >= 0) shopBuilding.set(s.id, best);
+  shopBuilding = new Map();
+  for (const s of SHOPS) {
+    let best = -1, bd = 15;
+    for (let i = 0; i < BLDS.length; i++) {
+      const b = BLDS[i];
+      const d = Math.hypot((b.cx - s.lon) * M_LON, (b.cy - s.lat) * M_LAT);
+      if (d > 80) continue;
+      if (inside(s.lon, s.lat, b.ring)) {
+        best = i;
+        break;
+      }
+      if (d < bd) (bd = d), (best = i);
+    }
+    if (best >= 0) shopBuilding.set(s.id, best);
+  }
 }
 
 /** 더글러스-포이커 단순화 (닫힌 고리) — 지붕 경사를 줄일 때 잔 꼭짓점이 가시처럼 튀지 않게 */
@@ -308,8 +357,6 @@ function ribbon(segs0: [Vector2, Vector2][], w: number, y: number) {
   g.computeVertexNormals();
   return g;
 }
-type Street = { name?: string; major?: boolean; pts: number[][] };
-const STREETS = demo.alley.streets as Street[];
 function streetSegments(major: boolean) {
   const out: [Vector2, Vector2][] = [];
   for (const st of STREETS) {
@@ -368,6 +415,7 @@ const Sanitize = {
 };
 
 export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
+  loadArea(opts.area ?? SAMCHEONG_3D);
   const mobile = opts.mobile;
   const renderer = new WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
@@ -398,7 +446,10 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     <path d="M15 26 L11.5 18 L15 19.4 L18.5 18 Z" fill="currentColor" opacity=".4"/></svg>`;
   el.appendChild(compassBtn);
   const compassSvg = compassBtn.querySelector("svg") as SVGElement;
-  opts.credits.textContent = `건물 ${buildings.attribution} · 지형 ${terrain.attribution} · 도로 © OpenStreetMap contributors (ODbL)`;
+  opts.credits.textContent =
+    AREA.key === "samcheong"
+      ? `건물 ${AREA.buildings.attribution} · 지형 ${TG.attribution ?? "AWS Terrain Tiles"} · 도로 © OpenStreetMap contributors (ODbL)`
+      : `건물·도로·장소 ${AREA.buildings.attribution}${/OpenStreetMap/.test(AREA.buildings.attribution) ? "" : " · 도로 © OpenStreetMap contributors"} · 높이 일부 추정 · 지형 AWS Terrain Tiles`;
 
   const scene = new Scene();
   scene.fog = new Fog(0x000000, 900, 3200);
@@ -497,6 +548,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const byName = new Map<string, number[][]>();
   for (const st of STREETS) {
     if (!st.major || !st.name) continue;
+    // 핫플 지역은 큰길 이름만 — 번호 붙은 골목길(강남대로102길 등)까지 달면 글자가 건물을 덮는다
+    if (AREA.key !== "samcheong" && (/\d+[가-힣]{0,2}길$/.test(st.name) || !/[가-힣]/.test(st.name))) continue;
     const prev = byName.get(st.name);
     if (!prev || prev.length < st.pts.length) byName.set(st.name, st.pts);
   }
@@ -514,8 +567,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   }
   // 아는 장소 이름 (OSM) — 처음 보는 사람도 "경복궁 옆 삼청동"인 걸 알게. 받침대 밖이면 그 방향 가장자리에 "○○ 쪽"
   const LM_X = HALF_W + PAD - 4, LM_N = HALF_D + PAD - 4;
-  const EDGE_OK = new Set(["경복궁", "삼청공원", "감사원", "정독도서관"]); // 밖에 있어도 "○○ 쪽"을 세울 만큼 알려진 곳
-  for (const l of landmarks.items) {
+  const EDGE_OK = new Set(AREA.edgeOk ?? []); // 밖에 있어도 "○○ 쪽"을 세울 만큼 알려진 곳
+  for (const l of AREA.landmarks.items) {
     let x = toX(l.lon), n = toN(l.lat);
     const inside = Math.abs(x) <= LM_X && Math.abs(n) <= LM_N;
     if (!inside && !EDGE_OK.has(l.name)) continue;
@@ -1102,7 +1155,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const onVis = () => document.hidden && setOrbit(false);
   document.addEventListener("visibilitychange", onVis);
 
-  function fly(target: Preset | { shop: string }, instant = false) {
+  function fly(target: Preset | { shop: string } | { lat: number; lon: number }, instant = false) {
     if (typeof target === "string") {
       const wasOrbit = orbiting && target === "lit";
       if (!wasOrbit) setOrbit(false);
@@ -1111,6 +1164,14 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       return;
     }
     setOrbit(false);
+    if ("lat" in target) {
+      // 상권 가운데로 — 받침대 안으로 당겨서, 둘레가 보이게 조금 멀리
+      const x = Math.max(-HALF_W * 0.8, Math.min(HALF_W * 0.8, toX(target.lon)));
+      const n = Math.max(-HALF_D * 0.8, Math.min(HALF_D * 0.8, toN(target.lat)));
+      const tgt = new Vector3(x, ground(x, n) + 6, -n);
+      flyTo(tgt, camAt(tgt, HEADING, PITCH, fitDist(Math.hypot(HALF_W, HALF_D) * 0.62)), instant);
+      return;
+    }
     const o = shopObjs.get(target.shop);
     if (!o) return;
     const tgt = o.pos.clone().setY(o.pos.y + (o.until ? pillarHeight(o.until) / 3 : 8));

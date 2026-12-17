@@ -27,6 +27,7 @@
 | 건물 윤곽·높이·층수·구조 | 국토교통부 **GIS건물통합정보** (브이월드 데이터 API `LT_C_BLDGINFO`) | `VWORLD_KEY=… VWORLD_DOMAIN=… node scripts/build-buildings.mjs` (LX 기관 키, 실행할 때만) | `src/data/buildings.json` 1,180동. 높이 = 실측 높이 → 지상 층수×3.3m → 모르면 6.4m(197동). 구조 51(일반목구조) 400동은 한옥 기와지붕 | 브이월드 이용약관, 화면에 "국토교통부 GIS건물통합정보(브이월드)" 표기 | 2026-12-16 |
 | 지형 높이 | AWS Open Data **Terrain Tiles** (terrarium, 원자료 SRTM 등) | `node scripts/build-terrain.mjs` (키 없음) | `src/data/terrain.json` 10m 격자 54×103, 43~131m. 받침대 윗면 경사 | 원자료별 공개 라이선스, 출처 표기 | 2026-12-16 |
 | 도로 | **OpenStreetMap** (Overpass) | `npm run data` | 2D 골목 지도, 3D 도로·길 이름 | ODbL, "© OpenStreetMap contributors" | 2026-12-15 |
+| 핫플 지역 3D (홍대·연남동·성수카페거리·이태원·익선동·서촌·강남역·건대입구) | 건물·도로·랜드마크 **OpenStreetMap** (Overpass) · 지형 AWS **Terrain Tiles** · 셸에 `VWORLD_KEY`가 있으면 건물은 국토교통부 GIS건물통합정보 | `npm run areas` (한 곳만: `npm run areas -- gangnam`) → `src/data/areas/<key>.json` + `index.json`. 핫플 중심 900×900m 상자 | 일반 사용자 '오늘 밤' 2·3단계 지역 3D. 건물 11,707동 중 높이(height·층수) 없는 건물은 바닥 면적으로 층수 추정(2~14층, 화면에 "높이 일부 추정"). 큰길 이름만 표시 | ODbL "© OpenStreetMap contributors" · AWS 공개 데이터, 3D 화면 크레딧에 표기 | 2026-12-17 |
 | 아는 장소 이름 (랜드마크) | **OpenStreetMap** (Overpass, 이름 있는 박물관·관광지·공원·도서관·관공서 등) | `npm run landmarks` → `src/data/landmarks.json` (골목 범위 60m 밖까지, 화면에 올릴 12곳만 골라 이름 정리) | 손님·관제 3D와 2D 지도의 장소 이름 (경복궁·삼청공원·정독도서관 등). 받침대 밖은 그 방향 가장자리에 "○○ 쪽" | ODbL, "© OpenStreetMap contributors" | 2026-12-16 |
 
 - 브이월드 3D 지형 타일(XDServer `dem`)은 이 기관 키로 `ERROR_DB_GENERAL`이 나서 쓰지 않았다 (2026-12-16).

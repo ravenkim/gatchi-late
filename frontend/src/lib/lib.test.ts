@@ -233,3 +233,27 @@ describe("집 — 이 기기에만", async () => {
     expect(homeNow().home).toBe("연신내");
   });
 });
+
+describe("핫플 지역 3D — src/data/areas", async () => {
+  const { areas3d, area3dAt, loadArea3D } = await import("../twin/areas");
+  const { hotspots } = await import("./search");
+  const { alleyCenter } = await import("./nearby");
+  it("8곳, 핫플 코드가 실제 있고 상자는 약 900m", () => {
+    expect(areas3d.map((a) => a.key)).toEqual(["hongdae", "yeonnam", "seongsu", "itaewon", "ikseon", "seochon", "gangnam", "kondae"]);
+    for (const a of areas3d) {
+      expect(hotspots.some((h) => h.code === a.code)).toBe(true);
+      expect(Math.round((a.bbox.north - a.bbox.south) * 111_320)).toBeGreaterThan(880);
+    }
+  });
+  it("지점이 든 지역을 찾는다 (강남역 상권 → 강남, 삼청동 골목 → 없음)", () => {
+    expect(area3dAt({ lat: 37.4979, lon: 127.0276 })?.key).toBe("gangnam");
+    expect(area3dAt(alleyCenter)).toBeUndefined();
+  });
+  it("지역 데이터는 고를 때 받는다 — 상자와 목록이 같다", async () => {
+    const d = await loadArea3D("gangnam");
+    expect(d.bbox).toEqual(areas3d.find((a) => a.key === "gangnam")!.bbox);
+    expect(d.buildings.b.length).toBeGreaterThan(300);
+    expect(d.terrain.h.length).toBe(d.terrain.nx * d.terrain.ny);
+    await expect(loadArea3D("nope")).rejects.toThrow();
+  });
+});

@@ -21,7 +21,8 @@
     "preview": "vite preview --port 4173",
     "preview:offline": "GATCHI_STORE=memory vite preview --port 4173 --host",
     "test": "vitest run",
-    "deck:pdf": "node scripts/export-deck.mjs"
+    "deck:pdf": "node scripts/export-deck.mjs",
+    "areas": "node scripts/build-areas.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

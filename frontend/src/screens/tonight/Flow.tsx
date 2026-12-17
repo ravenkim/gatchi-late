@@ -14,7 +14,13 @@ import { locate, howFar, useGeo } from "../../lib/geo";
 import { homeLater, setHome, useHome } from "../../lib/home";
 import { resolve } from "../../lib/match";
 import { pct } from "../../lib/model";
-import { isEvening, meters, type LatLon } from "../../lib/nearby";
+import { isEvening, meters, nearbyEvents, nearbySpots, type LatLon } from "../../lib/nearby";
+import { area3dAt, areas3d } from "../../twin/areas";
+
+/** 지역(핫플 코드 또는 가운데 좌표)에 3D가 있나 */
+const area3dOf = (a: Area) => areas3d.find((x) => x.code === a.code) ?? area3dAt(a.center);
+import type { POI, ShopView } from "../../twin/scene";
+import { Alley3D } from "../../ui/Alley3D";
 import { search } from "../../lib/search";
 import { clock, leftLabel, LINE_COLOR, type RouteResult, type StationNow } from "../../lib/transit";
 import { href, useSync } from "../../sync";
@@ -238,7 +244,14 @@ export function AreaView({ area, spot, events, st, route }: { area: Area; spot: 
         {spot && <p className="text-sm text-muted-foreground">{area.name} 근처 · {spot.gu} {spot.dong}</p>}
       </div>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-7">
-        {spot ? <SpotView areaKey={area.key} spot={spot} events={events} st={st} route={route} /> : area.code ? <AreaCard code={area.code} /> : null}
+        {spot ? (
+          <SpotView areaKey={area.key} center={spot} spot={spot} events={events} st={st} route={route} />
+        ) : (
+          <>
+            {area3dOf(area) && <SpotView areaKey={area.key} center={area.center} spot={null} events={events} st={st} route={route} />}
+            {area.code && <AreaCard code={area.code} />}
+          </>
+        )}
       </div>
       <div className="min-w-0 lg:col-span-5">
         <AreaRecs area={area} events={events} current={spot?.cd} />
@@ -262,7 +275,7 @@ export function AreaRecs({ area, events, current }: { area: Area; events: CityEv
             <li key={s.cd}>
               <a href={spotHref(s.cd)} aria-current={current === s.cd ? "page" : undefined} className={cn("press flex min-h-14 w-full items-center gap-2 rounded-2xl bg-secondary px-3 py-2 text-left hover:bg-accent", current === s.cd && "ring-2 ring-foreground/40")}>
                 <span className="min-w-0 flex-1">
-                  <span className="block line-clamp-2 wrap-text font-medium">{s.name}{s.cd === SAMCHEONG_CD && <span className="ml-1.5 rounded-full border border-lit/50 px-1.5 text-[11px] font-semibold text-lit">같이 늦게 · 3D</span>}</span>
+                  <span className="block line-clamp-2 wrap-text font-medium">{s.name}{s.cd === SAMCHEONG_CD ? <span className="ml-1.5 rounded-full border border-lit/50 px-1.5 text-[11px] font-semibold text-lit">같이 늦게 · 3D</span> : area3dAt(s) && <span className="ml-1.5 rounded-full border border-border px-1.5 text-[11px] font-semibold text-muted-foreground">3D</span>}</span>
                   <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground tabular-nums">밤에 남는 매출 {pct(s.salesRet)} · 외식 {s.stores}곳 · {howFar(m)}</span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -298,27 +311,64 @@ export function AreaRecs({ area, events, current }: { area: Area; events: CityEv
 }
 
 /** 3·4. 상권 둘레 지도 + 막차 */
-function SpotView({ areaKey, spot, events, st, route }: { areaKey: string; spot: Spot; events: CityEvent[]; st: StationNow[]; route: RouteResult | null }) {
+/** 3·4. 상권(또는 지역 가운데) 지도 — 3D가 있으면 3D, 없으면 2D + 지하철 막차 */
+function SpotView({ areaKey, center, spot, events, st, route }: { areaKey: string; center: LatLon; spot: Spot | null; events: CityEvent[]; st: StationNow[]; route: RouteResult | null }) {
   const { home } = useHome();
   const [train, setTrain] = useState(false);
+  const a3 = area3dAt(center);
+  const map2d = spot ? <AroundMap areaKey={areaKey} center={spot} spot={spot} events={events} st={train ? st : []} route={route} /> : null;
+  const pois = useMemo(() => spotPOIs(center, events, train ? st : [], route), [center, events, train, st, route]);
+  const noViews = useMemo(() => new Map<string, ShopView>(), []);
   return (
     <>
       <section aria-label="상권 지도" className="rounded-3xl border border-border bg-card p-3 md:p-4">
-        <p className="px-1 text-sm text-muted-foreground tabular-nums">
-          밤(21~24시)에 남는 매출 <b className="text-foreground">{pct(spot.salesRet)}</b> · 사람 {pct(spot.popRet)} · 외식 점포 {spot.stores}곳
-        </p>
-        <AroundMap areaKey={areaKey} center={spot} spot={spot} events={events} st={train ? st : []} route={route} />
+        {spot ? (
+          <p className="px-1 text-sm text-muted-foreground tabular-nums">
+            밤(21~24시)에 남는 매출 <b className="text-foreground">{pct(spot.salesRet)}</b> · 사람 {pct(spot.popRet)} · 외식 점포 {spot.stores}곳
+          </p>
+        ) : (
+          <p className="px-1 text-sm text-muted-foreground">아래 상권을 누르면 그곳으로 날아가요</p>
+        )}
+        {a3 ? (
+          <Alley3D key={a3.key} area={a3.key} areaName={a3.name} focus={center} views={noViews} pois={pois} shops={false} selected={null} onPick={() => {}} className="mt-2 h-[420px] md:h-[500px]" fallback={map2d} />
+        ) : (
+          map2d
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="지도에 보일 것">
           <Toggle pressed={train} onPressedChange={setTrain} className="h-11 gap-1.5 rounded-full border border-border px-4 text-sm font-semibold text-muted-foreground data-[state=on]:border-foreground/40 data-[state=on]:bg-secondary data-[state=on]:text-foreground">
             <TrainFront className="size-4" aria-hidden /> 지하철 막차
           </Toggle>
-          <NaverLink query={spot.name} label="네이버 지도" />
+          <NaverLink query={spot?.name ?? a3?.name ?? ""} label="네이버 지도" />
         </div>
-        <p className="mt-1 px-1 text-xs text-muted-foreground">반경 1.2km · 점선 원 500m·1km · 3D는 같이 늦게 골목(삼청동)에서 볼 수 있어요</p>
+        <p className="mt-1 px-1 text-xs text-muted-foreground">
+          {a3 ? `${a3.name} 둘레 900m 실제 건물·지형·도로 3D · 표지판: 오늘 행사·야경${train ? "·지하철 막차" : ""}` : "반경 1.2km · 점선 원 500m·1km · 3D는 핫플 8곳과 같이 늦게 골목(삼청동)에서 볼 수 있어요"}
+        </p>
       </section>
       {train && (home ? route && <TrainList st={st} route={route} /> : <HomeAsk compact why="막차를 집 방향으로 보려면 집 근처 역을 알려 주세요." />)}
     </>
   );
+}
+
+/** 지역 3D 표지판 — 근처 역(막차를 켰을 때, 집 방향 시각) · 오늘 행사 · 야경 */
+function spotPOIs(spot: LatLon, events: CityEvent[], st: StationNow[], route: RouteResult | null): POI[] {
+  const out: POI[] = [];
+  const names = new Set<string>();
+  for (const s of st) {
+    if (names.has(s.st.name) || names.size >= 4) continue; // 가까운 역 4곳까지 — 좁은 화면에서 표지판이 겹치지 않게
+    names.add(s.st.name);
+    out.push({ id: `st-${s.st.id}`, kind: "subway", lat: s.st.lat, lon: s.st.lon, title: `${s.st.name}역`, tag: s.st.line, color: LINE_COLOR[s.st.line], dist: s.m, lines: [stationLabel(s, route)] });
+  }
+  for (const { item: e, m } of nearbyEvents(events, spot, 1200).slice(0, 3))
+    out.push({ id: `ev-${e.id}`, kind: "event", lat: e.lat!, lon: e.lon!, title: e.title.replace(/^\[[^\]]*\]\s*/, ""), tag: e.festival ? "축제" : e.cat.split(/[-/]/)[0], dist: m, lines: [e.place] });
+  for (const { item: n, m } of nearbySpots(spot, 1500).slice(0, 2))
+    out.push({ id: `nv-${n.id}`, kind: "night", lat: n.lat, lon: n.lon, title: n.name, tag: "야경", dist: m, lines: [n.hours.slice(0, 18)] });
+  return out;
+}
+/** 역 이름표 한 줄 — 집이 있으면 집 방향 막차 */
+function stationLabel(s: StationNow, route: RouteResult | null) {
+  const r = route?.routes.find((x) => x.from.st.name === s.st.name);
+  if (r) return r.train.left >= 0 ? `집 ${r.train.est ? "늦어도 " : ""}${clock(r.train.t)}${r.via ? ` · ${r.via.name} 환승` : ""}` : "집 가는 막차 끝";
+  return s.latest ? `막차 ${clock(s.latest.t)}${s.latest.left <= 120 ? ` · ${leftLabel(s.latest.left)} 남음` : ` ${s.latest.dest}행`}` : "오늘 막차 끝";
 }
 
 /** 4. 막차 — 집까지 가장 늦게 나서도 되는 길 + 근처 역 막차 */
@@ -353,7 +403,7 @@ function AroundMap({ areaKey, center, spot, events, st, route }: { areaKey: stri
   const others = nearbyLate(center, R_M).filter((x) => x.item.cd !== spot.cd);
   const evs = events.filter((e) => typeof e.lat === "number" && inside({ lat: e.lat!, lon: e.lon! })).slice(0, 12);
   const label = (s: StationNow) => {
-    const r = route?.routes.find((x) => x.from.st.id === s.st.id);
+    const r = route?.routes.find((x) => x.from.st.name === s.st.name);
     if (r) return r.train.left >= 0 ? `집 ${r.train.est ? "~" : ""}${clock(r.train.t)}` : "집 막차 끝";
     return s.latest ? `막차 ${clock(s.latest.t)}${s.latest.left <= 120 ? ` · ${leftLabel(s.latest.left)}` : ""}` : "막차 끝";
   };
