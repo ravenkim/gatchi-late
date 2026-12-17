@@ -211,6 +211,8 @@
 
 @theme inline {
   --font-sans: var(--font);
+  /* 고정폭도 Pretendard — 숫자 폭만 맞춘다(font-mono 자리: 방 코드·주소) */
+  --font-mono: var(--font);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -324,3 +326,5 @@ h1, h2, h3 { text-wrap: balance; }
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 }
+
+.font-mono { font-variant-numeric: tabular-nums; }
