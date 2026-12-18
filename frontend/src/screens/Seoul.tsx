@@ -8,6 +8,7 @@ import { SAMCHEONG_CD } from "../lib/area";
 import { fairSort } from "../lib/fair";
 import { resolve } from "../lib/match";
 import { pct } from "../lib/model";
+import { DEMO_LIT_SHOPS } from "../lib/tonightDemo";
 import { demo } from "../store";
 import { useWidth } from "../ui/useWidth";
 import { useSync } from "../sync";
@@ -23,10 +24,10 @@ const SORTS = [
 ] as const;
 
 export function Seoul() {
-  // 닫히는 골목 중 같이 늦게 열기로 한 곳(성립) — 지금은 삼청동 시범. 불빛 색 = 같이 늦게
+  // 같이 늦게 열기로 한 곳(성립) — 삼청동 시범(실제 약속) + 성수 예시 상권(lib/tonightDemo.ts). 불빛 색 = 같이 늦게
   const sync = useSync();
   const litN = resolve(sync.pledges).size;
-  const open = useMemo(() => new Map(litN > 0 && SAMCHEONG_CD ? [[SAMCHEONG_CD, litN]] : []), [litN]);
+  const open = useMemo(() => new Map<string, number>([...DEMO_LIT_SHOPS, ...(litN > 0 && SAMCHEONG_CD ? [[SAMCHEONG_CD, litN] as [string, number]] : [])]), [litN]);
   const closed = useMemo(() => S.rows.filter((r) => r.closed).sort((a, b) => b.missedQ - a.missedQ), []);
   const byScore = useMemo(() => fairSort(S.rows, (r) => r.score, (r) => r.cd, BAND), []);
   const rank = useMemo(() => new Map([...S.rows].sort((a, b) => b.score - a.score).map((r, i) => [r.cd, i + 1])), []);
@@ -94,7 +95,7 @@ export function Seoul() {
               {sel.name} <span className="font-normal text-muted-foreground">· {sel.gu} {sel.dong}</span>
             </p>
             {open.has(sel.cd) && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold"><Dot className="bg-lit" /><span className="wrap-text">오늘 밤 가게 <span className="text-lit tabular-nums">{open.get(sel.cd)}곳</span>이 같이 늦게 열기로 했어요</span></p>
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold"><Dot className="bg-lit" /><span className="wrap-text">오늘 밤 가게 <span className="text-lit tabular-nums">{open.get(sel.cd)}곳</span>이 같이 늦게 열기로 했어요{DEMO_LIT_SHOPS.has(sel.cd) && sel.cd !== SAMCHEONG_CD ? " (예시)" : ""}</span></p>
             )}
             <div className="mt-2 grid grid-cols-3 gap-2 text-center">
               <Mini k="밤에 남는 사람" v={pct(sel.popRet)} />

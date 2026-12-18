@@ -1,4 +1,5 @@
-// 관제 '골목 추가' 페이지 (#/twin?tab=add[&area=돌아갈 지역]) — 구·동·핫플·상권을 자동완성으로 찾아 고르면 그 자리 900m 상자의 3D(건물·도로·지형)를 브라우저에서 바로 만든다.
+// 관제 '골목 추가' 페이지 (#/twin?tab=add[&area=돌아갈 지역][&spot=바로 만들 상권]) — 구·동·핫플·상권을 자동완성으로 찾아 고르면 그 자리 900m 상자의 3D(건물·도로·지형)를 브라우저에서 바로 만든다.
+// 다 만들면(이미 있으면 바로) 2단계 '팝업 공고 내기'(빈 점포·기간, screens/PopupPost.tsx)로 이어진다. 공고 없이 3D로만 볼 수도 있다.
 // 데이터: src/twin/places.ts(고를 곳) · src/twin/areaBuild.ts(OSM·AWS 지형) · src/twin/customAreas.ts(이 기기에 저장)
 import { ArrowLeft, Check, Loader2, MapPinned, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -7,7 +8,8 @@ import { href, useSync } from "../sync";
 import { areas3d } from "../twin/areas";
 import { buildArea, type BuildStep } from "../twin/areaBuild";
 import { saveCustom, useCustomAreas } from "../twin/customAreas";
-import { searchPlaces, type Place } from "../twin/places";
+import { placeByCode, searchPlaces, type Place } from "../twin/places";
+import { PopupPost } from "./PopupPost";
 
 const STEPS: { key: BuildStep; label: string }[] = [
   { key: "osm", label: "건물·도로 받는 중 (OpenStreetMap)" },
@@ -22,10 +24,12 @@ type Job = { place: Place; step: BuildStep; error?: string; retry?: string };
 const twinHref = (room: string | null, area?: string | null) => href("/twin", room, null, area && area !== "samcheong" ? { area } : undefined);
 
 /** from: 들어오기 전에 보던 관제 지역 (뒤로 가면 그리로) */
-export function AddAreaPage({ from }: { from?: string | null }) {
+export function AddAreaPage({ from, spot }: { from?: string | null; spot?: string | null }) {
   const { room } = useSync();
   const back = twinHref(room, from);
-  const done = (code: string) => (location.hash = twinHref(room, code).slice(1));
+  // 다 만들었으면 2단계(팝업 공고)로
+  const [ready, setReady] = useState<Place | null>(null);
+  const done = (p: Place) => setReady(p);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const [job, setJob] = useState<Job | null>(null);
@@ -39,8 +43,12 @@ export function AddAreaPage({ from }: { from?: string | null }) {
     setActive(0);
   }, [q]);
   useEffect(() => {
-    input.current?.focus();
+    // 팝업 공고 '다음 후보 골목'에서 오면(spot) 그 상권을 바로 만든다
+    const p = spot ? placeByCode(`S${spot}`) : undefined;
+    if (p) void pick(p);
+    else input.current?.focus();
     return () => abort.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pick = async (p: Place) => {
@@ -50,7 +58,7 @@ export function AddAreaPage({ from }: { from?: string | null }) {
       input.current?.focus();
       return;
     }
-    if (have.has(p.code)) return done(p.code);
+    if (have.has(p.code)) return done(p);
     abort.current?.abort();
     const ac = (abort.current = new AbortController());
     setJob({ place: p, step: "osm" });
@@ -59,7 +67,8 @@ export function AddAreaPage({ from }: { from?: string | null }) {
       setJob((j) => j && { ...j, step: "save" });
       await saveCustom(built);
       if (ac.signal.aborted) return;
-      done(p.code);
+      setJob(null);
+      done(p);
     } catch (e) {
       if (ac.signal.aborted) return;
       setJob((j) => j && { ...j, error: (e as Error).message || "만들지 못했어요" });
@@ -79,19 +88,36 @@ export function AddAreaPage({ from }: { from?: string | null }) {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pt-4 pb-10 md:px-6 md:pt-6">
-      <a href={back} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground">
+      <a
+        href={back}
+        onClick={(e) => {
+          // 팝업 공고에서 왔든 3D 관제에서 왔든 들어온 곳으로
+          if (history.length > 1) (e.preventDefault(), history.back());
+        }}
+        className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground"
+      >
         <ArrowLeft className="size-4" aria-hidden />
-        3D 관제로 돌아가기
+        돌아가기
       </a>
       <div className="mt-2 rounded-xl border border-border bg-card">
         <div className="border-b border-border p-4 md:p-5">
-          <h1 className="wrap-text text-lg font-semibold md:text-xl">관제할 골목 추가</h1>
+          <h1 className="wrap-text text-lg font-semibold md:text-xl">골목 추가</h1>
           <p className="wrap-text mt-1 text-sm leading-relaxed text-muted-foreground">
-            구·동·핫플·상권 이름으로 찾아 고르면, 그 자리 900m 둘레의 건물·도로·지형을 받아 3D 지도를 만들어요. 30초~1분쯤 걸리고, 만든 지도는 이 기기에만 저장돼요.
+            {ready
+              ? `${ready.name} 3D 지도가 준비됐어요. 이어서 이 골목에서 열 빈 점포와 기간을 정해 기업 팝업 공고를 낼 수 있어요.`
+              : "① 구·동·핫플·상권 이름으로 찾아 고르면 그 자리 900m 둘레의 3D 지도를 만들고(30초~1분, 이 기기에만 저장) ② 이어서 빈 점포와 기간을 정해 기업 팝업 공고를 내요."}
           </p>
         </div>
 
-        {job ? (
+        {ready ? (
+          <PopupPost
+            key={ready.code}
+            area={ready.code!}
+            areaName={ready.kind === "dong" ? `${ready.cat} ${ready.name}` : ready.name}
+            gu={ready.kind === "hot" ? null : ready.kind === "dong" || ready.kind === "spot" ? ready.cat : null}
+            view={twinHref(room, ready.code)}
+          />
+        ) : job ? (
           <div className="grid gap-4 p-4 md:p-5" role="status" aria-live="polite">
             <p className="wrap-text text-sm">
               <b className="font-semibold">{job.place.name}</b> 3D 지도를 만들고 있어요

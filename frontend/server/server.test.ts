@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import demo from "../src/data/demo.json";
 import { resolve, openAtLeast } from "../src/lib/match";
-import { handleRoom, type RoomState } from "./room";
+import { handleRoom, THEMES, type RoomState } from "./room";
+import { THEMES as CLIENT_THEMES } from "../src/lib/theme";
 import { extension, total, type Model } from "../src/lib/model";
 import { CANDIDATES, DEMO_ME, SEED_PLEDGES, STORY_CATS } from "./seed.gen";
 import { MemoryKv, RedisKv, hashOf, kvFromEnv } from "./store";
@@ -198,5 +199,28 @@ describe("저장소", () => {
     expect(kvFromEnv({})).toBeNull();
     expect(kvFromEnv({ KV_REST_API_URL: "u", KV_REST_API_TOKEN: "t" })).toBeInstanceOf(RedisKv);
     expect(kvFromEnv({ UPSTASH_REDIS_REST_URL: "u", UPSTASH_REDIS_REST_TOKEN: "t" })).toBeInstanceOf(RedisKv);
+  });
+});
+
+describe("테마 신청 (대표·테마 묶음)", () => {
+  it("서버와 화면의 테마 보기가 같다", () => {
+    expect(THEMES).toEqual([...CLIENT_THEMES]);
+  });
+
+  it("대표·테마를 붙여 약속하면 그대로 돌려주고, 보기 밖 테마·모르는 대표는 400", async () => {
+    const { kv, id } = await room();
+    const me = ((await (await post(kv, { op: "claim", id, client: C(1) })).json()) as RoomState).you!.shop;
+    const tiers = [{ until: 24, minShops: 4 }];
+    const ok = (await (await post(kv, { op: "pledge", id, client: C(1), tiers, group: { lead: me, theme: THEMES[0] } })).json()) as RoomState;
+    expect(ok.pledges.find((p) => p.shop === me)!.group).toEqual({ lead: me, theme: THEMES[0] });
+    // 다른 참가자가 그 테마에 함께한다
+    const other = ((await (await post(kv, { op: "claim", id, client: C(2) })).json()) as RoomState).you!.shop;
+    const joined = (await (await post(kv, { op: "pledge", id, client: C(2), tiers, group: { lead: me, theme: THEMES[0] } })).json()) as RoomState;
+    expect(joined.pledges.find((p) => p.shop === other)!.group?.lead).toBe(me);
+    expect((await post(kv, { op: "pledge", id, client: C(1), tiers, group: { lead: me, theme: "아무 말" } })).status).toBe(400);
+    expect((await post(kv, { op: "pledge", id, client: C(1), tiers, group: { lead: "nobody", theme: THEMES[0] } })).status).toBe(400);
+    // 묶음 없이도 그대로 된다 (행사 지역 동참)
+    const plain = (await (await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 23, minShops: 1 }] })).json()) as RoomState;
+    expect(plain.pledges.find((p) => p.shop === me)!.group).toBeUndefined();
   });
 });

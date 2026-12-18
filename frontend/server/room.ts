@@ -4,7 +4,11 @@ import { ALLEY, CANDIDATES, SEED_PLEDGES } from "./seed.gen.js";
 import { hashOf, type Cmd, type Kv } from "./store.js";
 
 export type Tier = { until: number; minShops: number };
-export type RoomPledge = { shop: string; tiers: Tier[]; by: "seed" | "guest" | "bot"; at: number };
+/** 테마 신청 — 대표 가게(lead)와 테마·혜택 한 줄(theme). 발표 화면에 다 같이 보이므로 테마는 THEMES 가운데서만 받는다 */
+export type Group = { lead: string; theme: string };
+export type RoomPledge = { shop: string; tiers: Tier[]; by: "seed" | "guest" | "bot"; at: number; group?: Group };
+/** src/lib/theme.ts THEMES와 같아야 한다 (server.test.ts가 확인) */
+export const THEMES = ["맥주의 거리", "사이드 안주 서비스", "모든 클럽 동시 입장", "하이볼 첫 잔 서비스", "심야 해장 골목"];
 export type RoomState = {
   id: string;
   v: number;
@@ -57,7 +61,7 @@ export async function handleRoom(req: Request, kv: Kv | null, deps: Deps = {}): 
       case "claim":
         return json(200, await r.claim(id(body.id), client(body.client)));
       case "pledge":
-        return json(200, await r.pledge(id(body.id), client(body.client), tiers(body.tiers)));
+        return json(200, await r.pledge(id(body.id), client(body.client), tiers(body.tiers), group(body.group)));
       case "cancel":
         return json(200, await r.cancel(id(body.id), client(body.client)));
       case "reset":
@@ -109,6 +113,16 @@ export function tiers(v: unknown): Tier[] {
   });
   if (new Set(out.map((t) => t.until)).size !== out.length) throw new HttpError(400, "dup", "같은 마감 시각을 두 번 걸 수 없어요");
   return out.sort((a, b) => b.until - a.until);
+}
+
+const SHOPS = new Set([...CANDIDATES, ...SEED_PLEDGES.map((p) => p.shop)]);
+/** 테마 신청 묶음 — 없으면 undefined. 대표는 이 골목 가게, 테마는 THEMES 중 하나 */
+export function group(v: unknown): Group | undefined {
+  if (v === undefined || v === null) return undefined;
+  const lead = (v as Group)?.lead, theme = (v as Group)?.theme;
+  if (typeof lead !== "string" || !SHOPS.has(lead)) throw new HttpError(400, "lead", "대표 가게가 이 골목 가게가 아니에요");
+  if (typeof theme !== "string" || !THEMES.includes(theme)) throw new HttpError(400, "theme", "테마는 보기 가운데서 골라 주세요");
+  return { lead, theme };
 }
 
 class Room {
@@ -197,9 +211,9 @@ class Room {
     return shop;
   }
 
-  async pledge(room: string, client: string, t: Tier[]) {
+  async pledge(room: string, client: string, t: Tier[], g?: Group) {
     const shop = await this.owned(room, client);
-    await this.write(room, [["HSET", k(room, "pledges"), shop, JSON.stringify({ tiers: t, by: "guest", at: this.now() })]]);
+    await this.write(room, [["HSET", k(room, "pledges"), shop, JSON.stringify({ tiers: t, by: "guest", at: this.now(), ...(g ? { group: g } : {}) })]]);
     return this.read(room, client);
   }
 

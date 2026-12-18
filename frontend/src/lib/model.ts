@@ -4,11 +4,17 @@
 //   밤 인구 유지율: 삼청동 밤(21~24시) 시간당 유동인구 ÷ 저녁 시간당 유동인구 (분기)
 //     — 실시간 도시데이터 인구 예보가 있으면 그 시각의 '오늘 밤' 값으로 바꾼다 (lib/live.ts)
 //   밤 전환 비율(n): 혼자 열면 지금 삼청동 그 업종의 값(밤 매출 유지율 ÷ 밤 인구 유지율),
-//   함께 여는 가게가 늘수록 서울 저녁 외식 상권 중앙값까지 오른다(가정, 선형). 이미 그보다 높은 업종(주점 등)은 그대로
+//   함께 여는 가게가 n곳이면 혼자 값 × n^0.5 (가정 — 집적 탄력성, AGGLO). 서울 저녁 외식 상권 중앙값에서 멈추고,
+//   이미 그보다 높은 업종(주점 등)은 그대로
 // 그래서 혼자 열 때의 예상치는 삼청동 그 업종의 실제 밤 점포당 매출과 같다 — 테스트로 확인
 // 비용 = 추가 인력 × 최저시급 + 전기·가스, 이익 = 매출 × (1 − 원가율) − 비용
 //   야간 가산(22시 이후 1.5배, 근로기준법 제56조)은 상시 5인 이상 사업장에만 적용된다(같은 법 시행령 제7조 별표 1).
 //   골목 식당은 대부분 5인 미만이라 가산하지 않는다 (2026-12-18)
+
+/** 같이 열면 오르는 정도 — 가게 수 탄력성. Koster·Pasidis·van Ommeren (2019) "Shopping externalities and retail
+ *  concentration", Journal of Urban Economics 114: 네덜란드 쇼핑거리(카페·식당 16%)에서 반경 200m 가게 수·유동인구에 대한
+ *  임대수입 탄력성 '최소 0.25', 0.25~0.50(도구변수 추정은 조금 더 높음). 그 범위 위쪽 0.5를 쓴다(가정 — 낮 쇼핑거리·임대수입 기준을 밤 매출에 옮겨 씀) */
+export const AGGLO = { elasticity: 0.5, range: "0.25~0.50", source: "Koster·Pasidis·van Ommeren (2019), Journal of Urban Economics 114" };
 
 export type Model = {
   foodCostRate: number;
@@ -27,10 +33,9 @@ export type Store = { eveHour: number; nightHour: number };
 export const convAlone = (m: Model, s: Store) => (s.eveHour > 0 ? s.nightHour / s.eveHour / m.popRet : m.convAlone);
 
 export function conv(m: Model, nOpen: number, alone = m.convAlone): number {
-  const top = Math.max(alone, m.convTogether);
   if (nOpen <= 1) return alone;
-  const t = Math.min(1, (nOpen - 1) / (m.togetherAt - 1));
-  return alone + (top - alone) * t;
+  // 상한: 서울 저녁 외식 상권 중앙값 (이미 그보다 높은 업종은 오르지 않음)
+  return Math.min(Math.max(alone, m.convTogether), alone * nOpen ** AGGLO.elasticity);
 }
 
 export type HourRow = { from: number; sales: number; cost: number; profit: number };

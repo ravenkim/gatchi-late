@@ -80,7 +80,8 @@ export type TwinScene = {
 
 export type POI = {
   id: string;
-  kind: "subway" | "event" | "night";
+  /** shop·popup — 오늘 밤 여는 가게와 팝업 (지금은 성수역 근처 예시, lib/tonightDemo.ts) */
+  kind: "subway" | "event" | "night" | "shop" | "popup";
   lat: number;
   lon: number;
   /** 굵은 첫 줄 — 예: "안국역" */
@@ -93,8 +94,10 @@ export type POI = {
   color?: string;
   /** 골목 가운데에서 거리(m) — 표지판에 "남쪽 1.0km"로 */
   dist?: number;
+  /** 크게 — 행사로 들어왔을 때 그 행사장 (글자·기둥 머리를 키운다) */
+  big?: boolean;
 };
-const POI_COLOR: Record<POI["kind"], string> = { subway: "#3aa0ff", event: "#ff5fa2", night: "#8fd3ff" };
+const POI_COLOR: Record<POI["kind"], string> = { subway: "#3aa0ff", event: "#ff5fa2", night: "#8fd3ff", shop: "#b57a12", popup: "#8a63f0" };
 
 type Opts = {
   credits: HTMLElement;
@@ -1009,7 +1012,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       const g = new Group();
       const pole = new Mesh(new CylinderGeometry(0.7, 0.7, H, 6), new MeshBasicMaterial({ color: col.clone().multiplyScalar(0.8), toneMapped: false }));
       pole.position.set(sp.x, y0 + H / 2, -sp.n);
-      const head = new Mesh(new SphereGeometry(sp.edge ? 3.4 : 3, 16, 12), new MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false }));
+      const big = sp.items.some((p) => p.big);
+      const head = new Mesh(new SphereGeometry((sp.edge ? 3.4 : 3) * (big ? 2 : 1), 16, 12), new MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false }));
       head.position.set(sp.x, y0 + H, -sp.n);
       const base = new Mesh(new RingGeometry(4, 6.5, 28), new MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: DoubleSide, depthWrite: false, toneMapped: false }));
       base.rotation.x = -Math.PI / 2;
@@ -1021,7 +1025,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         font: "500 11px/1.35 'Pretendard Variable', Pretendard, system-ui, sans-serif",
         padding: "5px 8px",
         borderRadius: "10px",
-        maxWidth: mobile ? "150px" : "190px",
+        maxWidth: big ? (mobile ? "210px" : "270px") : mobile ? "150px" : "190px",
+        ...(big ? { padding: "8px 11px", border: `2px solid ${first.color ?? POI_COLOR[first.kind]}` } : {}),
         transform: "translateY(-58%)",
         boxShadow: "0 4px 14px rgba(0,0,0,0.25)",
         pointerEvents: "none",
@@ -1031,7 +1036,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         const row = document.createElement("div");
         if (i) Object.assign(row.style, { marginTop: "4px", paddingTop: "4px", borderTop: "1px solid rgba(128,128,128,0.25)" });
         const head = document.createElement("div");
-        Object.assign(head.style, { display: "flex", alignItems: "flex-start", gap: "5px", fontWeight: "700", fontSize: "12px" });
+        Object.assign(head.style, { display: "flex", alignItems: "flex-start", gap: "5px", fontWeight: "700", fontSize: p.big ? "16px" : "12px" });
         if (p.tag) {
           const tag = document.createElement("span");
           tag.textContent = p.tag;

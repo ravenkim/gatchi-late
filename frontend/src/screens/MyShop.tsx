@@ -58,7 +58,7 @@ export function MyShop({ me }: { me: Shop }) {
     if (setMyShop(id)) {
       justSet = id;
       const o = ownerNow();
-      if (o) setOwner(o.name, id); // 상호는 그대로, 주소만 바꾼다
+      if (o) setOwner(o.name, id, { pub: o.pub }); // 상호·술집 여부는 그대로, 주소만 바꾼다(고쳐 적은 주소·상세 주소는 새 가게와 안 맞으니 지운다)
     }
   };
 

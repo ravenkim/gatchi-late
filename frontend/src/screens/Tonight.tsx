@@ -12,7 +12,8 @@ import { Toggle } from "@/components/ui/toggle";
 import { Dot, Empty, NaverLink, OutLink, Page, Panel } from "@/app/bits";
 import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
 import { cn } from "@/lib/utils";
-import { groups, openAtLeast, resolve, waiting } from "../lib/match";
+import { groups, MIN_TEAMS, openAtLeast, resolve, waiting } from "../lib/match";
+import { groupOf, themeGroups } from "../lib/theme";
 import { forget, howFar, locate, myCenter, useGeo, type Geo } from "../lib/geo";
 import { payLevel } from "../lib/live";
 import { hourLabel, pct } from "../lib/model";
@@ -36,7 +37,7 @@ import { useWidth } from "../ui/useWidth";
 
 type TabId = "alley" | "train" | "hot" | "fest" | "night";
 
-export function Tonight({ tab, area: areaKey = null, spot: spotCd = null }: { tab: string | null; area?: string | null; spot?: string | null }) {
+export function Tonight({ tab, area: areaKey = null, spot: spotCd = null, ev = null }: { tab: string | null; area?: string | null; spot?: string | null; ev?: string | null }) {
   const sync = useSync();
   const geo = useGeo();
   const { home, later } = useHome();
@@ -46,8 +47,13 @@ export function Tonight({ tab, area: areaKey = null, spot: spotCd = null }: { ta
   // 흐름: 지역(area) → 상권(spot). 막차·3D는 고른 상권(없으면 지역 가운데)을 기준으로
   const area = areaOf(areaKey, myCenter(geo));
   const spot = spotCd ? spotByCd.get(spotCd) ?? null : null;
-  const alley = areaKey === "samcheong" ? !spot || spot.cd === SAMCHEONG_CD : spot?.cd === SAMCHEONG_CD;
-  const center: LatLon = alley ? alleyCenter : spot ?? area?.center ?? alleyCenter;
+  // 행사로 들어왔으면(?ev=) 그 행사장 — 상권을 아직 안 골랐을 때는 행사장이 지도·막차의 가운데다
+  const { data: evData } = useEvents();
+  const events = evData?.events ?? [];
+  const venue = useMemo(() => (ev ? (evData?.events ?? []).find((e) => e.id === ev && typeof e.lat === "number") ?? null : null), [ev, evData]);
+  // 삼청동 골목 화면에서 행사를 눌렀으면(상권은 아직 안 고름) 골목이 아니라 행사장 지도를 연다
+  const alley = areaKey === "samcheong" ? (!spot && !venue) || spot?.cd === SAMCHEONG_CD : spot?.cd === SAMCHEONG_CD;
+  const center: LatLon = alley ? alleyCenter : spot ?? (venue ? { lat: venue.lat!, lon: venue.lon! } : null) ?? area?.center ?? alleyCenter;
   const where = alley ? "삼청동 골목" : spot?.name ?? area?.name ?? "삼청동 골목";
   // 탭 사이에서 이어지는 것: 지금 시각·가까운 역, 집, 3D에 켤 것
   const nowMs = useMinute();
@@ -75,15 +81,13 @@ export function Tonight({ tab, area: areaKey = null, spot: spotCd = null }: { ta
     location.hash = href("/tonight", sync.room, null, { area: "samcheong" });
   };
   const trip: Trip = { nowMs, center, st, dest: home ?? "", route, show, setShow, stOn, toggleSt };
-  const { data: evData } = useEvents();
-  const events = evData?.events ?? [];
 
   let flow: ReactNode;
   if (!home && !later) flow = <HomeAsk />;
   else if (!areaKey) flow = <PickArea events={events} soon={evData?.soon ?? []} />;
   else if (alley) flow = <AlleyTab trip={trip} back={spot && areaKey !== "samcheong" && area ? { href: href("/tonight", sync.room, null, { area: area.key }), label: `${area.name} 추천` } : undefined} />;
   else if (!area) flow = areaKey === "my" ? <NeedLocation /> : <PickArea events={events} soon={evData?.soon ?? []} />;
-  else flow = <AreaView area={area} spot={spot} events={events} st={st} route={route} />;
+  else flow = <AreaView area={area} spot={spot} venue={venue} events={events} st={st} route={route} />;
 
   return (
     <Page>
@@ -129,6 +133,9 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
   const now = resolve(pledges);
   // 같은 마감 시각 안의 가게 순서는 기기마다 다르게 — 늘 같은 가게가 맨 위에 오지 않게 (lib/fair.ts)
   const gs = groups(now).map((g) => ({ ...g, shops: fairSort(g.shops, () => 0, (id) => id, 1) }));
+  // 사장님들이 대표 신청 때 적은 테마·혜택 (lib/theme.ts) — 켜진 묶음과 아직 모으는 묶음
+  const themes = themeGroups(pledges, now);
+  const themeOf = new Map(pledges.map((p) => [p.shop, groupOf(p)?.theme]));
   const [selected, setSelected] = useState<string | null>(null);
   const [mapRef, mapW] = useWidth<HTMLDivElement>(720);
   const pendingHours = [...new Set(pledges.flatMap((p) => p.tiers.map((t) => t.until)))].filter((h) => waiting(pledges, now, h).length > 0);
@@ -136,7 +143,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
   const { data: evData } = useEvents();
   const goal = route?.routes[0];
   const pois = useMemo(
-    () => tonightPOIs(st.filter((x) => stOn.has(x.st.id)), evData?.events ?? [], nowMs, route).filter((p) => show[p.kind]),
+    () => tonightPOIs(st.filter((x) => stOn.has(x.st.id)), evData?.events ?? [], nowMs, route).filter((p) => p.kind !== "shop" && p.kind !== "popup" && show[p.kind]),
     [st, stOn, evData, nowMs, show, route],
   );
   const views = useMemo(() => {
@@ -230,7 +237,24 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
       {/* 모바일 순서: 3D → 켜진 가게 → 내 근처 → 북촌 지금 / PC: 오른쪽 단 */}
       <div className="contents lg:order-2 lg:col-span-4 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
         <div className="order-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-        {gs.length === 0 && <Empty title="아직 켜진 골목이 없어요">사장님들이 약속·동참하면 오후 5시에 정해져요</Empty>}
+        {gs.length === 0 && <Empty title="아직 켜진 골목이 없어요">사장님들이 테마로 묶어 신청하면 오후 5시에 정해져요</Empty>}
+        {themes.length > 0 && (
+          <Panel title="오늘 밤 테마" meta="사장님들이 함께 정했어요">
+            <ul className="grid gap-2">
+              {themes.map((t) => (
+                <li key={t.key} className="flex items-start gap-3">
+                  <Dot className={cn("mt-1.5", t.lit > 0 ? "bg-lit" : "bg-dot")} />
+                  <span className="min-w-0">
+                    <span className="block wrap-text font-semibold">{t.theme}</span>
+                    <span className="block wrap-text text-xs text-muted-foreground">
+                      {t.lit > 0 ? `${t.lit}곳이 ${hourLabel(t.until)}까지 함께 열어요` : `${t.shops.length}곳이 모으는 중 · ${MIN_TEAMS}곳이면 켜져요`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
         {gs.map((g) => (
           <Panel key={g.until} title={<span><span className="text-lit">{hourLabel(g.until)}</span>까지</span>} meta={`${openAtLeast(now, g.until)}곳`}>
             <ul className="divide-y divide-border">
@@ -248,7 +272,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
                       <Dot className="bg-lit" />
                       <span className="min-w-0">
                         <span className="block line-clamp-3 wrap-text font-medium">{s.addr}</span>
-                        <span className="block text-xs text-muted-foreground">{s.kind}</span>
+                        <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{s.kind}{themeOf.get(id) ? ` · ${themeOf.get(id)}` : ""}</span>
                         {lo && <LastOrderLine lo={lo} />}
                       </span>
                     </button>
@@ -262,7 +286,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
         {gs.length > 0 && (
           <p className="px-1 text-xs text-muted-foreground wrap-text">
             마지막 주문 = {home ? `집(${home}) 가는 막차에 맞춰 가게에서 나설 시각과 가게 마감 중 이른 쪽` : "가게 마감"} − 다 먹기까지 걸리는 시간
-            (가정: {Object.entries(EAT_MIN).map(([k, v]) => `${k} ${v}분`).join(" · ")}). 역까지 걷는 거리는 가게마다 따로 계산해요.
+            (업종 평균으로 잡음: {Object.entries(EAT_MIN).map(([k, v]) => `${k} ${v}분`).join(" · ")}). 역까지 걷는 거리는 가게마다 따로 계산해요.
           </p>
         )}
         {gs.length > 0 && <div className="px-1"><HomeLine /></div>}
@@ -355,7 +379,8 @@ function stationLine(s: StationNow, route?: RouteResult | null) {
   return s.latest ? `막차 ${clock(s.latest.t)}${s.latest.left <= 300 ? ` · ${leftLabel(s.latest.left)} 남음` : ` ${s.latest.dest}행`}` : "오늘 막차 끝";
 }
 
-type ShowKey = POI["kind"] | "shops";
+// shop·popup 표지판은 지역 3D(twin/pois.ts)에서만 쓴다 — 삼청동 골목 지도의 켜고 끄기에는 없다
+type ShowKey = Exclude<POI["kind"], "shop" | "popup"> | "shops";
 const SHOW: { key: ShowKey; label: string; dot: string }[] = [
   { key: "shops", label: "같이 늦게 가게", dot: "bg-lit" },
   { key: "subway", label: "지하철 막차", dot: "bg-[#ef7c1c]" },

@@ -2,7 +2,7 @@
 //   로컬 모드 (주소에 room 없음): 예선과 같이 이 브라우저 localStorage에만. '우리 가게'는 데모 가게
 //   방 모드 (#/...?room=K7QX): /api/room을 1.5초마다 폴링, 약속·취소는 낙관적으로 먼저 반영
 import { useSyncExternalStore } from "react";
-import type { Pledge, Tier } from "./lib/match";
+import type { Group, Pledge, Tier } from "./lib/match";
 import { demo } from "./store";
 
 export type RoomPledge = Pledge & { by?: "seed" | "guest" | "bot"; at?: number };
@@ -28,11 +28,15 @@ const ME_KEY = "gatchi-late-me"; // 로컬 모드에서 사장님이 고른 '내
 export const seedPledges: RoomPledge[] = demo.pledges.map((p, i) => ({ shop: p.shop, tiers: [{ until: p.until, minShops: p.minShops }], by: "seed", at: i }));
 
 // ── 주소 ───────────────────────────────────────────────────────────────
-export type Route = { path: string; room: string | null; tab: string | null; area: string | null; spot: string | null };
+export type Route = { path: string; room: string | null; tab: string | null; area: string | null; spot: string | null; notice: string | null; ev: string | null };
 /** 지역 — 핫플 코드(POI066) · my(내 위치) · samcheong(같이 늦게 골목). 관제에서 추가한 동(D+상권 코드)·상권(S+상권 코드) */
 export const AREA_RE = /^(POI\d{3}|my|samcheong|[DS]\d{6,8})$/;
 /** 상권 코드 (서울시 상권분석서비스 TRDAR_CD) */
 export const SPOT_RE = /^\d{6,8}$/;
+/** 팝업 공고 id (lib/notices.ts) — 기업 공고 상세 #/biz?notice=demo-samcheong */
+export const NOTICE_RE = /^[\w.-]{1,80}$/;
+/** 행사 id (서울 문화행사) — 일반 사용자 지도에 그 행사장을 크게 띄운다 #/tonight?area=POI009&ev=160011 */
+export const EV_RE = /^[\w.-]{1,40}$/;
 export function parseHash(hash: string): Route {
   const h = hash.replace(/^#/, "") || "/";
   const [path, q = ""] = h.split("?");
@@ -41,20 +45,26 @@ export function parseHash(hash: string): Route {
   const tab = sp.get("tab");
   const area = sp.get("area");
   const spot = sp.get("spot");
+  const notice = sp.get("notice");
+  const ev = sp.get("ev");
   return {
     path: path || "/",
     room: room && /^[A-HJ-NP-Z2-9]{4}$/.test(room.toUpperCase()) ? room.toUpperCase() : null,
     tab: tab && /^[a-z]{2,10}$/.test(tab) ? tab : null,
     area: area && AREA_RE.test(area) ? area : null,
     spot: spot && SPOT_RE.test(spot) ? spot : null,
+    notice: notice && NOTICE_RE.test(notice) ? notice : null,
+    ev: ev && EV_RE.test(ev) ? ev : null,
   };
 }
 /** 화면 주소 — 기능 탭(tab)과 방(room), 일반 사용자 흐름의 지역·상권을 붙인다. #/tonight?area=POI066&spot=3110055 */
-export function href(path: string, room: string | null, tab?: string | null, where?: { area?: string | null; spot?: string | null }): string {
+export function href(path: string, room: string | null, tab?: string | null, where?: { area?: string | null; spot?: string | null; notice?: string | null; ev?: string | null }): string {
   const q = new URLSearchParams();
   if (tab) q.set("tab", tab);
   if (where?.area) q.set("area", where.area);
   if (where?.spot) q.set("spot", where.spot);
+  if (where?.notice) q.set("notice", where.notice);
+  if (where?.ev) q.set("ev", where.ev);
   if (room) q.set("room", room);
   const s = q.toString();
   return `#${path}${s ? `?${s}` : ""}`;
@@ -188,18 +198,33 @@ export async function claim(): Promise<void> {
   }
 }
 
-export async function pledge(tiers: Tier[]): Promise<void> {
+/** 내가 대표로 묶어 신청한 다른 가게의 약속인가 (로컬 모드 — 다시 신청·취소하면 묶음째 바뀐다) */
+const ledBy = (p: RoomPledge, me: string) => p.shop !== me && p.by === "guest" && p.group?.lead === me;
+
+/**
+ * 약속·동참. group을 주면 테마 신청이다 — 내가 대표면 mates(미리 합의한 가게)까지 한 번에 올리고, 남의 테마면 그 테마에 함께한다.
+ * 방 모드는 기기마다 가게가 하나라 mates를 보내지 않는다(다른 참가자가 '함께하기'로 합류).
+ */
+export async function pledge(tiers: Tier[], group?: Group, mates: string[] = []): Promise<void> {
   const me = state.you;
   if (!me) return;
+  const g = group ? { group } : {};
   if (!state.room) {
-    const next = [...state.pledges.filter((p) => p.shop !== me), { shop: me, tiers, by: "guest" as const, at: Date.now() }];
+    const at = Date.now();
+    const lead = group?.lead === me;
+    const add = lead ? mates.filter((id) => id !== me && demo.alley.shops.some((x) => x.id === id)) : [];
+    const next = [
+      ...state.pledges.filter((p) => p.shop !== me && !ledBy(p, me) && !add.includes(p.shop)),
+      { shop: me, tiers, by: "guest" as const, at, ...g },
+      ...add.map((shop, i) => ({ shop, tiers, by: "guest" as const, at: at + 1 + i, ...g })),
+    ];
     saveLocal(next);
     return set({ pledges: next, error: null });
   }
-  overlay = { shop: me, pledge: { shop: me, tiers, by: "guest", at: Date.now() } };
+  overlay = { shop: me, pledge: { shop: me, tiers, by: "guest", at: Date.now(), ...g } };
   set({ error: null });
   try {
-    const w = await call({ op: "pledge", id: state.room, client: clientId(), tiers });
+    const w = await call({ op: "pledge", id: state.room, client: clientId(), tiers, ...g });
     overlay = null;
     apply(w);
   } catch (e) {
@@ -212,7 +237,7 @@ export async function cancel(): Promise<void> {
   const me = state.you;
   if (!me) return;
   if (!state.room) {
-    const next = state.pledges.filter((p) => p.shop !== me);
+    const next = state.pledges.filter((p) => p.shop !== me && !ledBy(p, me));
     saveLocal(next);
     return set({ pledges: next, error: null });
   }

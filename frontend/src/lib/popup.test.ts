@@ -59,14 +59,14 @@ describe("앵커 팝업 자리 배정", () => {
 });
 
 describe("입찰 예시 — 삼청동 금요일 밤", () => {
-  it("골목 가게 2 무료 · 종로구 추첨 2 · 기업 상위 입찰 2, 낙찰금 77만 원이 넷으로 나뉜다", () => {
+  it("골목 가게 3 무료 · 종로구 추첨 1 · 기업 상위 입찰 2, 낙찰금 77만 원이 넷으로 나뉜다", () => {
     const s = sampleNight();
     expect(s.seats.map((x) => [x.who.tier, x.pays])).toEqual([
-      ["alley", 0], ["alley", 0], ["local", 50_000], ["local", 50_000], ["brand", 420_000], ["brand", 350_000],
+      ["alley", 0], ["alley", 0], ["alley", 0], ["local", 50_000], ["brand", 420_000], ["brand", 350_000],
     ]);
     expect(s.outside.map((x) => x.gu)).toEqual(["마포구"]);
     expect(s.outbid.map((x) => x.bid)).toEqual([300_000, 260_000]);
-    expect([s.brandTotal, s.host, s.subsidy, s.fund, s.platform]).toEqual([770_000, 462_000, 100_000, 131_000, 77_000]);
+    expect([s.brandTotal, s.host, s.subsidy, s.fund, s.platform]).toEqual([770_000, 462_000, 50_000, 181_000, 77_000]);
     expect(s.host + s.subsidy + s.fund + s.platform).toBe(s.brandTotal);
   });
 });

@@ -11,6 +11,7 @@ import { ThemePicker } from "@/app/ThemePicker";
 import { cn } from "@/lib/utils";
 import { renderSVG } from "uqr";
 import { groups, openAtLeast, resolve, waiting } from "../lib/match";
+import { groupOf, THEMES } from "../lib/theme";
 import { hourLabel } from "../lib/model";
 import { shopById } from "../store";
 import { createRoom, hostOp, href, savedHost, useSync, type Host } from "../sync";
@@ -154,7 +155,7 @@ export function Stage({ room }: { room: string | null }) {
           {n24 > 0 ? (
             <span><span className="text-lit">{hourLabel(24)}까지 {n24}곳</span>, 골목에 불이 켜졌어요</span>
           ) : wait24 > 0 ? (
-            <span>{hourLabel(24)} 약속 <span className="tabular-nums">{wait24}</span>곳이 기다려요</span>
+            <span>{hourLabel(24)} 테마 &lsquo;{THEMES[0]}&rsquo; <span className="tabular-nums">{wait24}</span>곳이 기다려요</span>
           ) : (
             <span>오늘 밤 삼청로</span>
           )}
@@ -175,7 +176,7 @@ export function Stage({ room }: { room: string | null }) {
                 <span className="truncate">
                   {s?.addr ?? p.shop} <span className="text-muted-foreground">· {s?.kind}{p.by === "bot" ? " · 자동" : ""}</span>
                 </span>
-                <span className="text-muted-foreground tabular-nums">{p.tiers.map((t) => `${t.minShops}곳+ ${hourLabel(t.until)}`).join(" / ")}</span>
+                <span className="text-muted-foreground tabular-nums">{groupOf(p) ? `${groupOf(p)!.theme} · ` : ""}{p.tiers.map((t) => hourLabel(t.until)).join(" / ")}</span>
                 <Badge className={cn("h-8 rounded-full px-3 text-base", on ? "bg-lit text-lit-foreground" : "bg-secondary text-secondary-foreground")}>{on ? "성립" : "대기"}</Badge>
               </li>
             );

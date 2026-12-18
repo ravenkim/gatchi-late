@@ -4,6 +4,7 @@ import "./index.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { tabOf } from "./app/nav";
 import { Shell } from "./app/Shell";
+import { Biz } from "./screens/Biz";
 import { Gate } from "./screens/Gate";
 import { Join } from "./screens/Join";
 import { Merchant } from "./screens/Merchant";
@@ -24,6 +25,7 @@ const TITLES: Record<string, string> = {
   "/tonight": "오늘 밤 — 같이 늦게",
   "/seoul": "서울시 — 같이 늦게",
   "/twin": "3D 관제 — 같이 늦게",
+  "/biz": "기업 · 팝업 공고 — 같이 늦게",
   "/join": "참여 — 같이 늦게",
   "/stage": "발표 — 같이 늦게",
   "/about": "서비스 소개 — 같이 늦게",
@@ -81,12 +83,13 @@ function App() {
 
   const page =
     path === "/owner" ? <Merchant tab={tabOf(path, tab)} />
-    : path === "/tonight" ? <Tonight tab={tabOf(path, tab)} area={route.area} spot={route.spot} />
+    : path === "/tonight" ? <Tonight tab={tabOf(path, tab)} area={route.area} spot={route.spot} ev={route.ev} />
     : path === "/seoul" ? (tabOf(path, tab) === "popup" ? <SeoulPopup /> : <Seoul />)
+    : path === "/biz" ? <Biz tab={tabOf(path, tab)} notice={route.notice} />
     : path === "/join" ? <Join />
     : path === "/twin" ? (
       <Suspense fallback={<Loading />}>
-        <Twin area={route.area} tab={tabOf(path, tab)} />
+        <Twin area={route.area} spot={route.spot} tab={tabOf(path, tab)} />
       </Suspense>
     )
     : <Gate room={room} />;

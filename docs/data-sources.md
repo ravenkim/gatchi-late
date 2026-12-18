@@ -10,6 +10,7 @@
 | 데이터 | ID / API | 받는 방법 | 어디에 | 주기 |
 |---|---|---|---|---|
 | 상권분석서비스 추정매출·점포·길단위인구·영역 | OA-15572 외, `VwsmTrdarSelngQq` `VwsmTrdarStorQq` `VwsmTrdarFlpopQq` `TbgisTrdarRelm` | `bash data/scripts/fetch.sh` → `data/scripts/analyze.py` → `npm run data` (영역의 중심 좌표 XCNTS/YDNTS는 EPSG:5181 → WGS84로 바꿔 상권마다 `lat`·`lon`) | 손익 기준값, 닫히는 골목, 늦게까지 순위, 일반 사용자 '지역 추천'의 근처 상권 | 분기 (2026년 2분기) |
+| └ 상권별 업종 점포당 시간당 매출 (`frontend/src/data/regions.json`, 2026-12-18) | 위와 같은 원자료(`data/raw/selng_20262.json` · `stor_20262.json`) — 새로 받은 데이터 없음 | `npm run regions` (`frontend/scripts/build-regions.mjs`). 서울 저녁 외식 상권 480곳 × 업종(점포 3곳 이상) = [점포 수, 저녁 시간당 매출, 밤 시간당 매출]. 계산은 `analyze.py` `per_store_night`와 같고, 삼청동 값이 `demo.json`과 같은지 만들 때 확인한다 | 사장님 화면 — 삼청동 밖 상권의 손익 계산 (`src/lib/place.ts`) | 분기 (2026년 2분기) |
 | 일반·휴게음식점 인허가 (종로구) | LOCALDATA_072404_JN, LOCALDATA_072405_JN | 파일 → `scripts/build-data.mjs` | 삼청동 가게 83곳 위치·업종 (좌표 EPSG:5174) | 빌드 |
 | 실시간 도시데이터 | OA-21285 `citydata` | 서버 `/api/live` (5분 캐시), 장애 대비 스냅샷 `npm run live:snapshot` | 오늘 밤 인구 예보, 핫플 121곳 혼잡·결제·기온 | 5분 |
 | 서울시 주요 121장소 영역 | OA-21285 첨부 shapefile | `npm run hotspots` | 핫플 목록·분류·좌표 | 빌드 |
@@ -29,13 +30,25 @@
 | 지형 높이 | AWS Open Data **Terrain Tiles** (terrarium, 원자료 SRTM 등) | `node scripts/build-terrain.mjs` (키 없음) | `src/data/terrain.json` 10m 격자 54×103, 43~131m. 받침대 윗면 경사 | 원자료별 공개 라이선스, 출처 표기 | 2026-12-16 |
 | 도로 | **OpenStreetMap** (Overpass) | `npm run data` | 2D 골목 지도, 3D 도로·길 이름 | ODbL, "© OpenStreetMap contributors" | 2026-12-15 |
 | 핫플 지역 3D (홍대·연남동·성수카페거리·이태원·익선동·서촌·강남역·건대입구) | 건물·도로·랜드마크 **OpenStreetMap** (Overpass) · 지형 AWS **Terrain Tiles** · 셸에 `VWORLD_KEY`가 있으면 건물은 국토교통부 GIS건물통합정보 | `npm run areas` (한 곳만: `npm run areas -- gangnam`) → `src/data/areas/<key>.json` + `index.json`. 핫플 중심 900×900m 상자 | 일반 사용자 '오늘 밤' 2·3단계 지역 3D. 건물 11,707동 중 높이(height·층수) 없는 건물은 바닥 면적으로 층수 추정(2~14층, 화면에 "높이 일부 추정"). 큰길 이름만 표시 | ODbL "© OpenStreetMap contributors" · AWS 공개 데이터, 3D 화면 크레딧에 표기 | 2026-12-17 |
-| 관제에서 추가한 지역 3D (구·동·핫플·상권 중 고른 곳) | 건물·도로·랜드마크 **OpenStreetMap** (Overpass API — overpass-api.de · private.coffee · kumi.systems · mail.ru 차례로, 다 실패하면 쉬었다 최대 4바퀴) · 지형 AWS **Terrain Tiles** (terrarium z15, 타일마다 3번까지) | 서울시 관제 '골목 추가'(`#/twin?tab=add`)에서 고를 때 **브라우저가 직접** 받는다(키 없음, `src/twin/areaBuild.ts`, `npm run areas`와 같은 규칙). 고른 곳 가운데 900×900m 상자. 고를 곳의 구·동 가운데는 서울시 상권분석서비스 상권 좌표(§ 상권)로 만든다(`src/twin/places.ts`) | 이 기기 IndexedDB(`gatchi-areas`)·localStorage(`gatchi.city.areas`)에만 저장, 서버로 보내지 않음. 지형을 못 받으면 평지. 높이 없는 건물은 바닥 면적으로 층수 추정 | ODbL "© OpenStreetMap contributors" · AWS 공개 데이터, 3D 화면 크레딧에 표기 | 받을 때마다 (제목 카드에 받은 날) |
+| 관제에서 추가한 지역 3D (구·동·핫플·상권 중 고른 곳) · 삼청동 밖 상권의 첫 사장님이 신청할 때 자동으로 만드는 3D (`src/lib/regionMap.ts`, 2026-12-18 — 같은 방식·같은 저장소) | 건물·도로·랜드마크 **OpenStreetMap** (Overpass API — overpass-api.de · private.coffee · kumi.systems · mail.ru 차례로, 다 실패하면 쉬었다 최대 4바퀴) · 지형 AWS **Terrain Tiles** (terrarium z15, 타일마다 3번까지) | 서울시 관제 '골목 추가'(`#/twin?tab=add`)에서 고를 때 **브라우저가 직접** 받는다(키 없음, `src/twin/areaBuild.ts`, `npm run areas`와 같은 규칙). 고른 곳 가운데 900×900m 상자. 고를 곳의 구·동 가운데는 서울시 상권분석서비스 상권 좌표(§ 상권)로 만든다(`src/twin/places.ts`) | 이 기기 IndexedDB(`gatchi-areas`)·localStorage(`gatchi.city.areas`)에만 저장, 서버로 보내지 않음. 지형을 못 받으면 평지. 높이 없는 건물은 바닥 면적으로 층수 추정 | ODbL "© OpenStreetMap contributors" · AWS 공개 데이터, 3D 화면 크레딧에 표기 | 받을 때마다 (제목 카드에 받은 날) |
 | 아는 장소 이름 (랜드마크) | **OpenStreetMap** (Overpass, 이름 있는 박물관·관광지·공원·도서관·관공서 등) | `npm run landmarks` → `src/data/landmarks.json` (골목 범위 60m 밖까지, 화면에 올릴 12곳만 골라 이름 정리) | 손님·관제 3D와 2D 지도의 장소 이름 (경복궁·삼청공원·정독도서관 등). 받침대 밖은 그 방향 가장자리에 "○○ 쪽" | ODbL, "© OpenStreetMap contributors" | 2026-12-16 |
 
 - 브이월드 3D 지형 타일(XDServer `dem`)은 이 기관 키로 `ERROR_DB_GENERAL`이 나서 쓰지 않았다 (2026-12-16).
 - 키 없이 `build-buildings.mjs`를 돌리면 예전처럼 OSM 건물(높이 대부분 7m 추정)을 받는다.
 - 손님 화면(`#/tonight`)도 같은 디오라마를 쓴다. 받침대 밖의 지하철역·오늘 행사·야경명소는 골목 가운데에서 그 방향 가장자리에 표지판으로 세운다(실제 위치가 아님, 방향·거리만 맞다).
 - 3D 화면이 열릴 때는 외부 요청이 없다 — 모두 빌드 때 받은 JSON이다 (오프라인 시연 가능).
+
+## 2.4 같이 열면 오르는 비율 — 집적 탄력성 (`frontend/src/lib/model.ts` `AGGLO`·`conv`, 소개 슬라이드 '계산'·'계산 근거'·'출처' 장, 대문 FAQ)
+
+- 논문: Koster, H.R.A., Pasidis, I., van Ommeren, J. (2019). "Shopping externalities and retail concentration: Evidence from Dutch shopping streets". *Journal of Urban Economics* 114, 103194. https://doi.org/10.1016/j.jue.2019.103194 (원문: VU Research Portal 공개 PDF)
+- 원문에서 확인한 숫자 (2026-12-18)
+  - 초록: "an elasticity of rental income with respect to footfall as well as number of shops in the vicinity of (at least) 0.25"
+  - 본문: 탄력성 "ranging from 0.25 … 0.50", "When instrumenting, the estimates for both footfall and number of shops are somewhat higher"
+  - 근처 = 반경 200m(평균 132곳). 표본 쇼핑거리의 카페·식당 비중 16%. 카페·식당이 다른 업종과 다르다는 증거는 약함(도구변수 추정에서 유의하지 않음)
+  - 결론: 가게 하나는 이 효과를 스스로 거두지 못해(internalise 안 됨) 가게 지원금이 후생을 높인다 — 자치구 야간 지원금 근거로도 쓴다
+- 쓰는 법: 밤 전환 비율 = 혼자 값 × n^0.5 (n = 같은 시각까지 여는 가게 수), 상한은 서울 저녁 외식 상권 중앙값(상권분석서비스 2026년 2분기)
+- **(가정)으로 밝히는 이유**: 낮 쇼핑거리·임대수입 탄력성을 밤 골목 매출에 옮겨 씀. 범위(0.25~0.50)의 위쪽 0.5를 고름. 실증에서 켜진 밤 vs 아닌 밤 매출로 확인한다
+- 바꾸기 전(~2026-12-18): 근거 없이 '8곳이면 서울 중앙값까지 직선'이었고, 이 경우 탄력성은 양식 약 0.72로 논문 범위보다 컸다
 
 ## 2.5 경제 효과 계수·세율 (소개 슬라이드 '경제 효과' 장, `frontend/src/lib/model.ts` `economy`)
 
@@ -77,6 +90,24 @@
 - 결과(2026-12-18, 보수적으로 — 비용은 범위 상한, 수입은 낮게): 실증 16 M/M 5.1억 · 확산 1년 56 M/M 18.3억 · 플랫폼 해마다 33 M/M 11.9억. 기업 팝업 수수료 해마다 2.9억(가정) — 플랫폼 운영비는 늘어나는 부가세(49억)의 약 24%, 팝업 수수료가 그 약 24%를 메운다.
 - 2026-12-18 처음 계산 때 쓴 '일평균임금 414,762원 × 20.6일'(보도 기준)은 공식 공표 표에 전체 평균 줄이 없고 나눗수도 20.5일이라 버리고 직무별 월평균임금으로 바꿨다.
 
+## 2.7 함께 읽은 논문 · 보고서 — 숫자 계산에 쓰지 않음 (대문 맨 끝 '함께 읽은 논문 · 보고서', 2026-12-18)
+
+2026-12-17~18 근거 조사 때 초록이나 원문을 읽은 것만 적는다. 방향·맥락용이고 화면의 어떤 숫자도 여기서 나오지 않는다. 서지는 Crossref(2026-12-18)로 다시 확인했다.
+
+| 문헌 | 읽은 내용 | 주소 |
+|---|---|---|
+| Wolinsky, A. (1983). "Retail Trade Concentration Due to Consumers' Imperfect Information". *Bell Journal of Economics* 14(1), 275–282 | 이론 — 손님이 어디가 열렸는지 모르면 가게가 모일수록 손님이 온다. 숫자 없음 | https://ideas.repec.org/a/rje/bellje/v14y1983ispringp275-282.html |
+| 신지민·홍찬영·이가인·우영진 (2025). 「야간경제 활성화를 위한 지역별 수요의 시공간적 분석: 서울시 사례를 중심으로」. 한국경제지리학회지 28(1), 52–66 | 서울 야간 산업이 지역별로 모여 있고 건대·성수·구로가산은 성장, 신촌·동대문·신당은 쇠퇴. 금액 없음 (2026-12-17에 슬라이드에서는 뺐고 대문 목록에만 다시 넣음) | https://koreascience.or.kr/article/JAKO202512764802401.page |
+| 양준석·김수동 (2019). 「대형마트 의무휴업이 중소서비스업체에 미치는 효과: 신용카드매출 데이터를 활용한 분석」. 산업조직연구 27(3), 1–26 | 의무휴업일에 인근 중소서비스업 매출 약 6.1% 높음(슈퍼마켓 17.0%) | https://doi.org/10.36354/KJIO.27.3.1 |
+| 김현아·서진형·조춘한·Napel·정환 (2022). 「대형마트의 의무휴업일이 주변 상권에 미친 영향 — 음식점의 매출 성과를 중심으로」. 유통물류연구 9(4), 19–35 | 인근 음식점 이용 건수는 늘고 건당 매출은 줄어듦. 초록에 % 없음 | https://doi.org/10.22321/jdl2022090402 |
+| 신현재 (2021). 「코로나19 사회적 거리두기 정책이 소상공인 매출에 미친 영향 분석: 2차 확산 시기를 중심으로」. 중소기업정책연구 6(2), 1–32 | 이중차분법 — 2단계 거리두기가 소상공인 매출 감소에 유의. 영업시간만의 효과·%는 초록에 없음 | https://doi.org/10.23099/jsmep.2021.6.2.1 |
+| Kim, S., Kim, H. (2022). "Structural Relationship between COVID-19, Night-Time Economic Vitality, and Credit-Card Sales: The Application of a Formative Measurement Model in PLS-SEM". *Buildings* 12(10), 1606 | 시간 제한 효과를 따로 추정하지 않음 | https://doi.org/10.3390/buildings12101606 |
+| Rhee (2024). "Assessing the Economic Impact of Covid-19 through a Counterfactual Analysis". *East Asian Economic Review* 28(1), 69–94 | 호프·주점 매출 반사실 대비 −5.24%(골목)~−27.1%(관광 상권). 영업시간 효과로 분리한 값 아님 | https://doi.org/10.11644/kiep.eaer.2024.28.1.431 |
+| Rizzica, L., Roma, G., Rovigatti, G. (2020). "The effects of shop opening hours deregulation: evidence from Italy". Banca d'Italia Working Paper No. 1281 | 초록 — 24시간 영업 허용으로 소매 고용 약 +3%, 점포 수 약 +2%. 매출 순증은 다루지 않음. 제목은 기억으로 적었으니 인용 전 원문 확인 | — |
+| 엄문연·조윤경, 「쿨한 야간관광도시 서울」, 서울연구원 | 24쪽 — 서울시 2023.5.10 여론조사 재인용: 최근 1년 야간활동 경험 78.8%, 1회 평균 지출 74,562원 | — |
+
+- 쓰지 않은 것(대문에도 안 적음): KB국민카드·BC카드 카드 매출 비교(언론 기사로만 확인), 한국은행 내부 분석 보도, 한국관광공사 야간관광 추정(원문 미확인), 스웨덴 '1시간 연장당 +2.5%'(2차 인용).
+
 ## 3. 핫플·야경명소 장소 사진 (`#/tonight?tab=hot`, `?tab=night`)
 
 | 데이터 | 제공 | 받는 방법 | 결과 | 라이선스·표기 |
@@ -92,7 +123,16 @@
 | 그림 | 만든 방법 | 어디에 | 표기 |
 |---|---|---|---|
 | 마스코트 반디 6포즈 | FLUX.1 schnell (Apache-2.0), 사내 ComfyUI(A100)로 생성 → 배경 제거 (`scripts/mascot.py`) | 대문, 각 화면 | — |
+| 서비스 아키텍처 구성도 2장 — 지금(해커톤) · 실증부터(공공 서비스) (2026-12-18) | 이미지 생성 모델 없이 **HTML로 그려 Chrome으로 찍음** (`frontend/scripts/build-arch.mjs`, `npm run arch`) — 한글·기술 용어가 틀리지 않게. 글꼴 Pretendard(OFL). 내용 근거는 [design.md §3](design.md) · [product-plan.md §13](product-plan.md). 가로 1920×1080과 폰용 세로 두 벌 (`frontend/public/arch/`) | 대문 '서비스 구성·예산' 장 | 팀이 그린 그림이고 외부 자료가 없어 소개 슬라이드 '출처' 장에는 넣지 않는다 |
 | 장소 분류 그림 5장 | 같은 모델 (`scripts/place-art.py art`) | 사진이 없는 핫플 57곳·야경명소 14곳 | "분류 그림 — 실제 사진 아님" |
+
+## 4.1 시연용 예시 데이터 (실제 가게·브랜드 아님)
+
+| 무엇 | 어디에 | 밝히는 법 |
+|---|---|---|
+| 성수역·성수동카페거리 상권의 '오늘 밤 여는 가게 9곳 · 팝업 4곳' (2026-12-18) | `frontend/src/lib/tonightDemo.ts` → 일반 사용자 3단계 '오늘 밤 여는 가게 · 팝업', 상권 탭의 '핫플 · 오늘 사장님들이 연 곳' 라벨, 성수카페거리 3D 표지판 | 이름·업종·마감 시각·좌표를 모두 팀이 지어냈다. 화면에 `예시` 딱지와 "시연용 예시예요. 실제 가게가 아니에요", 3D 표지판에 "(예시)". 외부 데이터가 아니므로 소개 슬라이드 '출처' 장에는 넣지 않는다 |
+
+| 기업 공고 상세의 빈 점포 위치(약도 위 번호)와 부스 시설 값 — 전면 폭 · 천장 높이 · 전기 · 수도 · 운영 시간 · 반입 · 철거 (2026-12-18) | `frontend/src/screens/BizNotice.tsx` (`pinsOf` · `boothOf`) → `#/biz?notice=…` | 팀이 지어낸 예시. 제목 옆 `예시 페이지`, 약도 아래 "빈 점포 위치는 예시예요", 부스 아래 "시설 정보는 예시예요". 약도의 도로(OSM)와 가장 가까운 역(서울교통공사 역 좌표)은 실제 데이터 — 새로 받은 것은 없다. 성수역 인근 예시 공고(`lib/notices.ts` `demo-seongsu`)의 약도 도로는 이미 받아 둔 성수카페거리 3D 데이터(`src/data/areas/seongsu.json`, OSM)이고, 빈 점포 3곳·좌표·입찰 3건은 지어낸 예시 |
 
 ## 5. 링크만 거는 것
 

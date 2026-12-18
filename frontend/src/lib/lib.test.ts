@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import demo from "../data/demo.json";
 import { groups, JOIN, MIN_TEAMS, openAtLeast, resolve, waiting, withPledge, type Pledge } from "./match";
-import { conv, convAlone, extension, total, type Model } from "./model";
+import { AGGLO, conv, convAlone, extension, total, type Model } from "./model";
 
 const P = (shop: string, until: number, minShops: number): Pledge => ({ shop, tiers: [{ until, minShops }] });
 
@@ -60,10 +60,13 @@ describe("연장 손익", () => {
     }
   });
 
-  it("전환 비율은 함께 여는 가게 수에 따라 오르고 상한에서 멈춘다", () => {
+  it("전환 비율은 혼자 × 가게 수^0.5 (Koster 외 2019) 로 오르고 서울 중앙값에서 멈춘다", () => {
+    expect(AGGLO.elasticity).toBe(0.5);
     expect(conv(m, 1)).toBeCloseTo(m.convAlone);
-    expect(conv(m, m.togetherAt)).toBeCloseTo(m.convTogether);
-    expect(conv(m, 30)).toBeCloseTo(m.convTogether);
+    expect(conv(m, 4, 0.1)).toBeCloseTo(0.2);
+    expect(conv(m, 8, 0.1)).toBeCloseTo(0.1 * Math.sqrt(8));
+    expect(conv(m, 400, 0.1)).toBeCloseTo(m.convTogether);
+    expect(conv(m, 8, 1.3)).toBeCloseTo(1.3); // 이미 중앙값보다 높은 업종(주점)은 그대로
     expect(conv(m, 4)).toBeGreaterThan(conv(m, 3));
   });
 
@@ -315,6 +318,43 @@ describe("사장님 첫 방문 — 지역 → 상호·주소", async () => {
     expect(ownerNow()).toEqual({ name: "삼청 국숫집", shop: near[0].s.id });
     clearOwner();
     expect(ownerNow()).toBeNull();
+  });
+  it("첫 화면에서 고른 방식은 남고, 가게를 정하면 묻는 화면이 닫힌다", async () => {
+    const { setStart, startNow, askShop } = await import("./owner");
+    setStart("join");
+    expect(startNow()).toBe("join");
+    setStart("lead");
+    expect(startNow()).toBe("lead");
+    // 가게를 지워도(가게 바꾸기) 고른 방식은 그대로 — 첫 화면을 다시 묻지 않는다
+    clearOwner();
+    expect(startNow()).toBe("lead");
+    askShop();
+    expect(setOwner("삼청 국숫집", shopsNear(alleyCenter)[0].s.id)).toBe(true);
+    clearOwner();
+  });
+  it("삼청동 밖 상권은 고르는 순간 열린다 — 가장 가까운 상권, 상호·업종만으로 등록", async () => {
+    const { nearestRow, setOwnerRegion, regionShopId } = await import("./owner");
+    const { placeOf, regionShop, catsOf, PILOT } = await import("./place");
+    const { extension, total } = await import("./model");
+    const dong = search("문래동", regions)[0];
+    expect(inPilot(dong)).toBe(false);
+    const { row } = nearestRow(dong);
+    expect(row.gu).toBe("영등포구");
+    const place = placeOf(row.cd)!;
+    expect(place.pilot).toBe(false);
+    expect(catsOf(place).at(-1)).toBe("기타");
+    // 손익 식은 같고 그 상권의 값만 넣는다
+    expect(place.model.popRet).toBe(row.popRet);
+    expect(place.model.wage).toBe(PILOT.model.wage);
+    expect(Number.isFinite(total(extension(place.model, place.perStore["한식음식점"], 21, 24, 4, 0)))).toBe(true);
+    expect(placeOf("0000000")).toBeNull();
+    clearOwner();
+    expect(setOwnerRegion("  ", row.cd, "한식음식점")).toBe(false);
+    expect(setOwnerRegion("문래 국숫집", "0000000", "한식음식점")).toBe(false);
+    expect(setOwnerRegion("문래 국숫집", row.cd, "한식음식점")).toBe(true);
+    const me = regionShop(ownerNow()!, place);
+    expect(me).toMatchObject({ id: regionShopId(row.cd), cat: "한식음식점", kind: "한식", addr: `${row.gu} ${row.dong}` });
+    clearOwner();
   });
 });
 

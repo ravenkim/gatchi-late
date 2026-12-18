@@ -1,6 +1,6 @@
 // 서비스 소개 — 발표용 16:9 슬라이드. ← → · Space · 화면 탭으로 넘기고 F로 전체 화면.
 // 기획: docs/product-plan.md §5.7 · 화면: docs/design-system.md §8.8
-import { ArrowLeft, ArrowRight, Box, ChevronLeft, ChevronRight, Cloud, Database, Expand, Landmark, MoonStar, Mountain, Radar, Server, Smartphone, Store, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Building2, ChevronLeft, ChevronRight, Cloud, Database, Expand, Landmark, MoonStar, Mountain, Radar, Server, Smartphone, Store, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Mark } from "@/app/Shell";
 import { Mascot, type Pose } from "@/app/Mascot";
 import { ThemePicker } from "@/app/ThemePicker";
 import { cn } from "@/lib/utils";
-import { convAlone, conv, DISPLACEMENT, economy, extension, IO, netOf, pct, TAX } from "../lib/model";
+import { AGGLO, convAlone, conv, DISPLACEMENT, economy, extension, IO, netOf, pct, TAX } from "../lib/model";
 import { MIN_TEAMS } from "../lib/match";
 import placePhotos from "../data/place-photos.json";
 import { demo } from "../store";
@@ -60,16 +60,16 @@ function Plan() {
   const ret = (cd: string) => { const r = row(cd); return `사람 ${pct(r.popRet)} · 매출 ${pct(r.salesRet)}`; };
   const stages: { step: string; when: string; where: ReactNode; how: ReactNode; money: ReactNode; lit?: boolean }[] = [
     {
-      step: "1. 실증", when: "2027 봄 · 금·토 8주",
-      where: <>삼청동 <span className="text-muted-foreground">({ret("3120005")})</span><br />연희동 <span className="text-muted-foreground">({ret("3120093")})</span><br />비교군 을지로3가 <span className="text-muted-foreground">(매출 {pct(row("3120031").salesRet)})</span></>,
-      how: <>상인회가 가게 20곳 모집 · 골목 입구 QR · 약속은 문자 링크로</>,
+      step: "1. 실증", when: "2027 봄 · 2주",
+      where: <>우수 후보 골목 8곳<br />삼청동 <span className="text-muted-foreground">({ret("3120005")})</span> 포함<br />비교군 을지로3가 <span className="text-muted-foreground">(매출 {pct(row("3120031").salesRet)})</span></>,
+      how: <>상인회가 골목마다 가게 모집 · 골목 입구 QR · 약속은 문자 링크로</>,
       money: <>사장님 무료 · 서울시·자치구 실증 사업</>,
     },
     {
       step: "2. 확산", when: "2027 하반기",
-      where: <>닫히는 골목 점수 상위 20곳<br /><span className="text-muted-foreground">서울시 화면의 표가 곧 대상 목록</span></>,
-      how: <>자치구가 <b className="text-lit">켜진 가게에만</b>(성립한 골목·행사 지역 동참) 야간 지원금 · 빈 점포는 앵커 팝업 자리로</>,
-      money: <>자치구 용역 · 기업 팝업 자리 · 카드사 제휴</>,
+      where: <>닫히는 골목 20곳<br /><span className="text-muted-foreground">서울시 화면의 표가 곧 대상 목록</span></>,
+      how: <>자치구가 <b className="text-lit">켜진 가게에만</b>(성립한 골목·행사 지역 동참) 야간 지원금 · 빈 점포는 1주·1달 팝업 공고로</>,
+      money: <>자치구 용역 · 기업 팝업 공고 · 카드사 제휴</>,
     },
     {
       step: "3. 플랫폼", when: "2028~",
@@ -80,7 +80,7 @@ function Plan() {
   ];
   return (
     <div className="flex h-full flex-col justify-between">
-      <Title kicker="운영 계획">삼청동·연희동에서 시작해 닫히는 골목 {S.closed}곳으로 넓힙니다</Title>
+      <Title kicker="운영 계획">우수 후보 8곳에서 시작해 닫히는 골목 {S.closed}곳 전체로 넓힙니다</Title>
       <div className="flex items-stretch gap-6">
         {stages.map((s, k) => (
           <div key={s.step} className="contents">
@@ -100,8 +100,8 @@ function Plan() {
         ))}
       </div>
       <div className="grid gap-1 text-[26px] leading-[36px] text-muted-foreground">
-        <p>팝업 자리는 <b className="text-foreground">골목 가게 먼저 → 같은 구 소상공인 추첨(자리료 일부 보조) → 기업 시장가</b></p>
-        <p>우리가 맡는 일: 예상 순이익 계산 · 약속 매칭·동참 · 켜진 가게 공개 — 상인회는 모집, 자치구는 행사·지원과 허가</p>
+        <p>팝업 공고는 빈 점포를 서울시가 1주·1달, 가게 앞을 사장님이 매일 — <b className="text-foreground">골목 가게 먼저 → 동네 마켓 셀러 추첨 → 기업 시장가</b></p>
+        <p>우리가 맡는 일: 사장님 시급 계산 · 약속 매칭·동참 · 켜진 가게 공개 — 상인회는 모집, 자치구는 행사·지원과 허가</p>
       </div>
     </div>
   );
@@ -132,7 +132,7 @@ function slides(origin: string): Slide[] {
       src: <>서울시 상권분석서비스 추정매출·점포·길단위인구 {demo.meta.quarter} (서울 열린데이터광장) · 서울 저녁 외식 상권 {S.dinner}곳 팀 분석</>,
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="문제">혼자 늦게 열면 손해라, 골목 전체가 일찍 꺼집니다</Title>
+          <Title kicker="문제">혼자 늦게 열면 손해라, 골목 가게들이 일찍 문을 닫습니다</Title>
           <div className="grid grid-cols-3 items-start gap-16">
             <Big n={pct(A.popRet)} label="밤 9시 이후 삼청동에 남는 사람 (저녁 대비)" />
             <Big n={pct(A.salesRet)} label="같은 시간 남는 외식 매출" lit />
@@ -148,10 +148,10 @@ function slides(origin: string): Slide[] {
         <div className="flex h-full flex-col justify-between">
           <Title kicker="해결">오늘 열면 얼마 남는지 보여 주고, 함께 여는 길을 두 가지로 엽니다</Title>
           <div className="flex items-center gap-8">
-            <Box2 className="flex-1" icon={<Store />} title="오늘 열면 얼마">사장님은 예상 순이익을 보고 결정 — 21~24시 3시간 합계</Box2>
+            <Box2 className="flex-1" icon={<Store />} title="오늘 열면 얼마">사장님 시급을 최저시급과 비교해 보고 결정</Box2>
             <Arrow />
             <Box2 className="flex-[1.3]" icon={<Radar />} title="두 가지로 함께 열기">
-              <b className="text-foreground">상인끼리</b> 나 포함 {MIN_TEAMS}곳이 모이면 성립, 안 모이면 평소대로<br />
+              <b className="text-foreground">테마로 대표 신청</b> 대표가 합의한 {MIN_TEAMS}곳을 테마로 묶으면 성립, 안 모이면 평소대로<br />
               <b className="text-foreground">행사 지역</b> 서울시 행사 근처는 &lsquo;나도 동참&rsquo; — 바로 켜짐
             </Box2>
             <Arrow />
@@ -196,14 +196,15 @@ function slides(origin: string): Slide[] {
       ),
     },
     {
-      title: "세 사용자",
+      title: "사용자",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="사용자">사장님·일반 사용자·서울시가 한 골목을 함께 켭니다</Title>
-          <div className="grid grid-cols-3 gap-8">
+          <Title kicker="사용자">사장님·일반 사용자·서울시·기업이 한 골목을 함께 켭니다</Title>
+          <div className="grid grid-cols-4 gap-6">
             <Box2 icon={<Store />} title="사장님">약속하기 · 근처 행사 · 우리 골목 · 계산 근거 · 내 가게</Box2>
             <Box2 icon={<MoonStar />} title="일반 사용자">집 → 지역 → 추천 → 지도 → 막차</Box2>
-            <Box2 icon={<Landmark />} title="서울시">닫히는 골목 · 3D 관제(디지털 트윈)</Box2>
+            <Box2 icon={<Landmark />} title="서울시">닫히는 골목 · 3D 관제(디지털 트윈) · 켜진 상권 골라 팝업 공고</Box2>
+            <Box2 icon={<Building2 />} title="기업">팝업 공고 보고 입찰 · 빈 점포 1주·1달, 가게 앞 그 밤</Box2>
           </div>
           <p className="text-[28px] text-muted-foreground">모바일·폴드폰·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
         </div>
@@ -247,7 +248,7 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold">AWS Terrain Tiles<br /><span className="text-[22px] font-normal text-muted-foreground">원자료 SRTM 등</span></td><td>3D 받침대 지형 경사 (삼청동 해발 43~131m · 핫플 8곳 · 관제 추가 지역, 10m 격자)</td><td className="text-muted-foreground">공개 데이터 · 출처 표기</td></tr>
               <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 3D 도로·길 이름 · 랜드마크 · 핫플 8곳 3D 건물 11,707동(높이 일부 추정) · 관제 추가 지역 3D</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors</td></tr>
               <tr><td className="font-semibold">위키백과 · 위키미디어 공용</td><td>핫플·야경명소 사진 {Object.keys(placePhotos).length}곳 (나머지는 분류 그림)</td><td className="text-muted-foreground">CC BY·BY-SA·CC0·PD·공공누리 — 사진마다 작가 표기</td></tr>
-              <tr><td className="font-semibold">한국은행 산업연관표·고용표 (2020) · 대체 효과 연구</td><td>경제 효과 — 유발계수(음식점및숙박서비스), 옮겨 온 소비 비율(카드 데이터 워킹페이퍼 · 영국 HCA 지침)</td><td className="text-muted-foreground">공표 통계·논문 · 출처 표기</td></tr>
+              <tr><td className="font-semibold">한국은행 산업연관표·고용표 (2020) · 대체 효과·집적 효과 연구</td><td>같이 열면 오르는 비율(Koster 외 2019, 탄력성 0.5) · 경제 효과 유발계수 · 옮겨 온 소비 비율</td><td className="text-muted-foreground">공표 통계·논문 · 출처 표기</td></tr>
               <tr><td className="font-semibold">KOSA SW기술자 평균임금 공표 · SW사업 대가산정 가이드</td><td>대문 서비스 구성·예산 — 직무별 M/M 인건비(제경비·기술료), 서울시 달빛야장 비교</td><td className="text-muted-foreground">공표 통계·지침 원문 · 출처 표기</td></tr>
               <tr><td className="font-semibold">FLUX.1 schnell 생성</td><td>마스코트 반디 · 핫플 분류 그림 5장</td><td className="text-muted-foreground">Apache-2.0 · "실제 사진 아님" 표기</td></tr>
             </tbody>
@@ -258,23 +259,23 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "계산",
-      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 (서울 열린데이터광장) · 2026년 최저임금 고시 (고용노동부)</>,
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 (서울 열린데이터광장) · 2026년 최저임금 고시 (고용노동부) · {AGGLO.source}</>,
       body: (
         <div className="flex h-full flex-col justify-between">
           <Title kicker="계산">한 시간 더 열면 얼마 남는지 보여 드립니다</Title>
           <div className="rounded-[32px] border-2 border-border bg-card p-12 text-[44px] leading-[72px] font-semibold">
             <p>저녁 점포당 시간당 매출</p>
             <p>× <span className="text-lit">오늘 밤 남는 사람</span> <span className="text-[30px] font-normal text-muted-foreground">실시간 인구 예보</span></p>
-            <p>× 쓰는 비율 <span className="text-[30px] font-normal text-muted-foreground">혼자 {demo.model.convAlone.toFixed(2)} → {demo.model.togetherAt}곳 함께 {demo.model.convTogether.toFixed(2)}</span></p>
+            <p>× 쓰는 비율 <span className="text-[30px] font-normal text-muted-foreground">혼자 × 함께 여는 가게 수<sup>{AGGLO.elasticity}</sup> — 4곳이면 2배</span></p>
             <p className="text-muted-foreground">− 원가 {pct(demo.model.foodCostRate)} − 전기·가스 − 인건비(최저시급)</p>
           </div>
-          <p className="text-[28px] text-muted-foreground">같이 여는 가게가 많을수록 골목이 밝아지고, 남은 사람이 쓰는 비율이 서울 중앙값까지 오른다고 가정</p>
+          <p className="text-[28px] text-muted-foreground">같이 여는 가게가 많을수록 남은 사람이 쓰는 비율이 오른다 — 탄력성 {AGGLO.elasticity}는 쇼핑거리 연구(Koster 외 2019, {AGGLO.range})의 위쪽 값, 실증에서 확인</p>
         </div>
       ),
     },
     {
       title: "계산 근거",
-      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 (서울 열린데이터광장) · 2026년 최저임금 고시 (고용노동부) · 계산식 frontend/src/lib/model.ts</>,
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 · 2026년 최저임금 고시 · Koster 외 (2019) JUE 114 · 계산식 frontend/src/lib/model.ts</>,
       body: <Worked />,
     },
     {
@@ -376,7 +377,7 @@ function slides(origin: string): Slide[] {
                 <tr><th className="pb-3 font-medium">누가 내나</th><th className="pb-3 font-medium">무엇을</th></tr>
               </thead>
               <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3">
-                <tr><td className="font-semibold">기업 브랜드</td><td>골목이 켜진 밤의 빈 점포 팝업 자리 — 시장가 입찰 · 효과 리포트</td></tr>
+                <tr><td className="font-semibold">기업 브랜드</td><td>빈 점포(1주·1달)·가게 앞(그 밤) 팝업 공고 — 시장가 입찰 · 효과 리포트</td></tr>
                 <tr><td className="font-semibold text-lit">POS·결제·배달 플랫폼</td><td>사장님 앱 속 &lsquo;같이 연장&rsquo; 모듈 — 라이선스·연동 수수료</td></tr>
                 <tr><td className="font-semibold text-lit">지도·포털 앱</td><td>오늘 밤 실제 영업 데이터 API — 영업시간 오류 해결</td></tr>
                 <tr><td className="font-semibold">서울시·자치구</td><td>닫히는 골목 분석 · 야간 지원금 성과 관리 — 데이터 플랫폼</td></tr>
@@ -385,7 +386,7 @@ function slides(origin: string): Slide[] {
               </tbody>
             </table>
           </div>
-          <p className="text-[28px] text-muted-foreground">PoC: 결제·POS사 한 상권 실험(예측 vs 실제 매출) · 지도 앱 영업 정보 API · 서울시 상인회 실증 — 제도 제안: <b className="text-foreground">성립한 골목에만</b> 심야 전기료·인건비 지원</p>
+          <p className="text-[28px] text-muted-foreground">PoC: 결제·POS사 한 상권 실험(예측 vs 실제 매출) · 지도 앱 영업 정보 API · 서울시 상인회 실증 — 제도 제안: <b className="text-foreground">성립한 골목에만</b> 심야 전기료·인건비 지원 · 함께 연 가게 세금 혜택</p>
         </div>
       ),
     },
@@ -430,12 +431,12 @@ function slides(origin: string): Slide[] {
               <tr>
                 <td className="font-semibold">누가 여나</td>
                 <td className="text-muted-foreground">가게 한 곳이 혼자 판단</td>
-                <td>상인끼리는 {MIN_TEAMS}곳 이상 조건부 약속 — <b className="text-lit">모일 때만 성립</b>, 안 모이면 평소대로라 손해 없음 · 서울시 행사 근처는 조건 없이 &lsquo;나도 동참&rsquo;</td>
+                <td>대표 사장님이 합의한 {MIN_TEAMS}곳 이상을 테마로 묶어 신청 — <b className="text-lit">모일 때만 성립</b>, 안 모이면 평소대로라 손해 없음 · 서울시 행사 근처는 조건 없이 &lsquo;나도 동참&rsquo;</td>
               </tr>
               <tr>
                 <td className="font-semibold">왜 열어도 되나</td>
                 <td className="text-muted-foreground">평균값·감으로 한 번</td>
-                <td>가게마다 &lsquo;오늘 열면 얼마&rsquo; 예상 순이익 — 상권분석 심야 매출 × 실시간 인구 예보<span className="block text-[24px] leading-[34px] text-muted-foreground">원가율·쓰는 비율은 (가정)</span></td>
+                <td>가게마다 &lsquo;오늘 열면 얼마&rsquo; 사장님 시급 — 상권분석 심야 매출 × 실시간 인구 예보<span className="block text-[24px] leading-[34px] text-muted-foreground">원가율·쓰는 비율은 실증에서 확인</span></td>
               </tr>
               <tr>
                 <td className="font-semibold">손님은</td>
@@ -564,12 +565,12 @@ export function About() {
   );
 }
 
-/** 계산 근거 — 데모 가게(삼청로 141 · 양식)가 23→24시 한 시간 더 열 때, 같이(4곳) vs 혼자. 숫자는 손익 모델(lib/model.ts)이 그대로 낸다 */
+/** 계산 근거 — 데모 가게(삼청로 141 · 양식)가 23→24시 한 시간 더 열 때 사장님 시급(알바 없이), 같이(4곳) vs 혼자, 최저시급과 비교. 숫자는 손익 모델(lib/model.ts)이 그대로 낸다 */
 function Worked() {
   const m = demo.model;
   const me = demo.alley.shops.find((x) => x.id === demo.me) ?? demo.alley.shops[0];
   const st = demo.alley.perStore[me.cat as keyof typeof demo.alley.perStore];
-  const H0 = 23, STAFF = 1;
+  const H0 = 23, STAFF = 0;
   const [t] = extension(m, st, H0, H0 + 1, MIN_TEAMS, STAFF);
   const [a] = extension(m, st, H0, H0 + 1, 1, STAFF);
   const n = (v: number) => Math.abs(v).toLocaleString("ko-KR");
@@ -578,16 +579,16 @@ function Worked() {
   const rows: [ReactNode, string, string, ReactNode, boolean?][] = [
     ["저녁 점포당 시간당 매출", `${n(st.eveHour)}원`, `${n(st.eveHour)}원`, <>상권분석서비스 추정매출 ÷ 점포 수 · 삼청동 {me.kind} {st.stores}곳 · {demo.meta.quarter}</>],
     ["× 밤에 남는 사람", pct(m.popRet), pct(m.popRet), <>길단위인구 21~24시 ÷ 17~21시 · 시연 날은 <b className="text-foreground">실시간 인구 예보</b>로 바꿈</>],
-    ["× 남은 사람이 쓰는 비율", conv(m, MIN_TEAMS, convAlone(m, st)).toFixed(2), convAlone(m, st).toFixed(2), <>혼자 = 삼청동 {me.kind}의 실제 밤 매출에서 역산 · 같이 = 8곳이면 서울 중앙값 {m.convTogether.toFixed(2)}까지 <b className="text-foreground">(가정)</b></>],
+    ["× 남은 사람이 쓰는 비율", conv(m, MIN_TEAMS, convAlone(m, st)).toFixed(2), convAlone(m, st).toFixed(2), <>혼자 = 삼청동 {me.kind}의 실제 밤 매출에서 역산 · 같이 = 혼자 × {MIN_TEAMS}<sup>{AGGLO.elasticity}</sup>, 집적 탄력성 Koster 외 2019</>],
     ["= 매출", `${n(t.sales)}원`, `${n(a.sales)}원`, ""],
-    [`− 재료비 ${pct(m.foodCostRate)}`, `−${n(food(t))}`, `−${n(food(a))}`, <>외식업 식재료 원가율 <b className="text-foreground">(가정)</b></>],
-    [`− 인건비 ${STAFF}명`, `−${n(labor)}`, `−${n(labor)}`, <>2026 최저시급 {n(m.wage)}원 · 5인 미만 사업장이라 야간 가산 없음</>],
-    ["− 전기·가스", `−${n(m.utilityPerHour)}`, `−${n(m.utilityPerHour)}`, <>연장 1시간 <b className="text-foreground">(가정)</b></>],
-    ["= 예상 순이익", `${t.profit >= 0 ? "+" : "−"}${n(t.profit)}원`, `${a.profit >= 0 ? "+" : "−"}${n(a.profit)}원`, "", true],
+    [`− 재료비 ${pct(m.foodCostRate)}`, `−${n(food(t))}`, `−${n(food(a))}`, <>외식업 식재료 원가율로 잡은 값</>],
+    [`− 추가 인력 ${STAFF}명`, labor ? `−${n(labor)}` : "0", labor ? `−${n(labor)}` : "0", <>사장님 혼자 지킴 · 알바를 쓰면 1명당 2026 최저시급 {n(m.wage)}원(5인 미만이라 야간 가산 없음)</>],
+    ["− 전기·가스", `−${n(m.utilityPerHour)}`, `−${n(m.utilityPerHour)}`, <>연장 1시간 어림값</>],
+    ["= 사장님 시급", `${t.profit >= 0 ? "+" : "−"}${n(t.profit)}원`, `${a.profit >= 0 ? "+" : "−"}${n(a.profit)}원`, "", true],
   ];
   return (
     <div className="flex h-full flex-col justify-between gap-8">
-      <Title kicker="계산 근거">{me.addr} {me.kind}, {H0}시→{H0 + 1}시 한 시간을 직접 계산합니다</Title>
+      <Title kicker="계산 근거">{me.addr} {me.kind}, {H0}시→{H0 + 1}시 사장님 시급을 직접 계산합니다</Title>
       <table className="w-full text-[28px] leading-[38px] tabular-nums">
         <thead className="text-left text-[22px] text-muted-foreground">
           <tr>
@@ -602,14 +603,14 @@ function Worked() {
             <tr key={i} className={cn(last && "text-[40px] leading-[52px] font-extrabold", (i === 3 || last) && "[&_td]:border-t-2 [&_td]:border-foreground/40")}>
               <td className={cn("font-semibold", !last && i !== 3 && "text-muted-foreground")}>{k}</td>
               <td className={cn("text-right font-semibold", last && "text-lit")}>{tv}</td>
-              <td className={cn("text-right", last ? "text-negative" : "text-muted-foreground")}>{av}</td>
+              <td className={cn("text-right", last ? "text-foreground" : "text-muted-foreground")}>{av}</td>
               <td className="pl-12 text-[22px] leading-[30px] font-normal text-muted-foreground">{why}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="text-[24px] leading-[34px] text-muted-foreground">
-        혼자 열 때 값은 삼청동 {me.kind}의 실제 밤 매출과 같아지게 맞췄습니다(테스트로 확인). &lsquo;같이 열면 쓰는 비율이 오른다&rsquo;는 가정이라, 실증에서 생활인구·매출로 확인합니다. 인건비는 최저시급 그대로입니다 — 5인 미만 가게라 야간 가산(1.5배)이 없습니다(근로기준법 시행령 별표 1). 앱은 이 값을 21~24시 3시간 합계로 보여 줍니다.
+        <b className="text-foreground">최저시급 {n(m.wage)}원과 비교하면 4곳 같이 <span className="text-lit">{t.profit - m.wage >= 0 ? "+" : "−"}{n(t.profit - m.wage)}원</span>, 혼자 <span className="text-negative">{a.profit - m.wage >= 0 ? "+" : "−"}{n(a.profit - m.wage)}원</span></b> — 혼자면 알바보다 못 벌고, 같이 열면 그보다 남습니다. 혼자 값은 삼청동 {me.kind}의 실제 밤 매출(밤에 닫는 가게까지 넣은 평균)에 맞췄고, &lsquo;같이 열면 오른다&rsquo;는 가정은 실증에서 확인합니다.
       </p>
     </div>
   );
@@ -648,7 +649,7 @@ function Economy() {
         <table className="w-full self-start text-[24px] leading-[34px] tabular-nums">
           <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-2.5 [&_td]:align-top">
             <tr><td className="pr-6 font-semibold whitespace-nowrap">놓친 밤 매출</td><td>연 {eok(S.missedYear)}원 <span className="text-muted-foreground">— 닫히는 골목 {S.closed}곳의 밤 매출 유지율을 서울 중앙값까지만 올린 값</span></td></tr>
-            <tr><td className="pr-6 font-semibold whitespace-nowrap">옮겨 온 몫 빼기</td><td>× (1 − {p1(disp)}) = 순증 <b>{eok(net)}원</b> <span className="text-muted-foreground">— 카드 데이터 논문④의 대체 비율 (유사 업종, 가정)</span></td></tr>
+            <tr><td className="pr-6 font-semibold whitespace-nowrap">옮겨 온 몫 빼기</td><td>× (1 − {p1(disp)}) = 순증 <b>{eok(net)}원</b> <span className="text-muted-foreground">— 카드 데이터 논문④의 대체 비율 (유사 업종 연구)</span></td></tr>
             <tr><td className="pr-6 font-semibold whitespace-nowrap">부가세</td><td>순증 ÷ 1.1 × {Math.round(TAX.vat * 100)}% − 재료비 {pct(f)} × 108분의 8 <span className="text-muted-foreground">(의제매입세액)</span> · 지방소비세 {(TAX.localShare * 100).toFixed(1)}%</td></tr>
             <tr><td className="pr-6 font-semibold whitespace-nowrap">파급 효과</td><td>공급가 × 생산 {IO.output} · 부가가치 {IO.valueAdded} · 일자리 {IO.jobsPerBillion}명/10억 원 <span className="text-muted-foreground">({IO.sector})</span></td></tr>
           </tbody>

@@ -123,10 +123,10 @@ function IconBtn({ label, tip, onClick, pressed, disabled, children, className }
   );
 }
 
-/** 관제 — 삼청동 골목(가게·약속) 또는 핫플·추가한 지역 3D (?area=POI…|D…|S…) · ?tab=add는 골목 추가 페이지 */
-export function Twin({ area, tab }: { area?: string | null; tab?: string | null }) {
+/** 관제 — 삼청동 골목(가게·약속) 또는 핫플·추가한 지역 3D (?area=POI…|D…|S…) · ?tab=add는 골목 추가 페이지(&spot=상권이면 그 상권을 바로 만든다) */
+export function Twin({ area, spot, tab }: { area?: string | null; spot?: string | null; tab?: string | null }) {
   const custom = useCustomAreas();
-  if (tab === "add") return <AddAreaPage from={area} />;
+  if (tab === "add") return <AddAreaPage from={area} spot={spot} />;
   const a3 = area ? (areas3d.find((a) => a.code === area) ?? custom.find((a) => a.code === area)) : undefined;
   return a3 ? <TwinArea key={a3.code} area={a3} /> : <AlleyTwin />;
 }
@@ -244,17 +244,13 @@ function AlleyTwin() {
   // 데스크톱 오른쪽 패널(392px / 접으면 88px)이 가리는 만큼 장면 중심을 옮긴다
   useEffect(() => void twin.current?.setInset(mobile ? 0 : panel ? 392 : 88), [panel, mobile, state]);
 
-  // 첫 시점: 성립 가게 중심에서 비스듬히, 그다음 천천히 회전(모션 줄이기면 안 함)
+  // 첫 시점: 성립 가게 중심에서 비스듬히. 스스로 돌지는 않는다 — 회전은 [자동 회전] 버튼을 눌렀을 때만 (2026-12-18)
   const started = useRef(false);
   useEffect(() => {
     if (state !== "ready" || started.current) return;
     started.current = true;
     twin.current?.fly("lit", true);
-    if (!reduced) {
-      const t = setTimeout(() => twin.current?.setOrbit(true), 1500);
-      return () => clearTimeout(t);
-    }
-  }, [state, reduced]);
+  }, [state]);
 
   // 재생: 1.2초마다 한 시간씩
   useEffect(() => {

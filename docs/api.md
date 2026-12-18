@@ -21,7 +21,7 @@
 | 키 | 형 | 내용 |
 |---|---|---|
 | `gl:<방>:meta` | 해시 | `hostKey` · `createdAt` · `locked`("0"/"1") · `alley`(상권 코드) |
-| `gl:<방>:pledges` | 해시 | 가게 ID → `{ tiers, by: "seed"\|"guest"\|"bot", at }` |
+| `gl:<방>:pledges` | 해시 | 가게 ID → `{ tiers, by: "seed"\|"guest"\|"bot", at, group? }` |
 | `gl:<방>:claims` | 해시 | 가게 ID → 기기 ID (자동 진행은 `bot-<가게>`) |
 | `gl:<방>:ver` | 문자열 | 쓰기마다 1씩 오르는 버전 |
 
@@ -30,6 +30,12 @@
   - 여는 방식은 `minShops` 값으로만 나뉜다(필드 이름은 호환을 위해 `pledge`·`minShops` 그대로):
     - 상인끼리 골목 약속: `[{ until, minShops: 4 }]` — 나 포함 4곳(`MIN_TEAMS`)이 모이면 성립
     - 행사 지역 동참: `[{ until, minShops: 1 }]` — 조건 없음, 저장하는 순간 켜진다. 행사가 근처에 있는지는 화면이 판단하고 서버는 확인하지 않는다
+- 테마 신청 묶음 `group` (선택, 2026-12-18): `{ lead, theme }` — 대표 가게 ID와 테마·혜택 한 줄. `op: "pledge"` 본문에 같이 보내면 그 약속에 붙어 저장되고 방 상태로 돌아온다.
+  - `lead`는 이 골목 가게(배정 후보 또는 예시 약속 가게)여야 한다. 아니면 400 `lead`.
+  - `theme`은 서버의 `THEMES` 보기 다섯 개 중 하나여야 한다(발표 화면에 다 같이 보이므로 자유 입력을 받지 않는다). 아니면 400 `theme`. 화면 쪽 보기는 `src/lib/theme.ts`, 둘이 같은지는 `server.test.ts`가 확인한다.
+  - 대표가 정한 테마에 다른 참가자가 함께할 때는 같은 `group`을 붙여 자기 가게로 `pledge`한다. 방 모드에서는 대표가 다른 가게 몫까지 한 번에 올리지 못한다(가게마다 기기가 다르다).
+  - `group`이 없으면 테마 없는 약속(행사 지역 동참 등)이다. 예시 약속(`by: "seed"`)과 자동 진행(`by: "bot"`)의 테마는 서버에 두지 않고 화면이 붙인다(`groupOf`).
+  - 성립 계산에는 쓰지 않는다 — `tiers`만 본다.
 - 본문 최대 2,048바이트.
 
 ### 1.2 방 상태 (응답 공통)
@@ -136,5 +142,7 @@
 | `gatchi-late-recent-dest` | 막차 목적지 최근 기록 (예전 이름, 집으로 옮겨 옴) | U-07 |
 | `gatchi-late-theme` | 색상 셋 | C-09 |
 | `gatchi-late-seed` | 같은 점수대 순서를 섞는 이 기기의 무작위 시드 | C-10 |
+| `gatchi.city.areas` | 골목 추가로 만든 지역 목록 (3D 데이터는 IndexedDB `gatchi-areas`) | S-04 |
+| `gatchi.popup.v1` | 이 기기에서 올린 팝업 공고(기간·오늘 밤) · 기업 입찰 · 브랜드 이름 `{ notices, bids, brand }` | S-05 · B-01 |
 
 위치(GPS) 좌표는 어디에도 저장하지 않는다.

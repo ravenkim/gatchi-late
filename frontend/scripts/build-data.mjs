@@ -137,8 +137,8 @@ const out = {
     wage: 10320, // 2026년 최저시급(원)
     utilityPerHour: 6000, // 연장 1시간 전기·가스 등 (원)
     convAlone: +alley.conv.toFixed(4), // 지금 삼청동 밤 전환 비율 — 혼자 열 때
-    convTogether: +s["밤 전환 비율 (저녁 외식 상권 중앙값)"].toFixed(4), // 함께 열면 서울 저녁 외식 상권 중앙값까지 오른다고 가정
-    togetherAt: 8, // 8곳 이상 함께 열면 convTogether에 도달 (선형)
+    convTogether: +s["밤 전환 비율 (저녁 외식 상권 중앙값)"].toFixed(4), // 같이 열면 오르는 비율의 상한 (lib/model.ts conv — 혼자 × n^0.5, 이 값에서 멈춤)
+    togetherAt: 8, // 화면 비교용 "8곳이 함께 열면" 가게 수
     popRet: +alley.pop_ret.toFixed(4),
   },
   alley: {
