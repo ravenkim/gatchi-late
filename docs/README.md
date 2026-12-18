@@ -30,7 +30,7 @@
 | 알고 싶은 것 | 문서 |
 |---|---|
 | 7분 발표 대본 · 실패 대비 · Q&A | [demo-script.md](demo-script.md) — 발표·시연 대본 |
-| 슬라이드 19장 구성 | [product-plan.md](product-plan.md) §5.7 |
+| 슬라이드 15장 구성 | [product-plan.md](product-plan.md) §5.7 |
 | 근거 수치 | [../data/evidence.md](../data/evidence.md) |
 
 ## 기획 기록

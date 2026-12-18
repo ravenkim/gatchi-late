@@ -568,7 +568,7 @@ export function Gate({ room }: { room: string | null }) {
 // (자리 배정 순서는 골목 가게가 먼저, lib/popup.ts)
 // 링크 글자는 맨 위 역할 카드의 바로가기 문구(nav.ts `go`)와 같게 둔다
 const goText = (key: string) => ROLES.find((r) => r.key === key)?.go ?? "";
-const FLOW: { icon: typeof Store; who: string; what: string; how: string; lit?: boolean; to?: (room: string | null) => string; link?: string }[] = [
+export const FLOW: { icon: typeof Store; who: string; what: string; how: string; lit?: boolean; to?: (room: string | null) => string; link?: string }[] = [
   { icon: Store, who: "골목 상인", what: "테마로 대표 신청", how: `대표 사장님이 합의한 가게를 테마·혜택으로 묶어 신청 · ${MIN_TEAMS}곳이면 성립 · 행사 근처면 바로 동참`, lit: true, to: (r) => href("/owner", r), link: goText("owner") },
   { icon: MoonStar, who: "시민", what: "켜진 골목 즐기기", how: "오늘의 테마와 늦게까지 여는 가게를 보고, 막차 전에 마지막 주문", to: (r) => href("/tonight", r), link: goText("guest") },
   { icon: Landmark, who: "서울시·자치구", what: "활성화된 상권 선정 · 팝업 공고", how: "사장님들이 켠 상권을 관제에서 보고 골라, 빈 점포와 기간(1주·1달)을 공고", to: (r) => href("/seoul", r, "popup"), link: goText("city") },
@@ -595,17 +595,17 @@ const money = (v: number) => (v >= 1e8 ? eok1(v) : `${Math.round(v / 1e4).toLoca
 const eok1 = (v: number) => `${(v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}억`;
 
 // 입찰 예시 (lib/popup.ts) — 기기마다 같은 결과가 나오게 시드 고정
-const SAMPLE = sampleNight();
-const nAlley = SAMPLE.seats.filter((x) => x.who.tier === "alley").length;
-const nLocalWon = SAMPLE.seats.filter((x) => x.who.tier === "local").length;
-const localPays = SAMPLE.seats.find((x) => x.who.tier === "local")?.pays ?? 0;
+export const SAMPLE = sampleNight();
+export const nAlley = SAMPLE.seats.filter((x) => x.who.tier === "alley").length;
+export const nLocalWon = SAMPLE.seats.filter((x) => x.who.tier === "local").length;
+export const localPays = SAMPLE.seats.find((x) => x.who.tier === "local")?.pays ?? 0;
 const brandsAll = SAMPLE_APPLICANTS.filter((a) => a.tier === "brand").sort((a, b) => (b.bid ?? 0) - (a.bid ?? 0));
 const brandsWon = SAMPLE.seats.filter((x) => x.who.tier === "brand").map((x) => x.who);
 const topBid = brandsAll[0]?.bid ?? 1;
 /** 만 원, 소수 한 자리 */
 /** 입찰 예시 금액 — 한 밤 예시를 1주(7밤)로 보여 준다 */
-const wk = (v: number) => `${((v * WEEK_NIGHTS) / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}만`;
-const SPLIT = [
+export const wk = (v: number) => `${((v * WEEK_NIGHTS) / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}만`;
+export const SPLIT = [
   { k: "빈 점포 사용료·운영", how: "임대인 · 전기 · 청소 · 안전", v: SAMPLE.host, cls: "bg-foreground/25" },
   { k: "상인회 기금", how: "골목 공동 홍보", v: SAMPLE.fund, cls: "bg-foreground/45" },
   { k: "셀러 자리료 보조", how: `${nLocalWon}팀 × ${wk(localPays)}`, v: SAMPLE.subsidy, cls: "bg-foreground/70" },
@@ -736,15 +736,15 @@ const FAQ: [string, string][] = [
 ];
 
 // 앵커 팝업 자리 — 색만으로 나누지 않게 아이콘을 함께 (불빛 색은 쓰지 않는다)
-const TIERS = {
+export const TIERS = {
   alley: { label: "골목 가게", rule: "무조건 먼저 · 무료", icon: Store, cell: "border border-lit/50 bg-lit-soft text-lit" },
   local: { label: "동네 마켓 셀러", rule: "가게 없는 주민 · 구 안에서 추첨 · 일부 보조", icon: Users, cell: "border border-foreground/25 bg-foreground/12 text-foreground" },
   brand: { label: "기업", rule: "남은 자리 · 시장가", icon: Building2, cell: "border border-border bg-card text-muted-foreground" },
 } as const;
 
-// 단계별로 돈을 내는 곳 — docs/product-plan.md §11 표 · 소개 슬라이드 14장(사업성)·15장(운영 계획)과 같은 내용
+// 단계별로 돈을 내는 곳 — docs/product-plan.md §11 표. 소개 슬라이드 11장(돈·단계)이 이 표를 그대로 읽는다
 type Payer = { icon: typeof Store; who: string; what: string; how: string; first?: true };
-const STAGES: { step: string; when: string; where: string; pay: Payer[] }[] = [
+export const STAGES: { step: string; when: string; where: string; pay: Payer[] }[] = [
   {
     step: "실증",
     when: "2027 봄",
@@ -778,8 +778,8 @@ const STAGES: { step: string; when: string; where: string; pay: Payer[] }[] = [
 
 // 넓히는 단위 — 가게 몇 곳이 골목을 켜고, 골목이 이어져 상권 하나가 된다. 점포 수는 상권분석서비스(demo.alley.storesFood)
 /** 단계 카드의 점 수 (8 × 3) — 점 하나가 가게 하나 */
-const GROW_DOTS = 24;
-const GROW = [
+export const GROW_DOTS = 24;
+export const GROW = [
   { n: `가게 ${MIN_TEAMS}곳`, step: "골목 하나", d: `대표 사장님이 ${MIN_TEAMS}곳을 테마로 묶어 신청하면 그 골목이 켜집니다`, on: [9, 10, 11, 12] },
   { n: "가게에서 가게로", step: "옆 골목까지", d: `켜진 가게가 늘수록 남은 손님이 더 씁니다. ${MIN_TEAMS}곳이 함께 열면 혼자일 때의 2배`, on: [1, 2, 3, 4, 9, 10, 11, 12, 13, 17, 18, 19] },
   { n: "상권 전체", step: "상권 하나", d: "상권 전체를 밤에도 여는 상권으로 만드는 것이 목표입니다", on: Array.from({ length: GROW_DOTS }, (_, i) => i) },

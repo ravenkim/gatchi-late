@@ -26,7 +26,7 @@
 | `#/seoul?tab=approve` | 서울시 | 신청 승인 — 사장님들이 테마로 묶어 올린 연장영업 신청을 승인·반려. 4곳이 모이고 서울시가 승인해야 손님 화면에 켜진다(승인 = 세금 혜택 대상, 제안). 탭 옆 빨간 숫자 = 승인 대기 수 |
 | `#/seoul?tab=popup` | 서울시 | 팝업 공고 — 현황(공고 하나가 한 줄) → 줄을 누르면 진행 상세(`&notice=`) · [공고 추가하기](`?tab=post`): ① 활성화된 상권 보기 ② 골목 고르기 ③ 빈 점포·기간(1주·1달)·모집 마감으로 기업 공모, 골목 가게 → 동네 마켓 셀러 추첨 → 기업 시장가 배정 미리 보기 |
 | `#/biz` | 기업 | 열린 공고(빈 점포 기간 공고, 지역·마감일로 거르기, 상세 `?notice=`)를 보고 모집 마감 전 미리 신청, 내 입찰(진행 중 · 낙찰 · 완료) |
-| `#/about` | 발표 | 서비스 소개 슬라이드 19장 |
+| `#/about` | 발표 | 서비스 소개 슬라이드 15장 |
 | `#/flows` | 심사위원 | 전체 화면 흐름 — 대문 [전체 화면 흐름 보러가기]로 연다. 사장님 → 일반 사용자 → 서울시 공무원 → 기업 네 흐름을 실서버 캡처(`frontend/public/flow/`)로 잇고 화면 사이에 무엇을 누르는지 적음 |
 | `#/stage` | 발표자 | 공유 방 만들기·QR·실시간 골목 지도 (프로젝터 1920×1080) |
 | `#/join?room=코드` | 심사위원 폰 | 가게 하나 배정 → 사장님 화면 |
@@ -44,7 +44,7 @@ npm run dev
 
 빌드 미리보기: `npm run build && npm run preview` (포트 4173). dev·preview 서버에도 `/api/room`·`/api/live`가 붙는다 — 방 저장소는 Upstash 변수(`frontend/.env.local`)가 있으면 Redis, 없거나 `GATCHI_STORE=memory`면 메모리, 서울 API 키는 레포 루트 `.env`.
 
-오프라인 시연(노트북 핫스팟): `npm run build && npm run preview:offline` (메모리 저장소 강제) → `http://localhost:4173/#/stage`. 방 API 점검: `npm run smoke -- http://localhost:4173 20`. 화면 캡처: `CHROME_PATH=<chrome> node scripts/capture.mjs` → `build/screens/`. 발표 PDF(19장): `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf`
+오프라인 시연(노트북 핫스팟): `npm run build && npm run preview:offline` (메모리 저장소 강제) → `http://localhost:4173/#/stage`. 방 API 점검: `npm run smoke -- http://localhost:4173 20`. 화면 캡처: `CHROME_PATH=<chrome> node scripts/capture.mjs` → `build/screens/`. 발표 PDF(15장): `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf`
 
 ## 데이터
 
