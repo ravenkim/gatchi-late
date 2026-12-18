@@ -56,14 +56,12 @@ export function nearbyLate(center: LatLon, radius = AREA_RADIUS, seed?: string):
 /** '늦게까지 붐비는 상권' 점수대 폭 — 밤 매출 유지율 10%p */
 export const LATE_BAND = 10;
 
-export type Recs = { events: Near<CityEvent>[]; night: Near<NightSpot>[]; late: Near<Spot>[] };
-/** 지역 추천 세 묶음 — 오늘 행사 · 야경 명소(밤에도 여는 곳 먼저) · 늦게까지 붐비는 상권 */
+export type Recs = { events: Near<CityEvent>[]; late: Near<Spot>[] };
+/** 지역 추천 — 늦게까지 하는 상권(먼저) · 오늘 행사. 야경 명소는 1 지역 고르기에서 고른다 */
 export function recommend(area: Area, events: CityEvent[], dow?: number): Recs {
-  const night = nearbySpots(area.center, 2500).sort((a, b) => Number(lateSpot(b.item)) - Number(lateSpot(a.item)) || a.m - b.m);
   return {
     events: nearbyEvents(events, area.center, AREA_RADIUS, dow).slice(0, 4),
-    night: night.slice(0, 3),
-    late: nearbyLate(area.center).slice(0, 5),
+    late: nearbyLate(area.center).slice(0, 12),
   };
 }
 

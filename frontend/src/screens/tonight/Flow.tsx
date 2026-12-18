@@ -1,7 +1,7 @@
 // 일반 사용자 '오늘 밤' 흐름 — 0 집 묻기 → 1 지역 고르기 → 2 지역 추천 → 3 상권 지도/3D → 4 막차
 // 주소: #/tonight · ?area=POI066|my|samcheong · &spot=<상권 코드>. 뒤로 가기가 한 단계씩 되돌린다.
 // 묻는 화면에는 마스코트 반디가 나와 말풍선으로 묻는다. 기획: docs/screens.md §5.0
-import { ArrowLeft, ChevronRight, Flame, LocateFixed, MapPin, MoonStar, PartyPopper, Search, TrainFront, Utensils } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, Clock, ExternalLink, Flame, Ticket, LocateFixed, MapPin, MoonStar, PartyPopper, Search, TrainFront, Utensils } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Ask } from "@/app/Ask";
 export { Ask };
@@ -9,14 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
 import { Mascot, type Pose } from "@/app/Mascot";
+import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
 import { Dot, NaverLink } from "@/app/bits";
 import { cn } from "@/lib/utils";
+import { fairSort } from "../../lib/fair";
 import { hotList, litAlleysNear, nearbyLate, recommend, SAMCHEONG_CD, type Area, type Spot } from "../../lib/area";
 import { locate, howFar, useGeo } from "../../lib/geo";
 import { homeLater, setHome, useHome } from "../../lib/home";
 import { resolve } from "../../lib/match";
 import { pct } from "../../lib/model";
-import { isEvening, meters, nearbyEvents, nearbySpots, type LatLon } from "../../lib/nearby";
+import { isEvening, lateSpot, meters, nearbyEvents, nearbySpots, nightSpots, type LatLon, type NightSpot } from "../../lib/nearby";
 import { area3dAt, areas3d } from "../../twin/areas";
 
 /** 지역(핫플 코드 또는 가운데 좌표)에 3D가 있나 */
@@ -25,6 +27,7 @@ import type { POI, ShopView } from "../../twin/scene";
 import { Alley3D } from "../../ui/Alley3D";
 import { search } from "../../lib/search";
 import { clock, leftLabel, LINE_COLOR, type RouteResult, type StationNow } from "../../lib/transit";
+import { EAT_DEFAULT, lastOrder } from "../../lib/lastOrder";
 import { spotPOIs } from "../../twin/pois";
 import { href, useSync } from "../../sync";
 import type { CityEvent } from "../../useCity";
@@ -152,6 +155,71 @@ export function PickArea({ events }: { events: CityEvent[] }) {
   );
 }
 
+/** 펼친 행사 — 기간·시간·요금·장소, 원문 링크, 가장 가까운 핫플의 근처 상권으로 */
+function EventDetail({ id, e, hot, room }: { id: string; e: CityEvent; hot?: { code: string; name: string }; room: string | null }) {
+  const [imgOk, setImgOk] = useState(true);
+  const day = (d: string) => d.slice(5).replace("-", ".");
+  const period = e.start === e.end ? day(e.start) : `${day(e.start)}~${day(e.end)}`;
+  return (
+    <div id={id} className="px-3 pt-1 pb-3">
+      {e.img && imgOk && (
+        <div className="mb-3 aspect-[16/9] overflow-hidden rounded-2xl bg-background">
+          <img src={e.img} alt="" loading="lazy" onError={() => setImgOk(false)} className="size-full object-cover" />
+        </div>
+      )}
+      <p className="text-xs font-semibold text-muted-foreground">{e.cat.replace(/^축제-/, "축제 · ")}{e.free ? " · 무료" : ""}</p>
+      <ul className="mt-1.5 grid grid-cols-[minmax(0,1fr)] gap-1 text-sm">
+        <li className="flex min-w-0 items-start gap-1.5"><CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="tabular-nums">{period}</span></li>
+        {e.time && <li className="flex min-w-0 items-start gap-1.5"><Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-3 wrap-text">{e.time}</span></li>}
+        <li className="flex min-w-0 items-start gap-1.5"><MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{e.gu} · {e.place}</span></li>
+        {!e.free && e.fee && <li className="flex min-w-0 items-start gap-1.5"><Ticket className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{e.fee}</span></li>}
+      </ul>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {hot && (
+          <Button asChild className="h-11 rounded-full px-5 font-semibold">
+            <a href={href("/tonight", room, null, { area: hot.code })}>{hot.name} 근처 상권 보러가기 <ChevronRight className="size-4" aria-hidden /></a>
+          </Button>
+        )}
+        {e.url && (
+          <a href={e.url} target="_blank" rel="noreferrer noopener" className="press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            행사 자세히 <ExternalLink className="size-3.5" aria-hidden /><span className="sr-only">(새 창)</span>
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 펼친 야경 명소 — 사진·운영시간·요금·주소, 근처 상권으로 */
+function NightDetail({ id, n, hot, room }: { id: string; n: NightSpot; hot?: { code: string; name: string }; room: string | null }) {
+  return (
+    <div id={id} className="px-3 pt-1 pb-3">
+      <div className="mb-1 overflow-hidden rounded-2xl"><PlacePhoto code={n.id} cat={n.cat} className="aspect-[16/9] w-full" /></div>
+      <PhotoCredit code={n.id} cat={n.cat} className="mb-2 text-muted-foreground/80" />
+      <p className="text-xs font-semibold text-muted-foreground">{n.cat}{n.free ? " · 무료" : ""}</p>
+      <ul className="mt-1.5 grid grid-cols-[minmax(0,1fr)] gap-1 text-sm">
+        <li className="flex min-w-0 items-start gap-1.5"><Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-3 wrap-text">{n.hours}</span></li>
+        <li className="flex min-w-0 items-start gap-1.5"><MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{n.addr}</span></li>
+        {n.subway && <li className="flex min-w-0 items-start gap-1.5"><TrainFront className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{n.subway}</span></li>}
+        {!n.free && n.fee && <li className="flex min-w-0 items-start gap-1.5"><Ticket className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{n.fee}</span></li>}
+      </ul>
+      {n.desc && <p className="mt-2 line-clamp-3 wrap-text text-sm text-muted-foreground">{n.desc}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {hot && (
+          <Button asChild className="h-11 rounded-full px-5 font-semibold">
+            <a href={href("/tonight", room, null, { area: hot.code })}>{hot.name} 근처 상권 보러가기 <ChevronRight className="size-4" aria-hidden /></a>
+          </Button>
+        )}
+        {n.url && (
+          <a href={n.url} target="_blank" rel="noreferrer noopener" className="press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            자세히 <ExternalLink className="size-3.5" aria-hidden /><span className="sr-only">(새 창)</span>
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** 핫플 둘러보기 — 검색 + 오늘 행사가 많은 곳 먼저, 오늘 저녁 행사(누르면 가장 가까운 핫플로) */
 function HotBrowse({ events }: { events: CityEvent[] }) {
   const sync = useSync();
@@ -159,6 +227,12 @@ function HotBrowse({ events }: { events: CityEvent[] }) {
   // 검색칸을 누르면 핫플 목록, 아니면 오늘 저녁 행사 (닫기 · Esc로 돌아간다)
   const [finding, setFinding] = useState(false);
   const [more, setMore] = useState(false);
+  // 펼친 행사 하나 — 누르면 상세 + 근처 상권 보러가기
+  const [open, setOpen] = useState<string | null>(null);
+  // 아래 목록 — 오늘 저녁 행사 · 야경 보기 좋은 곳 (둘 다 누르면 자세히 → 근처 상권)
+  const [kind, setKind] = useState<"event" | "night">("event");
+  const [moreNight, setMoreNight] = useState(false);
+  const night = useMemo(() => fairSort(nightSpots, (n) => (lateSpot(n) ? 1 : 0), (n) => n.id, 1), []);
   const all = useMemo(() => hotList(events), [events]);
   const hits = q.trim() ? search(q, all.map((x) => ({ ...x.h, n: x.n })), 12).map((h) => ({ h, n: h.n })) : all.slice(0, more ? all.length : 10);
   const evening = useMemo(
@@ -212,26 +286,59 @@ function HotBrowse({ events }: { events: CityEvent[] }) {
         </>
       ) : (
         <>
-          <h3 className="mt-4 mb-1 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><PartyPopper className="size-4" aria-hidden /> 오늘 저녁 행사 — 누르면 가까운 핫플로</h3>
-          {evening.length ? (
+          <div role="group" aria-label="아래 목록" className="mt-3 mb-2 grid grid-cols-2 gap-1 rounded-full bg-secondary p-1">
+            {([["event", "오늘 저녁 행사", PartyPopper], ["night", "야경 보기 좋은 곳", MoonStar]] as const).map(([k, label, Icon]) => (
+              <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setOpen(null); }} className={cn("press flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold", kind === k ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                <Icon className="size-4 shrink-0" aria-hidden /><span className="wrap-text">{label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mb-1 px-1 text-xs text-muted-foreground">누르면 자세히 — 그 근처 늦게까지 하는 상권으로 갈 수 있어요</p>
+          {kind === "night" ? (
+            <>
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
+                {(moreNight ? night : night.slice(0, 8)).map((n) => {
+                  const h = nearestHot(n);
+                  const on = open === n.id;
+                  return (
+                    <li key={n.id} className={cn("rounded-2xl", on && "bg-secondary")}>
+                      <button type="button" aria-expanded={on} aria-controls={`nv-${n.id}`} onClick={() => setOpen(on ? null : n.id)} className="press flex min-h-12 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left hover:bg-accent">
+                        <span className="min-w-0 flex-1">
+                          <span className="block line-clamp-2 wrap-text font-medium">{n.name}</span>
+                          <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{lateSpot(n) ? "밤에도 열어요" : n.hours.slice(0, 24)}{h ? ` · ${h.name} 근처` : ""}</span>
+                        </span>
+                        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", on && "rotate-180")} aria-hidden />
+                      </button>
+                      {on && <NightDetail id={`nv-${n.id}`} n={n} hot={h} room={sync.room} />}
+                    </li>
+                  );
+                })}
+              </ul>
+              {!moreNight && night.length > 8 && (
+                <Button variant="ghost" className="mt-1 h-11 w-full rounded-full text-muted-foreground" onClick={() => setMoreNight(true)}>야경 명소 {night.length}곳 모두 보기</Button>
+              )}
+            </>
+          ) : evening.length ? (
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
               {evening.map((e) => {
                 const h = nearestHot({ lat: e.lat!, lon: e.lon! });
+                const on = open === e.id;
                 return (
-                  <li key={e.id}>
-                    <a href={href("/tonight", sync.room, null, { area: h?.code })} className="press flex min-h-12 items-center gap-2 rounded-2xl px-3 py-1.5 hover:bg-accent">
+                  <li key={e.id} className={cn("rounded-2xl", on && "bg-secondary")}>
+                    <button type="button" aria-expanded={on} aria-controls={`ev-${e.id}`} onClick={() => setOpen(on ? null : e.id)} className="press flex min-h-12 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left hover:bg-accent">
                       <span className="min-w-0 flex-1">
                         <span className="block line-clamp-2 wrap-text font-medium">{e.title}</span>
                         <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{e.place}{h ? ` · ${h.name} 근처` : ""}</span>
                       </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    </a>
+                      <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", on && "rotate-180")} aria-hidden />
+                    </button>
+                    {on && <EventDetail id={`ev-${e.id}`} e={e} hot={h} room={sync.room} />}
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p className="px-1 text-sm text-muted-foreground">오늘 저녁 행사가 없어요. 위 검색칸을 눌러 핫플을 골라 보세요.</p>
+            <p className="px-1 text-sm text-muted-foreground">오늘 저녁 행사가 없어요. 야경 보기 좋은 곳을 보거나 위 검색칸을 눌러 핫플을 골라 보세요.</p>
           )}
         </>
       )}
@@ -251,7 +358,7 @@ export function AreaView({ area, spot, events, st, route }: { area: Area; spot: 
         {spot && <p className="text-sm text-muted-foreground">{area.name} 근처 · {spot.gu} {spot.dong}</p>}
       </div>
       {!spot && <LitNear center={area.center} />}
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-7">
+      <div className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-7", !spot && "order-2 lg:order-none")}>
         {spot ? (
           <SpotView areaKey={area.key} center={spot} spot={spot} events={events} st={st} route={route} />
         ) : (
@@ -261,7 +368,7 @@ export function AreaView({ area, spot, events, st, route }: { area: Area; spot: 
           </>
         )}
       </div>
-      <div className="min-w-0 lg:col-span-5">
+      <div className={cn("min-w-0 lg:col-span-5", !spot && "order-1 lg:order-none")}>
         <AreaRecs area={area} events={events} current={spot?.cd} />
       </div>
     </div>
@@ -293,18 +400,23 @@ function LitNear({ center }: { center: LatLon }) {
   );
 }
 
+/** 늦게까지 하는 상권 — 처음에 보이는 수 */
+const LATE_FIRST = 5;
+
 /** 2. 지역 추천 — 오늘 행사 · 야경 명소 · 늦게까지 붐비는 상권(누르면 3단계) */
 export function AreaRecs({ area, events, current }: { area: Area; events: CityEvent[]; current?: string }) {
   const sync = useSync();
   const rec = useMemo(() => recommend(area, events), [area, events]);
+  const [moreLate, setMoreLate] = useState(false);
+  const late = moreLate ? rec.late : rec.late.slice(0, LATE_FIRST);
   const spotHref = (cd: string) => (cd === SAMCHEONG_CD ? href("/tonight", sync.room, null, { area: "samcheong" }) : href("/tonight", sync.room, null, { area: area.key, spot: cd }));
   return (
     <section aria-labelledby="h-recs" className="rounded-3xl border border-border bg-card p-5">
       <h2 id="h-recs" className="text-[17px] font-semibold">{area.name} 오늘 밤 추천</h2>
-      <h3 className="mt-4 mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><Utensils className="size-4" aria-hidden /> 늦게까지 붐비는 상권 — 누르면 지도</h3>
+      <h3 className="mt-4 mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><Utensils className="size-4" aria-hidden /> 늦게까지 하는 상권 — 밤에 매출이 많이 남는 순, 누르면 지도</h3>
       {rec.late.length ? (
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          {rec.late.map(({ item: s, m }) => (
+          {late.map(({ item: s, m }) => (
             <li key={s.cd}>
               <a href={spotHref(s.cd)} aria-current={current === s.cd ? "page" : undefined} className={cn("press flex min-h-14 w-full items-center gap-2 rounded-2xl bg-secondary px-3 py-2 text-left hover:bg-accent", current === s.cd && "ring-2 ring-foreground/40")}>
                 <span className="min-w-0 flex-1">
@@ -316,7 +428,11 @@ export function AreaRecs({ area, events, current }: { area: Area; events: CityEv
             </li>
           ))}
         </ul>
-      ) : (
+      ) : null}
+      {rec.late.length > LATE_FIRST && !moreLate && (
+        <Button variant="ghost" className="mt-1 h-11 w-full rounded-full text-muted-foreground" onClick={() => setMoreLate(true)}>늦게까지 하는 상권 {rec.late.length}곳 모두 보기</Button>
+      )}
+      {!rec.late.length && (
         <p className="text-sm text-muted-foreground">근처에 분석한 저녁 외식 상권이 없어요.</p>
       )}
       <h3 className="mt-4 mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><PartyPopper className="size-4" aria-hidden /> 오늘 행사</h3>
@@ -328,16 +444,6 @@ export function AreaRecs({ area, events, current }: { area: Area; events: CityEv
         </ul>
       ) : (
         <p className="text-sm text-muted-foreground">오늘 근처 행사는 없어요.</p>
-      )}
-      <h3 className="mt-4 mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><MoonStar className="size-4" aria-hidden /> 야경 보기 좋은 곳</h3>
-      {rec.night.length ? (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          {rec.night.map(({ item: n, m }) => (
-            <NearRow key={n.id} k="야경" title={n.name} sub={`${n.hours.slice(0, 24)} · ${howFar(m)}`} href={n.url || undefined} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">걸어갈 만한 야경 명소가 없어요.</p>
       )}
     </section>
   );
@@ -354,13 +460,14 @@ function SpotView({ areaKey, center, spot, events, st, route }: { areaKey: strin
   const noViews = useMemo(() => new Map<string, ShopView>(), []);
   return (
     <>
+      {spot && <SpotClock spot={spot} home={home} route={route} />}
       <section aria-label="상권 지도" className="rounded-3xl border border-border bg-card p-3 md:p-4">
         {spot ? (
           <p className="px-1 text-sm text-muted-foreground tabular-nums">
             밤(21~24시)에 남는 매출 <b className="text-foreground">{pct(spot.salesRet)}</b> · 사람 {pct(spot.popRet)} · 외식 점포 {spot.stores}곳
           </p>
         ) : (
-          <p className="px-1 text-sm text-muted-foreground">아래 상권을 누르면 그곳으로 날아가요</p>
+          <p className="px-1 text-sm text-muted-foreground">늦게까지 하는 상권을 누르면 그곳으로 날아가요</p>
         )}
         {a3 ? (
           <Alley3D key={a3.key} area={a3.key} areaName={a3.name} focus={center} views={noViews} pois={pois} shops={false} selected={null} onPick={() => {}} className="mt-2 h-[420px] md:h-[500px]" fallback={map2d} />
@@ -379,6 +486,49 @@ function SpotView({ areaKey, center, spot, events, st, route }: { areaKey: strin
       </section>
       {train && (home ? route && <TrainList st={st} route={route} /> : <HomeAsk compact why="막차를 집 방향으로 보려면 집 근처 역을 알려 주세요." />)}
     </>
+  );
+}
+
+/**
+ * 3. 이 상권에서 — 집 가는 막차와 마지막 주문 추천 (lib/lastOrder.ts).
+ * 상권엔 가게별 마감이 없어 막차 기준만, 먹는 시간은 외식 평균(가정)
+ */
+function SpotClock({ spot, home, route }: { spot: Spot; home: string | null; route: RouteResult | null }) {
+  // route는 1분마다 새로 계산된다 → 같이 다시 계산
+  const lo = useMemo(() => (home ? lastOrder({ lat: spot.lat, lon: spot.lon, kind: "기타 외식" }, null, home) : null), [spot, home, route]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = lo?.route;
+  return (
+    <section aria-labelledby="h-spot-clock" className="rounded-3xl border border-border bg-card p-5">
+      <h2 id="h-spot-clock" className="flex items-center gap-2 font-semibold"><Clock className="size-4 text-muted-foreground" aria-hidden /> {spot.name}에서 오늘 밤</h2>
+      {!home ? (
+        <p className="mt-2 text-sm text-muted-foreground">집을 정하면 여기서 집 가는 막차와 마지막 주문 시각을 알려 드려요.</p>
+      ) : !lo || !r ? (
+        <p className="mt-2 text-sm text-muted-foreground">오늘 여기서 집({home})까지 가는 막차가 끊겼어요.</p>
+      ) : (
+        <>
+          <dl className="mt-3 grid grid-cols-2 gap-2">
+            <div className="min-w-0 rounded-2xl bg-secondary px-4 py-3">
+              <dt className="text-xs text-muted-foreground">마지막 주문 추천</dt>
+              <dd className={cn("text-[28px] leading-tight font-bold tabular-nums", lo.left < 0 && "text-muted-foreground line-through")}>{lo.clock}</dd>
+              <dd className="text-xs text-muted-foreground tabular-nums">{lo.left < 0 ? "이미 지났어요" : `${leftLabel(lo.left)} 남았어요`}</dd>
+            </div>
+            <div className="min-w-0 rounded-2xl bg-secondary px-4 py-3">
+              <dt className="text-xs text-muted-foreground">집 가는 막차</dt>
+              <dd className="text-[28px] leading-tight font-bold tabular-nums">{clock(r.train.t)}</dd>
+              <dd className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <span className="rounded-md px-1.5 text-[11px] font-bold text-white" style={{ background: LINE_COLOR[r.from.st.line] ?? "#777" }}>{r.from.st.line}</span>
+                <span className="wrap-text">{r.from.st.name}역{r.via ? ` → ${r.via.name} 환승` : ""}</span>
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-2 wrap-text text-sm text-muted-foreground">
+            <b className="text-foreground tabular-nums">{lo.leave}</b>엔 나서기 — {r.from.st.name}역까지 걸어서 {r.from.walk}분 + 여유 5분.
+            마지막 주문 = 나설 시각 − 다 먹기까지 {EAT_DEFAULT}분(가정, 외식 평균).
+          </p>
+        </>
+      )}
+      <div className="mt-1 border-t border-border pt-1"><HomeLine /></div>
+    </section>
   );
 }
 

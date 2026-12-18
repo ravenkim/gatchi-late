@@ -221,8 +221,7 @@ describe("오늘 밤 흐름 — 지역·추천", async () => {
     expect(open.every((x, i, a) => !i || band(a[i - 1]) >= band(x))).toBe(true);
     const rec = recommend(SAMCHEONG, []);
     expect(rec.events).toHaveLength(0);
-    expect(rec.late.length).toBeLessThanOrEqual(5);
-    expect(rec.night.length).toBeLessThanOrEqual(3);
+    expect(rec.late.length).toBeLessThanOrEqual(12);
   });
   it("켜진 골목은 고른 지역 근처(1.5km)일 때만 — 북촌은 뜨고 강남역은 안 뜬다", () => {
     const bukchon = areaOf("POI066")!;

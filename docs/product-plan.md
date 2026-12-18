@@ -71,7 +71,7 @@
 ```
 /                대문(기능 지도) ─┬─ 사장님 /owner    약속하기 · 근처 행사(?tab=near) · 우리 골목(?tab=alley) · 계산 근거(?tab=why)
                                 ├─ 일반 사용자 /tonight  오늘 밤(흐름: ?area= → &spot=) · 막차(?tab=train) · 핫플(?tab=hot) · 축제(?tab=fest) · 야경(?tab=night)
-                                ├─ 서울시 /seoul    닫히는 골목 · 3D 관제(/twin)
+                                ├─ 서울시 /twin     3D 관제 · 닫히는 골목(/seoul)
                                 └─ /about           서비스 소개 (발표 슬라이드)
 /stage           발표 화면 (프로젝터, 헤더 없음)
 /join?room=K7QX  QR로 들어온 참여자 → /owner?room=K7QX

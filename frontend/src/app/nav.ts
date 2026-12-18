@@ -38,11 +38,11 @@ export const ROLES: NavRole[] = [
     key: "city",
     label: "서울시",
     icon: Landmark,
-    path: "/seoul",
-    line: "닫히는 골목 찾고 3D로 보기",
+    path: "/twin",
+    line: "3D로 관제하고 닫히는 골목 찾기",
     tabs: [
-      { id: null, label: "닫히는 골목", icon: TrendingDown, path: "/seoul", hint: "서울 480곳 분석" },
       { id: null, label: "3D 관제", icon: Radar, path: "/twin", hint: "디지털 트윈" },
+      { id: null, label: "닫히는 골목", icon: TrendingDown, path: "/seoul", hint: "서울 480곳 분석" },
     ],
   },
 ];
