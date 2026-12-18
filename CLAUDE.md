@@ -19,7 +19,7 @@
 |---|---|
 | 개발 서버 | `npm run dev` |
 | 테스트 · 빌드 · 색 대비 | `npm test` · `npm run build` · `npm run contrast` |
-| 발표 PDF (17장) | `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf`. 인자 없이 돌리면 실서버, 로컬 서버를 주면 배포 전 미리보기 |
+| 발표 PDF (19장) | `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf`. 인자 없이 돌리면 실서버, 로컬 서버를 주면 배포 전 미리보기 |
 | 배포 | `npx vercel deploy --prod --yes` (실서버 https://gatchi-late.vercel.app) |
 | 핫플 지역 3D 데이터 | `npm run areas` (OSM·AWS 지형, 키 없음. 셸에 `VWORLD_KEY`를 주면 건물은 국토부) |
 | 오프라인 시연 | `npm run preview:offline` (메모리 저장소, 같은 와이파이 기기 접속) |

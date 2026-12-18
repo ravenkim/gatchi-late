@@ -31,7 +31,7 @@ import { setHome, useHome } from "../lib/home";
 import { fairSort } from "../lib/fair";
 import { EAT_MIN, lastOrder, type LastOrder } from "../lib/lastOrder";
 import { AreaRecs, AreaView, FlowBar, HomeAsk, HomeLine, NeedLocation, PickArea } from "./tonight/Flow";
-import { DestPicker, lastBest, RouteBox } from "./tonight/train";
+import { DestPicker, lastBest, NightBusLine, RouteBox } from "./tonight/train";
 import { useWidth } from "../ui/useWidth";
 
 type TabId = "alley" | "train" | "hot" | "fest" | "night";
@@ -74,7 +74,7 @@ export function Tonight({ tab, area: areaKey = null, spot: spotCd = null }: { ta
     setShow((cur) => ({ ...cur, subway: true }));
     location.hash = href("/tonight", sync.room, null, { area: "samcheong" });
   };
-  const trip: Trip = { nowMs, st, dest: home ?? "", route, show, setShow, stOn, toggleSt };
+  const trip: Trip = { nowMs, center, st, dest: home ?? "", route, show, setShow, stOn, toggleSt };
   const { data: evData } = useEvents();
   const events = evData?.events ?? [];
 
@@ -108,6 +108,8 @@ export function Tonight({ tab, area: areaKey = null, spot: spotCd = null }: { ta
 
 type Trip = {
   nowMs: number;
+  /** 막차·심야버스를 재는 곳 — 고른 상권(없으면 지역 가운데) */
+  center: LatLon;
   st: StationNow[];
   dest: string;
   route: RouteResult | null;
@@ -363,11 +365,11 @@ const SHOW: { key: ShowKey; label: string; dot: string }[] = [
 
 // ── 탭 2. 막차 — 목적지까지 막차와 나설 시각, 가까운 역 시간표 ─────────────────────
 function TrainTab({ trip, where, alley, onDest, seeIn3D }: { trip: Trip; where: string; alley: boolean; onDest: (d: string) => void; seeIn3D: (id: string) => void }) {
-  return <HomeWay st={trip.st} on={trip.stOn} see={alley ? seeIn3D : undefined} where={where} dest={trip.dest} route={trip.route} onDest={onDest} />;
+  return <HomeWay center={trip.center} st={trip.st} on={trip.stOn} see={alley ? seeIn3D : undefined} where={where} dest={trip.dest} route={trip.route} onDest={onDest} />;
 }
 
 /** 집에 가는 길 — 가까운 역의 방향별 막차 (행선지마다 마지막 열차). see: 그 역 표지판을 켜고 3D로 */
-function HomeWay({ st, on, see, where, dest, route, onDest }: { st: StationNow[]; on: Set<string>; see?: (id: string) => void; where: string; dest: string; route: RouteResult | null; onDest: (d: string) => void }) {
+function HomeWay({ center, st, on, see, where, dest, route, onDest }: { center: LatLon; st: StationNow[]; on: Set<string>; see?: (id: string) => void; where: string; dest: string; route: RouteResult | null; onDest: (d: string) => void }) {
   const best = lastBest(st);
   return (
     <section aria-labelledby="h-home" className="scroll-mt-36 rounded-3xl border border-border bg-card p-5">
@@ -379,7 +381,7 @@ function HomeWay({ st, on, see, where, dest, route, onDest }: { st: StationNow[]
         <span className="text-xs text-muted-foreground">{transitSource.split(" · ")[0]}</span>
       </div>
       <DestPicker value={dest} onPick={onDest} />
-      {route && <RouteBox route={route} />}
+      {route && <RouteBox route={route} center={center} />}
       <p className="mt-4 mb-2 text-xs font-semibold text-muted-foreground">{where} 근처 역 시간표</p>
       {!route && best ? (
         <p className="mb-3 text-[15px]">
@@ -387,7 +389,10 @@ function HomeWay({ st, on, see, where, dest, route, onDest }: { st: StationNow[]
           {best.latest!.left <= 300 && <span className="text-muted-foreground"> · {leftLabel(best.latest!.left)} 남음</span>}
         </p>
       ) : !best ? (
-        <p className="mb-3 text-[15px]">오늘 막차가 모두 끝났어요 — 심야버스·택시를 이용하세요</p>
+        <div className="mb-3">
+          <p className="text-[15px]">오늘 막차가 모두 끝났어요 — 심야버스·택시를 이용하세요</p>
+          {!route && <NightBusLine center={center} ended className="mt-2" />}
+        </div>
       ) : null}
       <ul className="grid gap-3 md:grid-cols-3">
         {st.map((s) => (

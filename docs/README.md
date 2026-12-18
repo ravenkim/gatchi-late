@@ -20,7 +20,7 @@
 | 색 · 글자 · 컴포넌트 · 메뉴 표 | [design-system.md](design-system.md) — 디자인 설계서 |
 | 방 서버 · 실시간 데이터 · 저장소 설계 | [design.md](design.md) — 본선 기술 설계 |
 | 서버 API 요청·응답·오류 | [api.md](api.md) — API 명세 |
-| 데이터·그림을 어디서 받았나 | [data-sources.md](data-sources.md) — 출처 기록 |
+| 데이터·그림을 어디서 받았나 | [data-sources.md](data-sources.md) — 출처 기록 · 서울 열린데이터광장만 따로 [seoul-open-data.md](seoul-open-data.md) |
 | 테스트 · 검수 · 제출 직전 점검 | [test-plan.md](test-plan.md) — 테스트·검수 시나리오 |
 | 왜 이렇게 정했나 | [decisions.md](decisions.md) — 결정 기록 |
 
@@ -29,7 +29,7 @@
 | 알고 싶은 것 | 문서 |
 |---|---|
 | 7분 발표 대본 · 실패 대비 · Q&A | [demo-script.md](demo-script.md) — 발표·시연 대본 |
-| 슬라이드 17장 구성 | [product-plan.md](product-plan.md) §5.7 |
+| 슬라이드 19장 구성 | [product-plan.md](product-plan.md) §5.7 |
 | 근거 수치 | [../data/evidence.md](../data/evidence.md) |
 
 ## 기획 기록 (예선 때 쓴 것)

@@ -1,6 +1,6 @@
 // 대문 — 기능 지도: 역할 세 문 안에 그 역할의 기능 탭을 칩으로 다 보여 준다 + 발표 소개
 // 메뉴 지도는 src/app/nav.ts 한 곳
-import { ArrowRight, Presentation } from "lucide-react";
+import { ArrowRight, Info, Presentation } from "lucide-react";
 import type { CSSProperties } from "react";
 import Aurora from "@/components/Aurora";
 import BlurText from "@/components/BlurText";
@@ -49,6 +49,16 @@ export function Gate({ room }: { room: string | null }) {
           혼자 열면 손해, <span className="text-lit font-semibold">같이 열면</span> 골목이 켜져요.
         </p>
       </section>
+
+      <aside aria-label="이 화면 안내" className="enter-2 mx-auto mb-3 max-w-6xl px-4 md:mb-4 md:px-6">
+        <div className="flex items-start gap-3 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-3 backdrop-blur md:px-5">
+          <Info className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="wrap-text text-[15px] text-muted-foreground">
+            <b className="font-semibold text-foreground">이 첫 화면은 해커톤 심사용이에요.</b> 세 역할을 한곳에서 둘러보게 모아 두었어요. 실제
+            서비스에서는 <b className="font-semibold text-foreground">일반 사용자 · 사장님 · 서울시 공무원</b>이 각자 자기 역할의 화면만 따로 보게 됩니다.
+          </p>
+        </div>
+      </aside>
 
       <section aria-label="누가 쓰나 — 할 수 있는 것" className="mx-auto grid max-w-6xl gap-3 px-4 md:gap-4 md:px-6 lg:grid-cols-3">
         {ROLES.map((r, i) => (

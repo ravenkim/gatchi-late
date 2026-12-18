@@ -406,3 +406,24 @@ describe("손님 기준 마지막 주문 추천", async () => {
     expect(lastOrder(yangsik, 23, "없는역", ms)!.by).toBe("close");
   });
 });
+
+describe("막차를 놓치면 심야버스", async () => {
+  const { nightBusFrom, nightRoutes, NIGHT_BUS_M } = await import("./nightBus");
+  const { alleyCenter } = await import("./nearby");
+  it("삼청동 골목 근처에 N버스 정류장이 있고, 노선 이름이 있다", () => {
+    const nb = nightBusFrom(alleyCenter)!;
+    expect(nb).not.toBeNull();
+    expect(nb.m).toBeLessThanOrEqual(NIGHT_BUS_M);
+    expect(nb.routes.length).toBeGreaterThan(0);
+    for (const r of nb.routes) expect(nightRoutes[r]).toBeTruthy();
+  });
+  it("집 역 근처에도 서는 노선이 있으면 그 정류장을 먼저 고른다", () => {
+    const gangnam = { lat: 37.4979, lon: 127.0276 };
+    const nb = nightBusFrom(gangnam, "홍대입구")!;
+    expect(nb.toHome).toBe(true);
+    expect(nb.routes.every((r) => ["N26", "N51", "N62", "N72", "N73", "N75"].includes(r))).toBe(true);
+  });
+  it("걸어갈 거리에 정류장이 없으면 null", () => {
+    expect(nightBusFrom({ lat: 37.3, lon: 127.3 })).toBeNull();
+  });
+});

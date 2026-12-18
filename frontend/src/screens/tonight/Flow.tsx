@@ -514,7 +514,7 @@ function SpotView({ areaKey, center, spot, events, st, route }: { areaKey: strin
           {a3 ? `${a3.name} 둘레 900m 실제 건물·지형·도로 3D · 표지판: 오늘 행사·야경${train ? "·지하철 막차" : ""}` : "반경 1.2km · 점선 원 500m·1km · 3D는 핫플 8곳과 같이 늦게 골목(삼청동)에서 볼 수 있어요"}
         </p>
       </section>
-      {train && (home ? route && <TrainList st={st} route={route} /> : <HomeAsk compact why="막차를 집 방향으로 보려면 집 근처 역을 알려 주세요." />)}
+      {train && (home ? route && <TrainList st={st} route={route} center={center} /> : <HomeAsk compact why="막차를 집 방향으로 보려면 집 근처 역을 알려 주세요." />)}
     </>
   );
 }
@@ -563,11 +563,11 @@ function SpotClock({ spot, home, route }: { spot: Spot; home: string | null; rou
 }
 
 /** 4. 막차 — 집까지 가장 늦게 나서도 되는 길 + 근처 역 막차 */
-function TrainList({ st, route }: { st: StationNow[]; route: RouteResult }) {
+function TrainList({ st, route, center }: { st: StationNow[]; route: RouteResult; center: LatLon }) {
   return (
     <section aria-labelledby="h-spot-train" className="rounded-3xl border border-border bg-card p-5">
       <h2 id="h-spot-train" className="flex items-center gap-2 font-semibold"><TrainFront className="size-4 text-muted-foreground" aria-hidden /> 집에 가는 막차</h2>
-      <RouteBox route={route} />
+      <RouteBox route={route} center={center} />
       <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1 text-sm">
         {st.map((s) => (
           <li key={s.st.id} className="flex min-h-9 flex-wrap items-center gap-x-2">

@@ -37,9 +37,9 @@
   - 페이지 오류가 0이다.
 
 ### 2.2 슬라이드
-- 17장 모두 1920×1080에서 잘림이 없다. 맨 아래 출처 줄은 한 줄 말줄임이 의도된 자리다.
-- 숫자가 있는 장(8·9·14·15장)의 값이 앱 화면과 같다(같은 `model.ts` 함수).
-- PDF: `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf` 17쪽.
+- 19장 모두 1920×1080에서 잘림이 없다. 맨 아래 출처 줄은 한 줄 말줄임이 의도된 자리다.
+- 숫자가 있는 장(8·9·14·15·16·18장)의 값이 앱 화면과 같다(같은 `model.ts` 함수).
+- PDF: `CHROME_PATH=<chrome> npm run deck:pdf` → `build/presentation/같이늦게-발표.pdf` 19쪽.
 
 ### 2.3 실제 GPU
 - 사용자 Chrome(Intel 내장 GPU)에서 삼청동 골목 3D와 핫플 지역 3D(강남역 등)가 비지 않는지 본다.

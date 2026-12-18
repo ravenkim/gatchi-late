@@ -5,7 +5,7 @@
 
 ## 1. 서울 열린데이터광장 (공공누리, 출처 표시)
 
-자세한 쓰임은 [design.md §2](design.md#2-데이터--무엇을-어디에-쓰나).
+자세한 쓰임은 [design.md §2](design.md#2-데이터--무엇을-어디에-쓰나). 이 절만 따로 정리한 문서는 [seoul-open-data.md](seoul-open-data.md).
 
 | 데이터 | ID / API | 받는 방법 | 어디에 | 주기 |
 |---|---|---|---|---|
@@ -16,6 +16,7 @@
 | 문화행사 정보 | OA-15486 `culturalEventInfo` | 서버 `/api/events` (30분 캐시), 스냅샷 `npm run events:snapshot` | 오늘 축제, 핫플 근처 행사, 사장님 "오늘 밤 근처에서"(골목 1.5km 안·그날 요일 기준 19시 이후까지 하는 행사 먼저), 손님 야경 코스 | 30분 |
 | 지하철 막차 (서울교통공사) | OA-15492 계열 `SearchLastTrainTimeByIDService` (역·요일·상하행별 행선지·출발 시각) | `npm run lasttrain` → `src/data/last-train.json` (2~9호선 355역 — 행선지마다 마지막 열차. 1호선·코레일·민자선은 API 자료 없음) · 역 위치 `subwayStationMaster` · 노선 순서 `SearchSTNBySubwayLineInfo` | 일반 사용자 3D 역 표지판, 상권 지도 역 이름표, '집에 가는 막차'(한 번 갈아타기까지) | 빌드 (2026-12-17) |
 | 역 위치 (역사마스터) | `subwayStationMaster` | 같은 스크립트 | 역 좌표 → 3D 표지판 방향·거리, 걸어서 몇 분 | 빌드 |
+| 심야버스(N버스) 정류장 | 「서울시 버스노선별 정류장별 시간대별 승하차 인원 정보」 `CardBusTimeNew` (2026-11) · 「서울시 버스정류소 위치정보」(OA-15067) `busStopLocationXyInfo` · 역 좌표 `subwayStationMaster` | `npm run nightbus` → `src/data/night-bus.json` (N노선 14개, 그 달 손님이 탄 정류장 1,479곳, 역 700m 안에 서는 N노선 264역). 정류장 순서·배차 간격·첫차 시각은 없다 — 서울시 버스 API(`ws.bus.go.kr`)는 공공데이터포털 키가 따로 필요 | '집에 가는 막차' 아래 "막차를 놓치면 심야버스" 한 줄 — 걸어서 1.3km 안 가장 가까운 정류장, 집 역 근처에도 서는 노선이면 그 정류장 먼저. 방향·시각은 길찾기로 | 빌드 (2026-12-18) |
 | 지하철역 정보 (노선별 역 순서) | `SearchSTNBySubwayLineInfo` (역명·노선·외부코드 FR_CODE) | 같은 스크립트 → `last-train.json`의 `lines`(3·5호선 역 순서, 5호선은 하남검단산·마천 두 갈래), `allStations`(서울 지하철역 이름 → 노선) | 손님 '집에 가는 길' 목적지 입력 — 그 역까지 가는 마지막 열차(행선지가 목적지와 같거나 더 먼 열차)·가게에서 나설 시각, 다른 노선이면 '갈아타야 해요' 안내 | 빌드 (2026-12-16) |
 | 야경명소 정보 | OA-22579 `viewNightSpot` | `npm run night` → `src/data/night-spots.json` (51곳, 설명은 HTML을 벗겨 앞 두 문장만) | 손님 "야경" 탭(골목에서 가까운 순·밤에도 열린 곳), 오늘 밤 코스, 사장님 "오늘 밤 근처에서"(2km 안 밤에도 열린 곳) | 빌드 (2026-12-16) |
 | 행정동별 생활인구 (250m) | OA-23016 | (실증 때) | 실증 KPI — 성립한 밤 vs 아닌 밤 | 실증 |
@@ -28,8 +29,8 @@
 | 지형 높이 | AWS Open Data **Terrain Tiles** (terrarium, 원자료 SRTM 등) | `node scripts/build-terrain.mjs` (키 없음) | `src/data/terrain.json` 10m 격자 54×103, 43~131m. 받침대 윗면 경사 | 원자료별 공개 라이선스, 출처 표기 | 2026-12-16 |
 | 도로 | **OpenStreetMap** (Overpass) | `npm run data` | 2D 골목 지도, 3D 도로·길 이름 | ODbL, "© OpenStreetMap contributors" | 2026-12-15 |
 | 핫플 지역 3D (홍대·연남동·성수카페거리·이태원·익선동·서촌·강남역·건대입구) | 건물·도로·랜드마크 **OpenStreetMap** (Overpass) · 지형 AWS **Terrain Tiles** · 셸에 `VWORLD_KEY`가 있으면 건물은 국토교통부 GIS건물통합정보 | `npm run areas` (한 곳만: `npm run areas -- gangnam`) → `src/data/areas/<key>.json` + `index.json`. 핫플 중심 900×900m 상자 | 일반 사용자 '오늘 밤' 2·3단계 지역 3D. 건물 11,707동 중 높이(height·층수) 없는 건물은 바닥 면적으로 층수 추정(2~14층, 화면에 "높이 일부 추정"). 큰길 이름만 표시 | ODbL "© OpenStreetMap contributors" · AWS 공개 데이터, 3D 화면 크레딧에 표기 | 2026-12-17 |
-| 아는 장소 이름 (랜드마크) | **OpenStreetMap** (Overpass, 이름 있는 박물관·관광지·공원·도서관·관공서 등) | `npm run landmarks` → `src/data/landmarks.json` (골목 범위 60m 밖까지, 화면에 올릴 12곳만 골라 이름 정리) | 손님·관제 3D와 2D 지도의 장소 이름 (경복궁·삼청공원·정독도서관 등). 받침대 밖은 그 방향 가장자리에 "○○ 쪽" | ODbL, "© OpenStreetMap contributors" | 2026-12-16 |
 | 관제에서 추가한 지역 3D (구·동·핫플·상권 중 고른 곳) | 건물·도로·랜드마크 **OpenStreetMap** (Overpass API — overpass-api.de · private.coffee · kumi.systems · mail.ru 차례로, 다 실패하면 쉬었다 최대 4바퀴) · 지형 AWS **Terrain Tiles** (terrarium z15, 타일마다 3번까지) | 서울시 관제 '골목 추가'(`#/twin?tab=add`)에서 고를 때 **브라우저가 직접** 받는다(키 없음, `src/twin/areaBuild.ts`, `npm run areas`와 같은 규칙). 고른 곳 가운데 900×900m 상자. 고를 곳의 구·동 가운데는 서울시 상권분석서비스 상권 좌표(§ 상권)로 만든다(`src/twin/places.ts`) | 이 기기 IndexedDB(`gatchi-areas`)·localStorage(`gatchi.city.areas`)에만 저장, 서버로 보내지 않음. 지형을 못 받으면 평지. 높이 없는 건물은 바닥 면적으로 층수 추정 | ODbL "© OpenStreetMap contributors" · AWS 공개 데이터, 3D 화면 크레딧에 표기 | 받을 때마다 (제목 카드에 받은 날) |
+| 아는 장소 이름 (랜드마크) | **OpenStreetMap** (Overpass, 이름 있는 박물관·관광지·공원·도서관·관공서 등) | `npm run landmarks` → `src/data/landmarks.json` (골목 범위 60m 밖까지, 화면에 올릴 12곳만 골라 이름 정리) | 손님·관제 3D와 2D 지도의 장소 이름 (경복궁·삼청공원·정독도서관 등). 받침대 밖은 그 방향 가장자리에 "○○ 쪽" | ODbL, "© OpenStreetMap contributors" | 2026-12-16 |
 
 - 브이월드 3D 지형 타일(XDServer `dem`)은 이 기관 키로 `ERROR_DB_GENERAL`이 나서 쓰지 않았다 (2026-12-16).
 - 키 없이 `build-buildings.mjs`를 돌리면 예전처럼 OSM 건물(높이 대부분 7m 추정)을 받는다.

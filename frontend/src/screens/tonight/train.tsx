@@ -1,10 +1,12 @@
 // 막차 조각 — 역 검색(집·목적지), 집까지 가장 늦게 나서도 되는 길. 오늘 밤 흐름과 막차 탭이 같이 쓴다.
-import { Search, X } from "lucide-react";
+import { BusFront, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NaverLink } from "@/app/bits";
 import { cn } from "@/lib/utils";
+import type { LatLon } from "../../lib/nearby";
+import { nightBusFrom, nightRoutes } from "../../lib/nightBus";
 import { search } from "../../lib/search";
 import { allStations, clock, leftLabel, LINE_COLOR, MIN_PER_STOP, plusMin, SPARE_MIN, stationNames, type RouteResult, type StationNow } from "../../lib/transit";
 
@@ -105,8 +107,9 @@ const LineTag = ({ line }: { line: string }) => (
 );
 
 /** 집까지 — 가장 늦게 탈 수 있는 역·열차, 나서야 할 시각 (한 번 갈아타는 길까지) */
-export function RouteBox({ route, from = "여기서" }: { route: RouteResult; from?: string }) {
+export function RouteBox({ route, from = "여기서", center }: { route: RouteResult; from?: string; center?: LatLon }) {
   const [best, ...rest] = route.routes;
+  const bus = center && <NightBusLine center={center} home={route.dest} className="mt-3 border-t border-border pt-3" />;
   if (!best)
     return (
       <div className="mt-3 rounded-2xl bg-secondary p-4 text-sm">
@@ -115,13 +118,14 @@ export function RouteBox({ route, from = "여기서" }: { route: RouteResult; fr
         </p>
         <p className="mt-1 text-muted-foreground">두 번 이상 갈아타야 할 수 있어요. 길찾기로 확인해 주세요.</p>
         <NaverLink query={`${route.dest}역`} label="네이버 지도" className="mt-1" />
+        {bus}
       </div>
     );
   if (best.train.left < 0)
     return (
       <div className="mt-3 rounded-2xl bg-secondary p-4 text-sm">
         <p><b>오늘 {route.dest}까지 가는 막차는 끝났어요</b> — 심야버스·택시를 이용하세요.</p>
-        <NaverLink query={`${route.dest}역`} label="네이버 지도" className="mt-1" />
+        {center ? <NightBusLine center={center} home={route.dest} ended className="mt-2" /> : <NaverLink query={`${route.dest}역`} label="네이버 지도" className="mt-1" />}
       </div>
     );
   const leave = plusMin(best.train.t, -(best.from.walk + SPARE_MIN));
@@ -160,6 +164,35 @@ export function RouteBox({ route, from = "여기서" }: { route: RouteResult; fr
           ))}
         </ul>
       )}
+      {bus}
+    </div>
+  );
+}
+
+/**
+ * 심야버스 한 줄 — 여기서 가장 가까운 N버스 정류장. 집 역 근처에도 서는 노선이 있으면 그 정류장을 먼저.
+ * 정류장 순서·배차는 데이터에 없어 방향과 시각은 길찾기로 넘긴다 (src/lib/nightBus.ts).
+ */
+export function NightBusLine({ center, home, ended = false, className }: { center: LatLon; home?: string; ended?: boolean; className?: string }) {
+  const nb = nightBusFrom(center, home);
+  if (!nb) return null; // 걸어갈 곳에 정류장이 없으면 줄을 두지 않는다
+  return (
+    <div className={cn("text-sm", className)}>
+      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <BusFront className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="font-semibold">{ended ? "심야버스" : "막차를 놓치면 심야버스"}</span>
+        {nb.routes.slice(0, 3).map((r) => (
+          <span key={r} className="rounded-md border border-border px-1.5 text-xs font-bold whitespace-nowrap">
+            {r} <span className="font-normal text-muted-foreground">{nightRoutes[r]}</span>
+          </span>
+        ))}
+      </p>
+      <p className="mt-1 wrap-text text-muted-foreground">
+        {nb.stop.name} 정류장까지 걸어서 {nb.walk}분
+        {home && (nb.toHome ? ` · ${home}역 근처에도 서요` : ` · ${home}역 근처에 서는 노선은 없어요`)}
+        {" · "}방향·배차는 길찾기로 확인
+      </p>
+      <NaverLink query={`${nb.stop.name} 정류장`} label="정류장 지도" />
     </div>
   );
 }

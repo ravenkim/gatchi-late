@@ -53,6 +53,57 @@ const POSES: [Pose, string, string][] = [
 
 const Arrow = () => <ArrowRight className="size-14 shrink-0 text-muted-foreground" aria-hidden />;
 
+/** 운영 계획 — 실증 → 확산 → 플랫폼. 대상 상권 숫자는 demo.seoul.rows(상권분석서비스 분석)에서 */
+function Plan() {
+  const S = demo.seoul;
+  const row = (cd: string) => S.rows.find((r) => r.cd === cd)!;
+  const ret = (cd: string) => { const r = row(cd); return `사람 ${pct(r.popRet)} · 매출 ${pct(r.salesRet)}`; };
+  const stages: { step: string; when: string; where: ReactNode; how: ReactNode; money: ReactNode; lit?: boolean }[] = [
+    {
+      step: "1. 실증", when: "2027 봄 · 금·토 8주",
+      where: <>삼청동 <span className="text-muted-foreground">({ret("3120005")})</span><br />연희동 <span className="text-muted-foreground">({ret("3120093")})</span><br />비교군 을지로3가 <span className="text-muted-foreground">(매출 {pct(row("3120031").salesRet)})</span></>,
+      how: <>상인회가 가게 20곳 모집 · 골목 입구 QR · 약속은 문자 링크로</>,
+      money: <>사장님 무료 · 서울시·자치구 실증 사업</>,
+    },
+    {
+      step: "2. 확산", when: "2027 하반기",
+      where: <>닫히는 골목 점수 상위 20곳<br /><span className="text-muted-foreground">서울시 화면의 표가 곧 대상 목록</span></>,
+      how: <>자치구가 <b className="text-lit">성립한 골목에만</b> 야간 지원금 · 카드사가 매출 변화 확인</>,
+      money: <>자치구 데이터 플랫폼 용역 · 카드사 야간 캐시백 제휴</>,
+    },
+    {
+      step: "3. 플랫폼", when: "2028~",
+      where: <>닫히는 골목 {S.closed}곳 전체<br /><span className="text-muted-foreground">점포 {S.closedStores.toLocaleString("ko-KR")}곳</span></>,
+      how: <>POS·결제 앱 안 &lsquo;같이 연장&rsquo; 버튼 — 새 앱 설치 없이</>,
+      money: <>POS 라이선스 · 지도 앱 영업 정보 API · 사장님 리포트 구독</>,
+    },
+  ];
+  return (
+    <div className="flex h-full flex-col justify-between">
+      <Title kicker="운영 계획">삼청동·연희동에서 시작해 닫히는 골목 {S.closed}곳으로 넓힙니다</Title>
+      <div className="flex items-stretch gap-6">
+        {stages.map((s, k) => (
+          <div key={s.step} className="contents">
+            {k > 0 && <ArrowRight className="size-12 shrink-0 self-center text-muted-foreground" aria-hidden />}
+            <div className="flex-1 rounded-[32px] border-2 border-border bg-card p-8">
+              <p className="text-[36px] leading-[44px] font-bold">{s.step} <span className="text-[26px] font-semibold text-muted-foreground">{s.when}</span></p>
+              <dl className="mt-5 grid gap-4 text-[26px] leading-[36px]">
+                {([["대상 상권", s.where], ["운영", s.how], ["돈", s.money]] as const).map(([k2, v]) => (
+                  <div key={k2} className="border-t border-border pt-3">
+                    <dt className="text-[22px] leading-[30px] text-muted-foreground">{k2}</dt>
+                    <dd className="mt-1 font-semibold">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="text-[28px] text-muted-foreground">우리가 맡는 일: 손익 계산 · 약속 매칭 · 성립 정보 공개 — 상인회는 모집, 자치구는 지원과 허가</p>
+    </div>
+  );
+}
+
 function slides(origin: string): Slide[] {
   const A = demo.alley, S = demo.seoul;
   const qr = renderSVG(origin, { border: 1, whiteColor: "#ffffff", blackColor: "#000000" });
@@ -64,7 +115,10 @@ function slides(origin: string): Slide[] {
           <div>
             <p className="flex items-center gap-4 text-[32px] font-semibold text-muted-foreground"><Mark className="size-14" />2026 서울 야간경제 해커톤 · 01 골목 연결</p>
             <h1 className="mt-10 text-[200px] leading-[1] font-extrabold tracking-[-0.05em]">같이 늦게</h1>
-            <p className="mt-10 text-[48px] leading-[60px] text-muted-foreground">혼자 열면 손해, <span className="font-bold text-lit">같이 열면</span> 골목이 켜져요.</p>
+            <p className="mt-10 text-[48px] leading-[64px] text-muted-foreground">
+              혼자 문을 열어 봤자 의미 없는 가게,<br />
+              <span className="font-bold text-lit">다 같이 열면</span> <b className="text-foreground">상권</b>이 되고, <b className="text-foreground">핫플</b>이 됩니다!
+            </p>
           </div>
           <Mascot pose="wave" eager className="w-[520px]" />
         </div>
@@ -165,7 +219,7 @@ function slides(origin: string): Slide[] {
               <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
               <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 사장님 &lsquo;근처 행사라 늦게 열 이유&rsquo;</td><td className="text-muted-foreground">30분</td></tr>
               <tr><td className="font-semibold">야경명소 정보 (51곳)</td><td>일반 사용자 야경 탭 · 야경→행사→골목 코스</td><td className="text-muted-foreground">빌드</td></tr>
-              <tr><td className="font-semibold">지하철 막차(2~9호선 355역) · 역사마스터 · 역 정보</td><td>집 방향 막차·나설 시각 (한 번 갈아타기까지)</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold">지하철 막차(2~9호선 355역) · 역 정보 · 심야버스 정류장</td><td>집 방향 막차·나설 시각 · 놓치면 근처 심야버스</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold">생활인구 (250m)</td><td>실증 KPI — 성립한 밤 vs 아닌 밤</td><td className="text-muted-foreground">실증</td></tr>
               <tr><td className="font-semibold">+ 3D·사진 데이터 4종</td><td>건물·지형·도로·장소 사진 — 다음 장</td><td className="text-muted-foreground">빌드</td></tr>
             </tbody>
@@ -328,6 +382,11 @@ function slides(origin: string): Slide[] {
       ),
     },
     {
+      title: "운영 계획",
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} (서울 열린데이터광장) — 상권별 밤 인구·매출 유지율(저녁 대비, 시간당) 팀 분석</>,
+      body: <Plan />,
+    },
+    {
       title: "경제 효과",
       src: <>한국은행 2020년 기준년 산업연관표·고용표 · 부가가치세법·지방세법 (국가법령정보센터) · Gonzalez-Navarro·이재철·이수진 워킹페이퍼 · 영국 HCA Additionality Guide(2014) · 서울시 상권분석서비스 {demo.meta.quarter} · 계산식 frontend/src/lib/model.ts</>,
       body: <Economy />,
@@ -346,6 +405,43 @@ function slides(origin: string): Slide[] {
             <Box2 className="flex-1" title="3. 다른 골목으로">닫히는 골목 {S.closed}곳 · 놓친 밤 매출 연 {eok(S.missedYear)}원</Box2>
           </div>
           <p className="text-[28px] text-muted-foreground">서울시 '닫히는 골목' 표가 곧 다음 대상 목록</p>
+        </div>
+      ),
+    },
+    {
+      title: "차별점",
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 · 지하철 막차 시간표 (서울 열린데이터광장) — 닫히는 골목은 팀 분석</>,
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="차별점">가게 하나가 아니라, 골목을 데이터로 함께 켭니다</Title>
+          <table className="w-full text-[30px] leading-[42px]">
+            <thead className="text-left text-[24px] text-muted-foreground">
+              <tr><th className="w-[220px] pb-4 font-medium">무엇이</th><th className="w-[420px] pb-4 font-medium">보통은</th><th className="pb-4 font-medium">같이 늦게는</th></tr>
+            </thead>
+            <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-5 [&_td]:pr-8 [&_td]:align-top">
+              <tr>
+                <td className="font-semibold">누가 여나</td>
+                <td className="text-muted-foreground">가게 한 곳이 혼자 판단</td>
+                <td>골목 {MIN_TEAMS}곳 이상이 조건부 약속 — <b className="text-lit">모일 때만 성립</b>, 안 모이면 평소대로라 손해 없음</td>
+              </tr>
+              <tr>
+                <td className="font-semibold">왜 열어도 되나</td>
+                <td className="text-muted-foreground">평균값·감으로 한 번</td>
+                <td>가게마다 오늘 밤 손익 — 상권분석 심야 매출 × 실시간 인구 예보<span className="block text-[24px] leading-[34px] text-muted-foreground">원가율·쓰는 비율은 (가정)</span></td>
+              </tr>
+              <tr>
+                <td className="font-semibold">손님은</td>
+                <td className="text-muted-foreground">가게 위치까지만 안내</td>
+                <td>집 → 지역 → 추천 → 지도 → 막차, 집 막차에서 거꾸로 센 <b>마지막 주문 시각</b>까지</td>
+              </tr>
+              <tr>
+                <td className="font-semibold">어디까지</td>
+                <td className="text-muted-foreground">시범 골목 한 곳</td>
+                <td>서울 닫히는 골목 {S.closed}곳을 점수로 찾고, 실시간 121장소 · 핫플 8곳을 3D로</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="text-[28px] text-muted-foreground">손님에게는 성립한 골목만 보이니, 가 보니 닫혀 있는 헛걸음이 줄어듭니다.</p>
         </div>
       ),
     },
