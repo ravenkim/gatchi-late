@@ -50,6 +50,16 @@ describe("/api/events", () => {
     expect(calls[4]).toMatch(/\/culturalEventInfo\/4001\/5000\/$/);
   });
 
+  it("soon: 아직 시작 안 했고 7일 안에 시작하는 행사, 시작일 순", async () => {
+    const { fetchFn } = upstream();
+    const b = (await (await get("", "K", { fetchFn, now: () => NOW })).json()) as EventsResponse;
+    expect(Array.isArray(b.soon)).toBe(true);
+    expect(b.soon!.every((e) => "2026-12-15" < e.start && e.start <= "2026-12-22")).toBe(true);
+    expect(b.soon!.map((e) => e.start)).toEqual([...b.soon!.map((e) => e.start)].sort());
+    expect(b.soon).toHaveLength(3);
+    expect(b.soon!.some((e) => b.events.some((x) => x.id === e.id))).toBe(false);
+  });
+
   it("다른 날짜는 같은 풀에서 거른다 (다시 부르지 않음), 12-18엔 스케이트장이 나온다", async () => {
     const { fetchFn, calls } = upstream();
     await get("", "k", { fetchFn, now: () => NOW });

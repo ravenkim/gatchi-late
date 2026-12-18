@@ -1,4 +1,4 @@
-// 오늘 축제·문화행사 — GET /api/events?date=YYYY-MM-DD (기본: 오늘 KST, 오늘 ±7일만).
+// 오늘 축제·문화행사 — GET /api/events?date=YYYY-MM-DD (기본: 오늘 KST, 오늘 ±7일만). soon = 앞으로 7일 안에 시작할 행사.
 // 원천: 서울시 문화행사 정보 culturalEventInfo. 이 API의 DATE 인자는 '그날 시작하는 행사'만 걸러서
 // 진행 중인 전시·축제가 빠진다(docs/design.md §2) → 앞 페이지들을 받아 STRTDATE ≤ date ≤ END_DATE를 직접 거른다.
 // 목록은 STRTDATE 내림차순이라 앞 5000줄에 지금 진행 중인 행사가 거의 다 있다(2026-12-15: 전체 19,867줄 중
@@ -11,6 +11,7 @@ const PAGE = 1000; // 한 번에 받을 수 있는 최대 줄 수
 const PAGES = 5;
 const RANGE_DAYS = 7;
 const MAX_EVENTS = 300;
+const MAX_SOON = 100;
 
 type Pool = { at: number; ttl: number; rows: CityEvent[] };
 let pool: Pool | null = null;
@@ -54,7 +55,13 @@ function respond(p: Pool, date: string): EventsResponse {
     .filter((e) => e.start <= date && date <= e.end)
     .sort((a, b) => Number(b.festival) - Number(a.festival) || a.gu.localeCompare(b.gu, "ko") || a.start.localeCompare(b.start) || a.title.localeCompare(b.title, "ko"))
     .slice(0, MAX_EVENTS);
-  return { date, source: "live", at: kstTime(p.at), events };
+  // 아직 시작 안 한, 7일 안에 시작하는 행사 — '앞으로 할 예정'
+  const until = shift(date, RANGE_DAYS);
+  const soon = p.rows
+    .filter((e) => date < e.start && e.start <= until)
+    .sort((a, b) => a.start.localeCompare(b.start) || Number(b.festival) - Number(a.festival) || a.title.localeCompare(b.title, "ko"))
+    .slice(0, MAX_SOON);
+  return { date, source: "live", at: kstTime(p.at), events, soon };
 }
 
 async function load(key: string, fetchFn: typeof fetch, now: () => number): Promise<Pool> {

@@ -37,6 +37,8 @@ export type EventsResponse = {
   at: string;
   /** 그날 진행 중인 행사 — 축제 먼저, 그다음 자치구 순. 최대 300 */
   events: CityEvent[];
+  /** 앞으로 7일 안에 시작하는 행사(그날은 아직 안 함) — 시작일 순. 최대 100 */
+  soon?: CityEvent[];
 };
 
 const KST = 9 * 3600000;

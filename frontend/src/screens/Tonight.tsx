@@ -80,9 +80,9 @@ export function Tonight({ tab, area: areaKey = null, spot: spotCd = null }: { ta
 
   let flow: ReactNode;
   if (!home && !later) flow = <HomeAsk />;
-  else if (!areaKey) flow = <PickArea events={events} />;
+  else if (!areaKey) flow = <PickArea events={events} soon={evData?.soon ?? []} />;
   else if (alley) flow = <AlleyTab trip={trip} back={spot && areaKey !== "samcheong" && area ? { href: href("/tonight", sync.room, null, { area: area.key }), label: `${area.name} 추천` } : undefined} />;
-  else if (!area) flow = areaKey === "my" ? <NeedLocation /> : <PickArea events={events} />;
+  else if (!area) flow = areaKey === "my" ? <NeedLocation /> : <PickArea events={events} soon={evData?.soon ?? []} />;
   else flow = <AreaView area={area} spot={spot} events={events} st={st} route={route} />;
 
   return (

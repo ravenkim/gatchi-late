@@ -2,6 +2,7 @@
 // 지도 타일·외부 요청 없이 OSM 건물 윤곽(src/data/buildings.json)과 도로(demo.alley.streets)만으로 그린다 → 오프라인 시연에서도 같은 화면.
 // 좌표: 골목 중심이 원점, x = 동쪽(m), y = 위(m), z = 남쪽(m, 북쪽이 -z).
 import {
+  MOUSE,
   ACESFilmicToneMapping,
   AdditiveBlending,
   BufferAttribute,
@@ -1080,6 +1081,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   controls.maxPolarAngle = (82 * Math.PI) / 180;
   controls.screenSpacePanning = false;
   controls.zoomToCursor = true;
+  // 마우스: 왼쪽 = 이동, 오른쪽 = 돌리기·기울이기(tilt), 휠 = 확대 (지도 앱처럼). 터치는 기본 그대로
+  controls.mouseButtons = { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE };
   controls.autoRotateSpeed = 0.5; // 2분에 한 바퀴
   controls.addEventListener("change", () => {
     // 받침대 밖으로 못 나가게

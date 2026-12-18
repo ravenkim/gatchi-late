@@ -102,6 +102,29 @@ describe("nearby — 골목 근처 오늘 밤", async () => {
     expect(latestHourOn("평일 19:30 / 토·일 15:00", 6)).toBe(15);
     expect(latestHourOn("10:00~18:00", 0)).toBe(18);
   });
+  it("날짜를 콕 집은 토막은 그날에만 — 지난 점등식·다른 날 공연은 오늘 저녁이 아니다", () => {
+    const { latestHourOn, timeOn, eveningToday } = mod;
+    const magok = "점등식 행사: 2026. 11. 27. 18:30~19:00 / 경관조성: 매일 17:00~22:00";
+    expect(latestHourOn(magok, 5, { m: 12, d: 18 })).toBe(22);
+    expect(timeOn(magok, 5, { m: 12, d: 18 })).toBe("경관조성: 매일 17:00~22:00");
+    expect(timeOn(magok, 5, { m: 11, d: 27 })).toBe(magok);
+    const ballet = "12.18.(금) 19:30 / 12.19.(토) 15:00";
+    expect(latestHourOn(ballet, 5, { m: 12, d: 18 })).toBe(19.5);
+    expect(latestHourOn(ballet, 6, { m: 12, d: 19 })).toBe(15);
+    expect(latestHourOn("[워크숍] 17일, [라이브 스튜디오] 18-19일 19:00~21:00", 4, { m: 12, d: 17 })).toBeNull();
+    expect(latestHourOn("[워크숍] 17일, [라이브 스튜디오] 18-19일 19:00~21:00", 5, { m: 12, d: 18 })).toBe(21);
+    expect(latestHourOn("평일 19:30 / 24,25,26일 15:30,18:30 / 27일 21:00", 3, { m: 12, d: 25 })).toBe(19.5);
+    expect(latestHourOn("평일 19:30 / 24,25,26일 15:30,18:30 / 27일 21:00", 0, { m: 12, d: 27 })).toBe(21);
+    // 기간의 시작을 말하는 날짜("부터")는 그날만이 아니다
+    expect(latestHourOn("화-일 10:00~18:00 ※ 월 휴관, 9.15.(화)부터 화,수,금,토,일 21:00까지", 3, { m: 12, d: 16 })).toBe(21);
+    const ev = (time: string | undefined, festival = false) => ({ id: "x", title: "t", cat: "c", gu: "g", place: "p", start: "2026-12-01", end: "2026-12-31", free: true, festival, time });
+    expect(eveningToday(ev("10:00~18:00", true), 5, { m: 12, d: 18 })).toBe(false);
+    expect(eveningToday(ev("10:00~19:00"), 5, { m: 12, d: 18 })).toBe(false);
+    expect(eveningToday(ev("19:30~20:50"), 5, { m: 12, d: 18 })).toBe(true);
+    expect(eveningToday(ev("프로그램별 상이", true), 5, { m: 12, d: 18 })).toBe(true);
+    expect(eveningToday(ev("프로그램별 상이"), 5, { m: 12, d: 18 })).toBe(false);
+    expect(eveningToday(ev(magok, true), 5, { m: 12, d: 18 })).toBe(true);
+  });
   it("야경명소 51곳 — 밤에도 열린 곳은 상시·점등·21시 이후", () => {
     expect(nightSpots.length).toBeGreaterThanOrEqual(50);
     expect(nightSpots.every((s) => s.lat > 37.4 && s.lat < 37.75 && s.lon > 126.7 && s.lon < 127.2)).toBe(true);

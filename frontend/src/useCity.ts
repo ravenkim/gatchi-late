@@ -86,5 +86,12 @@ export function useEvents(date?: string): Fetched<EventsResponse> {
 /** 스냅샷은 받은 날부터 7일 안에 진행되는 행사를 모아 둔 것 → 요청한 날 진행 중인 것만 다시 거른다 */
 async function eventsFallback(date: string): Promise<EventsResponse> {
   const s = (await import("./data/events-snapshot.json")).default as EventsResponse;
-  return { ...s, date, source: "snapshot", events: s.events.filter((e) => e.start <= date && date <= e.end) };
+  const until = new Date(Date.parse(`${date}T00:00:00Z`) + 7 * 86400000).toISOString().slice(0, 10);
+  return {
+    ...s,
+    date,
+    source: "snapshot",
+    events: s.events.filter((e) => e.start <= date && date <= e.end),
+    soon: s.events.filter((e) => date < e.start && e.start <= until).sort((a, b) => a.start.localeCompare(b.start)),
+  };
 }

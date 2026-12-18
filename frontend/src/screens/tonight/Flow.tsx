@@ -18,7 +18,7 @@ import { locate, howFar, useGeo } from "../../lib/geo";
 import { homeLater, setHome, useHome } from "../../lib/home";
 import { resolve } from "../../lib/match";
 import { pct } from "../../lib/model";
-import { isEvening, lateSpot, meters, nearbyEvents, nearbySpots, nightSpots, type LatLon, type NightSpot } from "../../lib/nearby";
+import { eveningToday, isEvening, kstDow, kstMonthDay, latestHourOn, lateSpot, meters, timeOn, nearbyEvents, nearbySpots, nightSpots, type LatLon, type NightSpot } from "../../lib/nearby";
 import { area3dAt, areas3d } from "../../twin/areas";
 
 /** 지역(핫플 코드 또는 가운데 좌표)에 3D가 있나 */
@@ -107,7 +107,7 @@ export function FlowBar({ step, back, backLabel }: { step: 1 | 2 | 3 | 4; back?:
 }
 
 // ── 1. 지역 고르기 ─────────────────────────────────────────────────────
-export function PickArea({ events }: { events: CityEvent[] }) {
+export function PickArea({ events, soon = [] }: { events: CityEvent[]; soon?: CityEvent[] }) {
   const sync = useSync();
   const geo = useGeo();
   const [want, setWant] = useState(false);
@@ -150,13 +150,26 @@ export function PickArea({ events }: { events: CityEvent[] }) {
         </button>
       </div>
       {note && <p className="text-sm text-muted-foreground" aria-live="polite">{note}</p>}
-      {browse && <HotBrowse events={events} />}
+      {browse && <HotBrowse events={events} soon={soon} />}
     </div>
   );
 }
 
+const WEEK = "일월화수목금토";
+/** "2026-12-20" → 요일(0=일) · 월일 · "12.20(일)" */
+const dowOf = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+const mdOf = (d: string) => ({ m: +d.slice(5, 7), d: +d.slice(8, 10) });
+const dayLabel = (d: string) => `${+d.slice(5, 7)}.${+d.slice(8, 10)}(${WEEK[dowOf(d)]})`;
+/** 22 → "22시", 19.5 → "19:30", 24.5 → "새벽 0:30" */
+const hourText = (h: number) => {
+  const hh = Math.floor(h) % 24, mm = Math.round((h % 1) * 60);
+  return `${h >= 24 ? "새벽 " : ""}${mm ? `${hh}:${String(mm).padStart(2, "0")}` : `${hh}시`}`;
+};
+
 /** 펼친 행사 — 기간·시간·요금·장소, 원문 링크, 가장 가까운 핫플의 근처 상권으로 */
-function EventDetail({ id, e, hot, room }: { id: string; e: CityEvent; hot?: { code: string; name: string }; room: string | null }) {
+function EventDetail({ id, e, today, hot, room }: { id: string; e: CityEvent; today: boolean; hot?: { code: string; name: string }; room: string | null }) {
+  // 오늘이면 오늘(요일·날짜)에 해당하는 시간 토막만 — "점등식 11. 27."처럼 지난 날짜 토막은 뺀다
+  const time = today ? timeOn(e.time, kstDow(), kstMonthDay()) ?? e.time : e.time;
   const [imgOk, setImgOk] = useState(true);
   const day = (d: string) => d.slice(5).replace("-", ".");
   const period = e.start === e.end ? day(e.start) : `${day(e.start)}~${day(e.end)}`;
@@ -170,7 +183,7 @@ function EventDetail({ id, e, hot, room }: { id: string; e: CityEvent; hot?: { c
       <p className="text-xs font-semibold text-muted-foreground">{e.cat.replace(/^축제-/, "축제 · ")}{e.free ? " · 무료" : ""}</p>
       <ul className="mt-1.5 grid grid-cols-[minmax(0,1fr)] gap-1 text-sm">
         <li className="flex min-w-0 items-start gap-1.5"><CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="tabular-nums">{period}</span></li>
-        {e.time && <li className="flex min-w-0 items-start gap-1.5"><Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-3 wrap-text">{e.time}</span></li>}
+        {time && <li className="flex min-w-0 items-start gap-1.5"><Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-3 wrap-text">{today ? "오늘 " : ""}{time}</span></li>}
         <li className="flex min-w-0 items-start gap-1.5"><MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{e.gu} · {e.place}</span></li>
         {!e.free && e.fee && <li className="flex min-w-0 items-start gap-1.5"><Ticket className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden /><span className="line-clamp-2 wrap-text">{e.fee}</span></li>}
       </ul>
@@ -221,7 +234,7 @@ function NightDetail({ id, n, hot, room }: { id: string; n: NightSpot; hot?: { c
 }
 
 /** 핫플 둘러보기 — 검색 + 오늘 행사가 많은 곳 먼저, 오늘 저녁 행사(누르면 가장 가까운 핫플로) */
-function HotBrowse({ events }: { events: CityEvent[] }) {
+function HotBrowse({ events, soon }: { events: CityEvent[]; soon: CityEvent[] }) {
   const sync = useSync();
   const [q, setQ] = useState("");
   // 검색칸을 누르면 핫플 목록, 아니면 오늘 저녁 행사 (닫기 · Esc로 돌아간다)
@@ -235,12 +248,35 @@ function HotBrowse({ events }: { events: CityEvent[] }) {
   const night = useMemo(() => fairSort(nightSpots, (n) => (lateSpot(n) ? 1 : 0), (n) => n.id, 1), []);
   const all = useMemo(() => hotList(events), [events]);
   const hits = q.trim() ? search(q, all.map((x) => ({ ...x.h, n: x.n })), 12).map((h) => ({ h, n: h.n })) : all.slice(0, more ? all.length : 10);
-  const evening = useMemo(
-    () => events.filter((e) => typeof e.lat === "number" && (isEvening(e) || e.festival)).slice(0, 8),
-    [events],
+  // 오늘 저녁 — 오늘(요일·날짜) 19시를 넘겨서까지 하는 것, 시간을 모르면 축제만
+  const evening = useMemo(() => events.filter((e) => typeof e.lat === "number" && eveningToday(e)).slice(0, 8), [events]);
+  // 곧 열려요 — 7일 안에 시작하고, 시작하는 날 저녁에 갈 수 있는 것
+  const upcoming = useMemo(
+    () => soon.filter((e) => typeof e.lat === "number" && eveningToday(e, dowOf(e.start), mdOf(e.start))).slice(0, 6),
+    [soon],
   );
   const nearestHot = (p: LatLon) => all.map((x) => ({ x, m: meters(p, { lat: x.h.lat!, lon: x.h.lon! }) })).sort((a, b) => a.m - b.m)[0]?.x.h;
   const close = () => { setFinding(false); setQ(""); setMore(false); };
+  const evRow = (e: CityEvent, today: boolean) => {
+    const h = nearestHot({ lat: e.lat!, lon: e.lon! });
+    const on = open === e.id;
+    const end = today ? latestHourOn(e.time, kstDow(), kstMonthDay()) : null;
+    // "10:00~22:00" → 22시까지, "금요일 19:30"(공연 시작) → 19:30
+    const ranged = today && /~|까지/.test(timeOn(e.time, kstDow(), kstMonthDay()) ?? "");
+    const when = today ? (end != null ? `오늘 ${hourText(end)}${ranged ? "까지" : ""}` : "오늘") : (e.start === e.end ? dayLabel(e.start) : `${dayLabel(e.start)}부터`);
+    return (
+      <li key={e.id} className={cn("rounded-2xl", on && "bg-secondary")}>
+        <button type="button" aria-expanded={on} aria-controls={`ev-${e.id}`} onClick={() => setOpen(on ? null : e.id)} className="press flex min-h-12 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left hover:bg-accent">
+          <span className="min-w-0 flex-1">
+            <span className="block line-clamp-2 wrap-text font-medium">{e.title}</span>
+            <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground"><b className="font-semibold text-foreground tabular-nums">{when}</b> · {e.place}{h ? ` · ${h.name} 근처` : ""}</span>
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", on && "rotate-180")} aria-hidden />
+        </button>
+        {on && <EventDetail id={`ev-${e.id}`} e={e} today={today} hot={h} room={sync.room} />}
+      </li>
+    );
+  };
   return (
     <section id="hot-browse" aria-labelledby="h-hotb" className="rounded-3xl border border-border bg-card p-4 md:p-5">
       <h2 id="h-hotb" className="sr-only">핫플 둘러보기</h2>
@@ -318,27 +354,21 @@ function HotBrowse({ events }: { events: CityEvent[] }) {
                 <Button variant="ghost" className="mt-1 h-11 w-full rounded-full text-muted-foreground" onClick={() => setMoreNight(true)}>야경 명소 {night.length}곳 모두 보기</Button>
               )}
             </>
-          ) : evening.length ? (
-            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
-              {evening.map((e) => {
-                const h = nearestHot({ lat: e.lat!, lon: e.lon! });
-                const on = open === e.id;
-                return (
-                  <li key={e.id} className={cn("rounded-2xl", on && "bg-secondary")}>
-                    <button type="button" aria-expanded={on} aria-controls={`ev-${e.id}`} onClick={() => setOpen(on ? null : e.id)} className="press flex min-h-12 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left hover:bg-accent">
-                      <span className="min-w-0 flex-1">
-                        <span className="block line-clamp-2 wrap-text font-medium">{e.title}</span>
-                        <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{e.place}{h ? ` · ${h.name} 근처` : ""}</span>
-                      </span>
-                      <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", on && "rotate-180")} aria-hidden />
-                    </button>
-                    {on && <EventDetail id={`ev-${e.id}`} e={e} hot={h} room={sync.room} />}
-                  </li>
-                );
-              })}
-            </ul>
           ) : (
-            <p className="px-1 text-sm text-muted-foreground">오늘 저녁 행사가 없어요. 야경 보기 좋은 곳을 보거나 위 검색칸을 눌러 핫플을 골라 보세요.</p>
+            <>
+              <h4 className="mt-1 mb-1 px-1 text-sm font-semibold">오늘 저녁</h4>
+              {evening.length ? (
+                <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">{evening.map((e) => evRow(e, true))}</ul>
+              ) : (
+                <p className="px-1 text-sm text-muted-foreground">오늘 저녁에 하는 행사가 없어요. 야경 보기 좋은 곳을 보거나 위 검색칸을 눌러 핫플을 골라 보세요.</p>
+              )}
+              {upcoming.length > 0 && (
+                <>
+                  <h4 className="mt-4 mb-1 px-1 text-sm font-semibold">곧 열려요 <span className="font-normal text-muted-foreground">· 7일 안에 시작</span></h4>
+                  <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">{upcoming.map((e) => evRow(e, false))}</ul>
+                </>
+              )}
+            </>
           )}
         </>
       )}
