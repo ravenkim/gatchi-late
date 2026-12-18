@@ -20,6 +20,8 @@ import { enterRoom, href, parseHash } from "./sync";
 const Twin = lazy(() => import("./screens/Twin").then((m) => ({ default: m.Twin })));
 // 전체 화면 흐름 지도(React Flow)도 열 때만 받는다
 const Flows = lazy(() => import("./screens/Flows").then((m) => ({ default: m.Flows })));
+// 서비스 소개(발표 슬라이드)도 열 때만 받는다
+const About = lazy(() => import("./screens/About").then((m) => ({ default: m.About })));
 
 // 주소: #/경로?room=K7QX — room이 있으면 공유 방 모드 (docs/design.md §4.4), 화면 목록은 docs/product-plan.md §4
 const TITLES: Record<string, string> = {
@@ -32,6 +34,7 @@ const TITLES: Record<string, string> = {
   "/join": "참여 — 같이 늦게",
   "/stage": "발표 — 같이 늦게",
   "/flows": "전체 화면 흐름 — 같이 늦게",
+  "/about": "서비스 소개 — 같이 늦게",
 };
 
 /** 예선 때 사장님 화면이 '/'였다 — 방 링크(#/?room=X)로 오면 사장님 화면으로 보낸다 */
@@ -77,6 +80,13 @@ function App() {
   }, [path]);
 
   if (path === "/stage") return <Stage room={room} />;
+  // 슬라이드는 머리줄·푸터 없이 무대만 (1920×1080을 창에 맞춰 줄인다)
+  if (path === "/about")
+    return (
+      <Suspense fallback={<Loading />}>
+        <About />
+      </Suspense>
+    );
 
   const page =
     path === "/owner" ? <Merchant tab={tabOf(path, tab)} />

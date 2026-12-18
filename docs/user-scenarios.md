@@ -230,5 +230,5 @@
 
 ### SC-12 발표자가 7분 발표를 진행한다
 - **기능**: P-01 · P-03 · S-02
-- **흐름**: [demo-script.md](demo-script.md)를 따른다. 슬라이드(`#/about`, 5장 '흐름' — 상인 → 시민 → 핫플이 되면 → 서울시 → 기업) → 무대(`#/stage`) QR 참여 → 신청 승인(`#/seoul?tab=approve&room=…`) → 일반 사용자(`#/tonight`) → 관제(`#/twin`) → 팝업 공고 → 기업(`#/biz`) → 마무리.
+- **흐름**: [demo-script.md](demo-script.md)를 따른다. 슬라이드(`#/about`, 7장 '흐름' — 상인 → 시민 → 핫플이 되면 → 서울시 → 기업) → 무대(`#/stage`) QR 참여 → 신청 승인(`#/seoul?tab=approve&room=…`) → 일반 사용자(`#/tonight`) → 관제(`#/twin`) → 팝업 공고 → 기업(`#/biz`) → 마무리.
 - **예외**: 행사장 와이파이가 막히면 노트북 핫스팟으로 오프라인 시연을 한다(`npm run preview:offline`, 메모리 저장소).

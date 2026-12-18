@@ -1,0 +1,701 @@
+// 서비스 소개 — 발표 슬라이드 (#/about?s=N). 2026-12-19 새벽에 고친 대문(Gate.tsx)만 기준으로 새로 짰다(옛 슬라이드는 참고하지 않음).
+// 18장 · 7분: 표지 → 문제 → 경제 효과 → HOW?(혼자 한 장) → 해결 → 마스코트 → 흐름 → 화면 흐름(사장님 · 일반 사용자 · 서울시 → 3D 지도 한 장 → 기업)
+//   → 팝업 → 단계 → 골목에서 상권으로 → 구성·예산 → 출처 → 마무리(코드 저장소 QR)
+// 무대는 1920×1080 고정이고 창 크기에 맞춰 통째로 줄인다. 글자는 한 줄씩(제목만 <br />), 상자·번호 동그라미·작은 머리말 없이 여백과 가는 줄로 나눈다.
+// 대문과 같은 표·숫자는 Gate.tsx가 내보내는 것을 그대로 읽고, 화면 흐름은 flows/data.ts(화면 목록)에서 읽는다.
+// 장 아래 왼쪽의 출처 줄·안내 줄은 두지 않는다(2026-12-19 요청 "하단 좌측 아래 한 줄 없어도 될 것 같아") — 출처는 17장에 모으고, 쪽 번호만 오른쪽 아래에 둔다.
+// PDF는 scripts/export-deck.mjs가 `section[aria-roledescription=슬라이드]`를 → 키로 넘기며 찍는다(아래 막대 64px + 무대 1080px = 창 1144px).
+import { ArrowRight, ChevronLeft, ChevronRight, Home, Maximize, MoonStar, Stamp, Store, TrendingUp } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { renderSVG } from "uqr";
+import { Mascot } from "@/app/Mascot";
+import { ROLES } from "@/app/nav";
+import { BUDGET, sum } from "@/lib/budget";
+import { MIN_TEAMS } from "@/lib/match";
+import { pct } from "@/lib/model";
+import { cn } from "@/lib/utils";
+import { ROLE_FLOWS, type Screen } from "./flows/data";
+import { ARCH_IMG, eco, eok, eok1, FLOW, GROW, GROW_DOTS, net, S, SC, STAGES, TIERS } from "./Gate";
+
+const W = 1920;
+const H = 1080;
+/** 아래 막대 높이 — export-deck.mjs의 창 높이(1144)와 맞물린다 */
+const BAR = 64;
+/** 마지막 장 QR — 코드 저장소 */
+const REPO = "https://github.com/ravenkim/gatchi-late";
+const SITE = "https://gatchi-late.vercel.app";
+
+// 화면 흐름 — flows/data.ts의 나무에서 화면을 id로 찾는다
+const SCREENS = new Map<string, Screen>();
+const walk = (s: Screen) => {
+  SCREENS.set(s.id, s);
+  s.next?.forEach(walk);
+};
+ROLE_FLOWS.forEach((r) => r.roots.forEach(walk));
+
+/** 출처 장 — 대문 맨 아래 '데이터 출처 · 참고 논문'(Gate.tsx REFS)과 docs/data-sources.md를 이름만 줄여 옮긴 것. 새 데이터를 넣으면 셋을 같이 고친다 */
+const SOURCES: { h: string; items: string[] }[] = [
+  {
+    h: "서울 열린데이터광장",
+    items: ["상권분석서비스 — 매출 · 점포 · 인구", "실시간 도시데이터", "문화행사 정보", "지하철 막차 · 역 위치", "버스 승하차 · 정류소 위치", "야경명소 정보", "음식점 인허가 — 종로구 · 성동구"],
+  },
+  {
+    h: "논문 · 보고서",
+    items: ["Koster 외 (2019) · 계산에 씀", "Gonzalez-Navarro · Lee · Lee · 계산에 씀", "Wolinsky (1983)", "신지민 외 (2025)", "양준석 · 김수동 (2019)", "김현아 외 (2022)", "신현재 (2021) · Kim · Kim (2022)", "Rhee (2024) · Rizzica 외 (2020)", "서울연구원 「쿨한 야간관광도시 서울」"],
+  },
+  {
+    h: "통계 · 법령 · 지침",
+    items: ["한국은행 2020년 산업연관표 · 고용표", "부가가치세법 · 지방세법", "영국 HCA Additionality Guide (2014)", "KOSA 2026 SW기술자 평균임금", "SW사업 대가산정 가이드 2025", "서울시 「별밤서울」 달빛야장", "솔라피 공개 요금"],
+  },
+  {
+    h: "지도 · 3D · 그림",
+    items: ["국토교통부 GIS건물통합정보", "© OpenStreetMap contributors", "AWS Open Data Terrain Tiles", "위키백과 · 위키미디어 공용 사진", "반디 · 장소 그림 — FLUX.1 schnell", "화면 캡처 — 팀이 실서버를 찍음", "글꼴 Pretendard (SIL OFL)"],
+  },
+];
+
+type Deck = { name: string; body: ReactNode; plain?: true };
+
+const DECK: Deck[] = [
+  {
+    name: "표지",
+    plain: true,
+    body: (
+      <div className="absolute inset-0 flex items-center px-[140px]">
+        <div className="absolute top-1/2 right-[-140px] size-[1100px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,var(--lit-soft),transparent)] opacity-80" aria-hidden />
+        <div className="relative">
+          <h1 className="text-[236px] leading-none font-extrabold tracking-[-0.05em]">같이 늦게</h1>
+          <p className="mt-[60px] text-[70px] leading-[1.32] font-semibold tracking-[-0.03em] text-muted-foreground">
+            혼자 열면 손해지만,
+            <br />
+            <span className="text-lit">같이 열면</span> <span className="text-foreground">우리 골목이 켜져요.</span>
+          </p>
+        </div>
+        <Mascot pose="wave" eager className="absolute top-1/2 right-[110px] w-[500px] -translate-y-1/2" />
+      </div>
+    ),
+  },
+  {
+    name: "문제",
+    body: (
+      <Body>
+        <T>
+          몇몇 지역은 밖에 사람들이 남아 있는데도,
+          <br />
+          가게들이 일찍 문을 닫습니다
+        </T>
+        <div className="my-auto flex items-end justify-between">
+          <div>
+            <p className="text-[248px] leading-[0.86] font-extrabold tracking-[-0.05em] tabular-nums">
+              {eok(S.missedYear)}
+              <span className="ml-[14px] text-[92px] tracking-normal">원</span>
+            </p>
+            <p className="mt-[52px] text-[36px] text-muted-foreground">닫히는 골목 {S.closed}곳이 해마다 놓치는 밤 매출</p>
+          </div>
+          {SC && (
+            <figure className="w-[600px]">
+              <figcaption className="mb-[34px] text-[30px] font-semibold text-muted-foreground">삼청동 · 밤 9시 이후, 저녁 대비</figcaption>
+              <Meter label="사람" v={SC.popRet} className="bg-foreground" />
+              <Meter label="매출" v={SC.salesRet} className="bg-negative" />
+            </figure>
+          )}
+        </div>
+      </Body>
+    ),
+  },
+  {
+    name: "경제 효과",
+    body: (
+      <Body>
+        <T>
+          이 골목 가게들이 활성화되면,
+          <br />
+          활성화하는 데 사용한 돈보다 세금과 일자리가 더 늘어납니다
+        </T>
+        <div className="my-auto grid grid-cols-3 gap-x-[72px]">
+          <Big v={Math.round(net / 1e8).toLocaleString("ko-KR")} u="억 원" k="새로 생기는 밤 매출 · 해마다" />
+          <Big v={Math.round(eco.vat / 1e8).toLocaleString("ko-KR")} u="억 원" k="부가세 · 해마다" />
+          <Big v={Math.round(eco.jobs).toLocaleString("ko-KR")} u="명" k="일자리" />
+        </div>
+      </Body>
+    ),
+  },
+  {
+    name: "HOW?",
+    plain: true,
+    body: (
+      <div className="absolute inset-0 flex items-center justify-center">
+        <p className="text-[440px] leading-none font-extrabold tracking-[-0.05em]">HOW?</p>
+      </div>
+    ),
+  },
+  {
+    name: "해결",
+    body: (
+      <Body>
+        <T>
+          다양한 혜택을 받은 사장님들이
+          <br />
+          이벤트와 함께 다양한 컨셉으로
+          <br />
+          연장 영업을 합니다
+        </T>
+        <div className="my-auto">
+        <ol className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start">
+          <Step icon={Store} t="사장님들끼리 연장 영업을 신청!" d={`${MIN_TEAMS}곳 이상이 이벤트와 혜택을 정해 한 번에`} />
+          <Arrow />
+          <Step icon={Stamp} t="서울시 공무원 승인" d="담당 공무원이 신청을 확인해요" />
+          <Arrow />
+          <Step icon={MoonStar} t="켜진 골목 공개" d="손님은 오늘의 이벤트를 보고 찾아와요" lit />
+        </ol>
+        <p className="mt-[76px] flex items-baseline gap-[28px] border-t border-border pt-[34px] text-[32px] text-muted-foreground">
+          <b className="text-[36px] font-extrabold text-foreground">WHY?</b>한 해에 일정 횟수 이상 연장 영업을 신청하면 세금 혜택을 받아요.
+        </p>
+        </div>
+      </Body>
+    ),
+  },
+  {
+    name: "마스코트",
+    body: (
+      <Body>
+        <div className="absolute top-1/2 right-[-60px] size-[1000px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,var(--lit-soft),transparent)] opacity-70" aria-hidden />
+        <div className="relative flex flex-1 flex-col">
+          <T>마스코트 반디!</T>
+          <p className="mt-[40px] text-[44px] leading-[1.45] font-semibold tracking-[-0.02em] text-muted-foreground">
+            다같이 불을 키면 아름다워지는 상권
+            <br />
+            <span className="text-foreground">그래서 반딧불이입니다</span>
+          </p>
+          <div className="mt-auto flex gap-[28px]">
+            {(["wave", "think", "map", "watch", "sleep"] as const).map((p) => (
+              <Mascot key={p} pose={p} eager className="w-[156px]" />
+            ))}
+          </div>
+        </div>
+        <Mascot pose="cheer" eager className="absolute top-[260px] right-[150px] w-[580px]" />
+      </Body>
+    ),
+  },
+  {
+    name: "흐름",
+    body: (
+      <Body>
+        <T>
+          사장님들이 이벤트를 신청하고, 일반 사용자가 모이면,
+          <br />
+          서울시가 선정하여, 기업이 들어옵니다.
+        </T>
+        <ol className="my-auto grid grid-cols-[repeat(4,1fr)_1.25fr]">
+          {FLOW.map((f) => (
+            <li key={f.who} className="border-l border-border pr-[20px] pl-[32px]">
+              <f.icon className={cn("size-[60px]", f.lit && "text-lit")} strokeWidth={1.5} aria-hidden />
+              <p className="mt-[52px] text-[28px] font-semibold text-muted-foreground">{f.who}</p>
+              <p className="mt-[12px] text-[38px] leading-[1.3] font-bold tracking-[-0.02em]">
+                <Lines t={f.what} />
+              </p>
+            </li>
+          ))}
+          <li className="border-l border-foreground pl-[32px]">
+            <TrendingUp className="size-[60px]" strokeWidth={1.5} aria-hidden />
+            <p className="mt-[52px] text-[28px] font-semibold text-muted-foreground">그러면</p>
+            <p className="mt-[12px] text-[54px] leading-[1.22] font-extrabold tracking-[-0.03em]">
+              완전 핫플
+              <br />
+              <ArrowRight className="mr-[10px] inline size-[44px] align-[-4px] text-muted-foreground" aria-hidden />
+              경제 활성화
+            </p>
+          </li>
+        </ol>
+      </Body>
+    ),
+  },
+  {
+    name: "화면 흐름 · 사장님",
+    body: (
+      <ScreenFlow
+        role="owner"
+        title={
+          <>
+            사장님이 우리 동네
+            <br />
+            정보를 확인하고,
+            <br />
+            주변 동료들과
+            <br />
+            신청합니다
+          </>
+        }
+        picks={[{ id: "O1" }, { id: "O2" }, { id: "O3" }, { id: "O4" }]}
+      />
+    ),
+  },
+  {
+    name: "화면 흐름 · 일반 사용자",
+    body: (
+      <ScreenFlow
+        role="guest"
+        phone
+        title={
+          <>
+            일반 사용자는
+            <br />
+            맞춤 장소를 추천받고,
+            <br />
+            연장영업하는 핫플에서
+            <br />
+            혜택을 받고,
+            <br />
+            해당 장소의 다양한
+            <br />
+            정보를 소개 받습니다!
+          </>
+        }
+        small
+        sub={
+          <>
+            막차 · 마지막 주문 · 3D 지도
+            <br />
+            근처 야경 · 근처 행사
+          </>
+        }
+        picks={[{ id: "G1" }, { id: "G3" }, { id: "G4" }, { id: "G5" }]}
+      />
+    ),
+  },
+  {
+    name: "화면 흐름 · 서울시",
+    body: (
+      <ScreenFlow
+        role="city"
+        small
+        title={
+          <>
+            서울시는 실시간으로
+            <br />
+            성과를 확인하고,
+            <br />
+            데이터로 판단하며,
+            <br />
+            확장하고자 하는 지역에
+            <br />
+            기업을 대상으로
+            <br />
+            공고를 냅니다
+          </>
+        }
+        picks={[{ id: "C1", t: "3D 관제" }, { id: "C2" }, { id: "C3" }, { id: "C4" }]}
+      />
+    ),
+  },
+  {
+    // 관제에 쓰는 성수카페거리 3D 화면을 통째로 (public/screens/twin.webp, 팀이 직접 찍음 — docs/data-sources.md)
+    name: "3D 지도",
+    plain: true,
+    body: (
+      <>
+        <T className="absolute top-[32px] left-[120px]">지도는 3D로 보기 편하게!</T>
+        <p className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">다양한 테마를 지원</p>
+        <img
+          src="/screens/twin.webp"
+          width={1917}
+          height={941}
+          alt="성수카페거리 3D 관제 화면 — 같은 이벤트 가게가 묶음마다 색 구역으로 묶이고, 늦게 여는 가게마다 불빛 기둥과 이름표가 서 있다"
+          className="absolute bottom-0 left-0 block h-[942px] w-[1920px] object-cover"
+        />
+      </>
+    ),
+  },
+  {
+    name: "팝업",
+    body: (
+      <Body>
+        <T>빈 점포는 동네 주민과 기업들의 팝업으로 채웁니다</T>
+        <div className="my-auto">
+        <ul className="grid grid-cols-6 gap-[24px]" aria-label="자리 6개 — 골목 가게 3, 동네 마켓 셀러 1, 기업 2">
+          {(["alley", "alley", "alley", "local", "brand", "brand"] as const).map((t, i) => {
+            const X = TIERS[t];
+            return (
+              <li key={i} className={cn("flex h-[220px] items-center justify-center rounded-[28px]", X.cell)}>
+                <X.icon className="size-[72px]" strokeWidth={1.5} aria-hidden />
+              </li>
+            );
+          })}
+        </ul>
+        <ul className="mt-[48px] grid grid-cols-6 gap-[24px]">
+          {(["alley", "local", "brand"] as const).map((t) => (
+            <li key={t} className={{ alley: "col-span-3", local: "col-span-1", brand: "col-span-2" }[t]}>
+              <p className="text-[38px] font-bold tracking-[-0.02em]">{TIERS[t].label}</p>
+              <p className="mt-[10px] text-[28px] leading-[1.5] text-muted-foreground">
+                <Lines t={TIERS[t].rule} />
+              </p>
+            </li>
+          ))}
+        </ul>
+        </div>
+      </Body>
+    ),
+  },
+  {
+    name: "화면 흐름 · 기업",
+    body: (
+      <ScreenFlow
+        role="biz"
+        title={
+          <>
+            기업은 공고를 보고,
+            <br />
+            빈 점포에
+            <br />
+            입찰합니다
+          </>
+        }
+        picks={[{ id: "C5", t: "서울시가 공고 추가" }, { id: "B1" }, { id: "B2" }, { id: "B3" }]}
+      />
+    ),
+  },
+  {
+    name: "단계",
+    body: (
+      <Body>
+        <T>
+          몇몇 골목에서 먼저 실증하고,
+          <br />
+          단계별로 서울 전체로 넓혀 갑니다
+        </T>
+        <ol className="my-auto grid grid-cols-3">
+          {STAGES.map((s, i) => (
+            <li key={s.step} className="border-l border-border pr-[36px] pl-[36px]">
+              <p className="flex items-baseline gap-[20px]">
+                <span className="text-[72px] leading-none font-extrabold tracking-[-0.04em]">{s.step}</span>
+                <span className="text-[30px] font-semibold text-muted-foreground">{s.when}</span>
+              </p>
+              <p className="mt-[20px] text-[28px] text-muted-foreground">{s.where}</p>
+              <p className="mt-[36px] flex items-baseline justify-between gap-[16px]">
+                <span className="text-[28px] font-semibold text-muted-foreground">예산{i === 2 && " · 해마다"}</span>
+                <span className="text-[60px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
+                  {eok1(sum(BUDGET[i]))}
+                  <span className="ml-[6px] text-[30px] tracking-normal">원</span>
+                </span>
+              </p>
+              <ul className="mt-[32px] border-t border-border">
+                {s.pay.map((p) => (
+                  <li key={p.who} className="flex items-baseline justify-between gap-[16px] border-b border-border py-[22px]">
+                    <span className="text-[32px] font-bold tracking-[-0.02em]">
+                      {p.who}
+                      {p.first && <span className="ml-[14px] text-[24px] font-semibold text-muted-foreground">첫 고객</span>}
+                    </span>
+                    <span className="text-[25px] text-muted-foreground">{p.how}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </Body>
+    ),
+  },
+  {
+    name: "골목에서 상권으로",
+    body: (
+      <Body>
+        <T>하나의 골목에서 하나의 상권으로 넓혀 갑니다</T>
+        <ol className="my-auto grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start gap-x-[44px]">
+          {GROW.map((g, i) => (
+            <Fragment key={g.step}>
+              {i > 0 && (
+                <li className="pt-[48px]" aria-hidden>
+                  <ArrowRight className="size-[52px] text-muted-foreground" />
+                </li>
+              )}
+              <li>
+                <span className="grid grid-cols-8 gap-[12px]" aria-hidden>
+                  {Array.from({ length: GROW_DOTS }, (_, d) => (
+                    <span key={d} className={cn("aspect-square rounded-full", g.on.includes(d) ? "bg-foreground" : "bg-foreground/12")} />
+                  ))}
+                </span>
+                <p className="mt-[52px] text-[28px] font-semibold text-muted-foreground">{g.n}</p>
+                <p className="mt-[6px] text-[52px] font-bold tracking-[-0.03em]">{g.step}</p>
+              </li>
+            </Fragment>
+          ))}
+        </ol>
+      </Body>
+    ),
+  },
+  {
+    name: "구성",
+    body: (
+      <Body>
+        <T>지금은 해커톤용으로, 실증부터는 공공 서비스로 운영합니다</T>
+        <div className="my-auto">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-[36px]">
+          {(["now", "next"] as const).map((k, i) => (
+            <Fragment key={k}>
+              {i > 0 && <ArrowRight className="size-[44px] text-muted-foreground" aria-hidden />}
+              <figure>
+                <figcaption className="mb-[16px] text-[28px] font-semibold text-muted-foreground">{ARCH_IMG[k].label}</figcaption>
+                <img src={`/arch/${k}.png`} width={1920} height={1080} alt={ARCH_IMG[k].alt} className="block h-auto w-full rounded-[14px] border border-border" />
+              </figure>
+            </Fragment>
+          ))}
+        </div>
+        </div>
+      </Body>
+    ),
+  },
+  {
+    name: "출처",
+    body: (
+      <Body>
+        <T>쓴 데이터와 참고한 논문을 모두 밝힙니다</T>
+        <div className="my-auto grid grid-cols-4 gap-x-[56px]">
+          {SOURCES.map((g) => (
+            <section key={g.h} className="border-t border-border pt-[26px]">
+              <h3 className="text-[32px] font-bold tracking-[-0.02em]">{g.h}</h3>
+              <ul className="mt-[26px] grid gap-[15px] text-[23px] tracking-[-0.01em] text-muted-foreground">
+                {g.items.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </Body>
+    ),
+  },
+  {
+    name: "마무리",
+    plain: true,
+    body: (
+      <div className="absolute inset-0 flex items-center justify-between px-[140px]">
+        <div>
+          <h2 className="text-[168px] leading-none font-extrabold tracking-[-0.05em]">같이 늦게</h2>
+          <p className="mt-[48px] text-[52px] leading-[1.35] font-semibold tracking-[-0.03em] text-muted-foreground">
+            혼자 열면 손해지만,
+            <br />
+            <span className="text-lit">같이 열면</span> <span className="text-foreground">우리 골목이 켜져요.</span>
+          </p>
+          <dl className="mt-[84px] grid grid-cols-[auto_1fr] gap-x-[36px] gap-y-[18px] border-t border-border pt-[36px] text-[34px]">
+            <dt className="text-muted-foreground">시연</dt>
+            <dd className="font-semibold">{SITE.replace("https://", "")}</dd>
+            <dt className="text-muted-foreground">코드</dt>
+            <dd className="font-semibold">{REPO.replace("https://", "")}</dd>
+          </dl>
+        </div>
+        <figure className="flex flex-col items-center">
+          <Qr url={REPO} />
+          <figcaption className="mt-[30px] text-[34px] font-semibold">코드 저장소</figcaption>
+        </figure>
+      </div>
+    ),
+  },
+];
+
+function Body({ children }: { children: ReactNode }) {
+  return <div className="absolute inset-0 flex flex-col px-[120px] pt-[100px] pb-[120px]">{children}</div>;
+}
+
+/** 큰 제목 — 발표자가 그대로 읽는 한 문장 */
+function T({ children, className }: { children: ReactNode; className?: string }) {
+  return <h2 className={cn("text-[62px] leading-[1.24] font-bold tracking-[-0.03em] whitespace-nowrap", className)}>{children}</h2>;
+}
+
+/** " · "로 이은 글을 구절마다 한 줄씩 */
+function Lines({ t }: { t: string }) {
+  const parts = t.split(" · ");
+  return (
+    <>
+      {parts.map((x, i) => (
+        <Fragment key={i}>
+          {i > 0 && <br />}
+          {x}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function Meter({ label, v, className }: { label: string; v: number; className: string }) {
+  return (
+    <div className="mb-[22px] grid grid-cols-[84px_1fr_150px] items-center gap-[20px]">
+      <span className="text-[34px] font-semibold">{label}</span>
+      <span className="h-[28px] overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${label} ${pct(v)} 남음`}>
+        <span className={cn("block h-full rounded-full", className)} style={{ width: `${Math.max(3, Math.min(100, v * 100))}%` }} />
+      </span>
+      <span className="text-right text-[60px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">{pct(v)}</span>
+    </div>
+  );
+}
+
+function Big({ v, u, k }: { v: string; u: string; k: string }) {
+  return (
+    <div className="border-t border-foreground/30 pt-[40px]">
+      <p className="text-[150px] leading-none font-extrabold tracking-[-0.05em] tabular-nums">
+        {v}
+        <span className="ml-[10px] text-[56px] tracking-[-0.02em]">{u}</span>
+      </p>
+      <p className="mt-[30px] text-[32px] text-muted-foreground">{k}</p>
+    </div>
+  );
+}
+
+function Step({ icon: Icon, t, d, lit = false }: { icon: typeof Store; t: string; d: string; lit?: boolean }) {
+  return (
+    <li>
+      <span className={cn("flex size-[124px] items-center justify-center rounded-full", lit ? "bg-lit text-lit-foreground shadow-[0_0_70px_var(--lit-soft)]" : "bg-secondary")}>
+        <Icon className="size-[56px]" strokeWidth={1.6} aria-hidden />
+      </span>
+      <p className="mt-[34px] text-[34px] font-bold tracking-[-0.02em]">{t}</p>
+      <p className="mt-[10px] text-[26px] text-muted-foreground">{d}</p>
+    </li>
+  );
+}
+
+function Arrow() {
+  return (
+    <li className="px-[26px] pt-[40px]" aria-hidden>
+      <ArrowRight className="size-[44px] text-muted-foreground" />
+    </li>
+  );
+}
+
+/** 화면 흐름 한 장 — 왼쪽에 제목(sub: 그 아래 작은 두 줄, small: 긴 제목용 작은 글자), 오른쪽에 실서버 화면 넷(PC는 2×2, 폰은 한 줄). 긴 화면은 위쪽만 보인다 */
+function ScreenFlow({ role, title, picks, phone = false, small = false, sub }: { role: string; title: ReactNode; picks: { id: string; t?: string }[]; phone?: boolean; small?: boolean; sub?: ReactNode }) {
+  const R = ROLES.find((r) => r.key === role);
+  return (
+    <>
+      <div className="absolute top-[110px] left-[120px] w-[520px]">
+        {R && <R.icon className="size-[64px]" strokeWidth={1.5} aria-hidden />}
+        <T className={cn("mt-[44px]", small ? "text-[46px]" : "text-[54px]")}>{title}</T>
+        {sub && <p className="mt-[36px] text-[28px] leading-[1.5] text-muted-foreground">{sub}</p>}
+      </div>
+      <ol className={cn("absolute right-[120px] left-[700px] grid", phone ? "top-[190px] grid-cols-4 gap-x-[36px]" : "top-[124px] grid-cols-2 gap-x-[44px] gap-y-[40px]")}>
+        {picks.map((p, i) => {
+          const s = SCREENS.get(p.id);
+          if (!s) return null;
+          return (
+            <li key={p.id}>
+              <span className="block overflow-hidden rounded-[14px] border border-border bg-black" style={{ aspectRatio: phone ? "780 / 1688" : "16 / 10" }}>
+                <img src={`/shots/${s.img}.jpg`} alt={`${p.t ?? s.title} 화면`} draggable={false} className="block h-auto w-full" />
+              </span>
+              <p className={cn("mt-[16px] flex font-bold tracking-[-0.02em]", phone ? "flex-col gap-[2px] text-[25px]" : "items-baseline gap-[14px] text-[28px]")}>
+                <span className="text-[21px] font-semibold text-muted-foreground tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                {p.t ?? s.title}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+function Qr({ url }: { url: string }) {
+  const svg = useMemo(() => renderSVG(url, { border: 2, whiteColor: "#ffffff", blackColor: "#000000" }), [url]);
+  return <div role="img" aria-label={`QR 코드 — ${url}`} className="size-[440px] overflow-hidden rounded-[28px] [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+const clamp = (n: number) => Math.max(0, Math.min(DECK.length - 1, n));
+const fromHash = () => {
+  const s = Number(new URLSearchParams(location.hash.split("?")[1] ?? "").get("s"));
+  return Number.isInteger(s) ? clamp(s - 1) : 0;
+};
+/** 무대를 창에 맞춘다 — 전체 화면에서는 아래 막대를 숨기고 높이를 다 쓴다 */
+function fit() {
+  const full = !!document.fullscreenElement;
+  const h = innerHeight - (full ? 0 : BAR);
+  const scale = Math.min(innerWidth / W, h / H);
+  return { full, scale, x: (innerWidth - W * scale) / 2, y: (h - H * scale) / 2 };
+}
+
+export function About() {
+  const [k, setK] = useState(fromHash);
+  const [box, setBox] = useState(fit);
+  const go = useCallback((d: number) => setK((v) => clamp(v + d)), []);
+
+  useEffect(() => {
+    history.replaceState(null, "", `#/about?s=${k + 1}`);
+  }, [k]);
+
+  useEffect(() => {
+    const onSize = () => setBox(fit());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) go(1);
+      else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) go(-1);
+      else if (e.key === "Home") setK(0);
+      else if (e.key === "End") setK(DECK.length - 1);
+      else if (e.key === "f" || e.key === "F") toggleFull();
+      else return;
+      e.preventDefault();
+    };
+    addEventListener("resize", onSize);
+    document.addEventListener("fullscreenchange", onSize);
+    addEventListener("keydown", onKey);
+    return () => {
+      removeEventListener("resize", onSize);
+      document.removeEventListener("fullscreenchange", onSize);
+      removeEventListener("keydown", onKey);
+    };
+  }, [go]);
+
+  return (
+    <main className="fixed inset-0 flex flex-col bg-black">
+      <h1 className="sr-only">같이 늦게 — 서비스 소개 슬라이드</h1>
+      {/* 무대 — 오른쪽 절반을 누르면 다음, 왼쪽 절반은 이전 (키보드는 ← →) */}
+      <div className="relative flex-1 overflow-hidden" onClick={(e) => go(e.clientX > innerWidth / 2 ? 1 : -1)}>
+        <div className="absolute top-0 left-0 origin-top-left whitespace-nowrap" style={{ width: W, height: H, transform: `translate(${box.x}px, ${box.y}px) scale(${box.scale})` }}>
+          {DECK.map((d, i) => (
+            <section
+              key={d.name}
+              aria-roledescription="슬라이드"
+              aria-label={`${i + 1}장 ${d.name}`}
+              aria-hidden={i !== k}
+              inert={i !== k}
+              className={cn("absolute inset-0 overflow-hidden bg-background transition-opacity duration-500 motion-reduce:transition-none", i === k ? "opacity-100" : "pointer-events-none opacity-0")}
+            >
+              {d.body}
+              {!d.plain && (
+                <p className="absolute right-[120px] bottom-[50px] text-[22px] text-muted-foreground tabular-nums" aria-hidden>
+                  {i + 1}
+                </p>
+              )}
+            </section>
+          ))}
+        </div>
+      </div>
+      {!box.full && (
+        <nav aria-label="슬라이드 넘기기" className="flex shrink-0 items-center gap-1 border-t border-border bg-background px-2 md:px-3" style={{ height: BAR }}>
+          <a href="#/" className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold hover:bg-accent">
+            <Home className="size-4" aria-hidden /> 대문
+          </a>
+          <p className="line-clamp-2 min-w-0 flex-1 text-center wrap-text text-sm text-muted-foreground tabular-nums" aria-live="polite">
+            {k + 1} / {DECK.length} · {DECK[k].name}
+          </p>
+          <Btn label="이전 장" onClick={() => go(-1)} disabled={k === 0}>
+            <ChevronLeft className="size-5" aria-hidden />
+          </Btn>
+          <Btn label="다음 장" onClick={() => go(1)} disabled={k === DECK.length - 1}>
+            <ChevronRight className="size-5" aria-hidden />
+          </Btn>
+          <Btn label="전체 화면 (F)" onClick={toggleFull}>
+            <Maximize className="size-5" aria-hidden />
+          </Btn>
+        </nav>
+      )}
+    </main>
+  );
+}
+
+function toggleFull() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen?.();
+}
+
+function Btn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="press flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-accent disabled:opacity-35">
+      {children}
+    </button>
+  );
+}

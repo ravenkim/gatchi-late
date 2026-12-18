@@ -18,11 +18,11 @@ import { href, POLL_MS, useSync } from "@/sync";
 import { useReducedMotion, useTheme } from "@/theme";
 
 const cardVars = { "--spotlight-card-surface": "var(--card)", "--spotlight-card-border": "var(--border)", "--spotlight-card-shadow": "none" } as CSSProperties;
-const S = demo.seoul;
-const eok = (v: number) => `${Math.round(v / 1e8).toLocaleString("ko-KR")}억`;
-const SC = S.rows.find((r) => r.cd === demo.alley.cd);
-const net = netOf(S.missedYear, DISPLACEMENT.evidence);
-const eco = economy(net, demo.model.foodCostRate);
+export const S = demo.seoul;
+export const eok = (v: number) => `${Math.round(v / 1e8).toLocaleString("ko-KR")}억`;
+export const SC = S.rows.find((r) => r.cd === demo.alley.cd);
+export const net = netOf(S.missedYear, DISPLACEMENT.evidence);
+export const eco = economy(net, demo.model.foodCostRate);
 
 export function Gate({ room }: { room: string | null }) {
   const theme = useTheme();
@@ -597,7 +597,7 @@ export const FLOW: { icon: typeof Store; who: string; what: string; how: string;
 
 // 서비스 구성도 — 지금(해커톤) · 실증부터(공공 서비스) 두 장. 그림은 scripts/build-arch.mjs가 그린다(npm run arch → public/arch/).
 // 넓은 화면은 가로 1920×1080, 폰은 세로로 다시 짠 그림(글자가 읽히게). 내용의 근거: docs/design.md §3 · docs/product-plan.md §13
-const ARCH_IMG = {
+export const ARCH_IMG = {
   now: {
     label: "지금 · 해커톤",
     h: 4204,
@@ -612,7 +612,7 @@ const ARCH_IMG = {
 const SHADE = ["bg-foreground", "bg-foreground/50", "bg-foreground/25", "bg-foreground/10"];
 /** 1억 이상은 "1.5억", 아래는 "900만" */
 const money = (v: number) => (v >= 1e8 ? eok1(v) : `${Math.round(v / 1e4).toLocaleString("ko-KR")}만`);
-const eok1 = (v: number) => `${(v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}억`;
+export const eok1 = (v: number) => `${(v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}억`;
 
 // 입찰 예시 (lib/popup.ts) — 기기마다 같은 결과가 나오게 시드 고정
 export const SAMPLE = sampleNight();
