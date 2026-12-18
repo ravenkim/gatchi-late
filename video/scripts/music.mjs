@@ -1,14 +1,16 @@
 // 데모 영상 배경 음악 — 밖에서 가져온 음원 없이 코드로 만든다(저작권 걱정 없음).
 //   잔잔한 패드 + 일렉트릭 피아노 + 낮은 베이스, F장조 · 65bpm, 7분.
 //   같은 시드라 돌릴 때마다 같은 소리가 난다.
-// 쓰는 법: npm run music  →  public/music.wav  (public/은 git에 넣지 않는다)
-//          길이를 바꾸려면 node scripts/music.mjs <초>  (기본 420 — scenes.ts TOTAL_SEC와 같아야 한다)
+// 쓰는 법: npm run music        →  public/music.wav        (7분, public/은 git에 넣지 않는다)
+//          npm run music:short  →  public/music-short.wav  (제출용 짧은 영상, 1분 58초)
+//          node scripts/music.mjs <초> <파일 이름> — 길이는 scenes.ts TOTAL_SEC와 같아야 한다.
+//          짧으면 화음 수를 줄여 길이에 맞추고, 맺는 화음은 그대로 둔다
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.resolve(here, "../public/music.wav");
+const out = path.resolve(here, "../public", process.argv[3] || "music.wav");
 
 const TOTAL = Number(process.argv[2]) || 420;
 const SR = 48000;
@@ -189,8 +191,20 @@ function melody(note, chord, t0, soft) {
 }
 
 let at = 0.6; // 첫 소리 앞 숨
-BLOCKS.forEach((b, bi) => {
-  const names = PROG[b.p];
+// 길이에 들어가는 화음 수 — 7분이면 묶음 전부(56개), 짧으면 첫 묶음(피아노만 드문드문)을 건너뛰고 앞에서부터 쓴 뒤 마지막 묶음으로 맺는다
+const ALL = BLOCKS.length * 4;
+const fit = Math.max(8, Math.min(ALL, Math.floor((TOTAL - at - 5.8) / CHORD)));
+let plan = BLOCKS.map((b) => ({ ...b, names: [...PROG[b.p]] }));
+if (fit < ALL) {
+  const last = plan[plan.length - 1];
+  const body = plan.slice(1, 1 + Math.ceil((fit - 4) / 4));
+  let extra = body.length * 4 + 4 - fit;
+  if (extra > 0) { last.names.pop(); extra--; } // 맺는 묶음의 겹치는 F 하나
+  if (extra > 0) body[body.length - 1].names.splice(-extra);
+  plan = [...body, last];
+}
+plan.forEach((b, bi) => {
+  const names = b.names;
   const mot = motif(b.mel);
   names.forEach((name, ci) => {
     const c = CH[name];
@@ -219,7 +233,7 @@ BLOCKS.forEach((b, bi) => {
     const half = ci % 2; // 0 = 동기의 앞 화음, 1 = 뒤 화음
     for (const n of mot) {
       if (Math.floor(n.pos / 16) !== half) continue;
-      melody(n, c, t0 + (n.pos % 16) * EIGHTH + between(-0.006, 0.014), bi === BLOCKS.length - 1 ? 0.8 : 1);
+      melody(n, c, t0 + (n.pos % 16) * EIGHTH + between(-0.006, 0.014), bi === plan.length - 1 ? 0.8 : 1);
     }
     at += CHORD;
   });
@@ -318,4 +332,4 @@ head.write("data", 36);
 head.writeUInt32LE(data.length, 40);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, Buffer.concat([head, data]));
-console.log(`music.wav ${TOTAL}초 · ${(data.length / 1e6).toFixed(0)}MB · 곡 끝 ${at.toFixed(1)}초 · 최고 ${(20 * Math.log10(TARGET_PEAK)).toFixed(0)}dBFS`);
+console.log(`${path.basename(out)} ${TOTAL}초 · ${(data.length / 1e6).toFixed(0)}MB · 곡 끝 ${at.toFixed(1)}초 · 최고 ${(20 * Math.log10(TARGET_PEAK)).toFixed(0)}dBFS`);

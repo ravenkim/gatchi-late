@@ -19,6 +19,9 @@ import { useReducedMotion, useTheme } from "@/theme";
 import { GateTwin } from "./GateTwin";
 
 const cardVars = { "--spotlight-card-surface": "var(--card)", "--spotlight-card-border": "var(--border)", "--spotlight-card-shadow": "none" } as CSSProperties;
+// 일반 사용자 문만 노랑(불빛 색 --lit, 테마마다 그 테마의 불빛 색)으로 채운다. 가장 먼저 눌러 볼 문이라 눈에 띄게(2026-12-19 요청 "일반 사용자 버튼 색 다르게" · "노랑으로 해봐").
+// 불빛 색은 '늦게까지 여는 가게'에만 쓴다는 규칙의 예외는 이 문 하나뿐이다 — 켜진 골목으로 들어가는 문
+const mainVars = { ...cardVars, "--spotlight-card-surface": "var(--lit)", "--spotlight-card-border": "var(--lit)" } as CSSProperties;
 export const S = demo.seoul;
 export const eok = (v: number) => `${Math.round(v / 1e8).toLocaleString("ko-KR")}억`;
 export const SC = S.rows.find((r) => r.cd === demo.alley.cd);
@@ -54,36 +57,38 @@ export function Gate({ room }: { room: string | null }) {
 
       {/* 맨 위 — 네 역할로 바로 가기. 카드에는 주체 이름과 작은 바로가기 문구만 둔다(2026-12-18 밤, 기능 칩·설명 뺌). 카드 전체가 링크. 폰은 한 줄씩, 그 위로는 2×2, 넓은 화면(1280px~)은 한 줄에 넷 */}
       <section aria-label="누가 쓰나" className="mx-auto grid max-w-6xl gap-4 px-4 sm:grid-cols-2 md:gap-5 md:px-6 xl:grid-cols-4">
-        {ROLES.map((r, i) => (
+        {ROLES.map((r, i) => {
+          const main = r.key === "guest";
+          return (
           <SpotlightCard
             key={r.key}
-            spotlightColor="var(--lit)"
+            spotlightColor={main ? "#fff" : "var(--lit)"}
             intensity={0.22}
-            theme={theme.light ? "light" : "dark"}
+            theme={main || !theme.light ? "dark" : "light"}
             className={`h-full border-0 !p-0 enter${i ? `-${Math.min(i + 1, 3)}` : ""}`}
-            style={cardVars}
+            style={main ? mainVars : cardVars}
           >
             {/* 낮은 카드 — 아이콘과 제목이 한 줄, 그 아래 작은 글씨. 첫 화면에 아래 사업 설명이 걸쳐 보이게 높이를 줄였다 */}
-            <a href={href(r.path, room)} className="press group block h-full rounded-[inherit] p-4 focus-visible:-outline-offset-4 md:p-5">
+            <a href={href(r.path, room)} className={`press group block h-full rounded-[inherit] p-4 focus-visible:-outline-offset-4 md:p-5 ${main ? "text-lit-foreground focus-visible:outline-lit-foreground" : ""}`}>
               <span className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors ${main ? "bg-lit-foreground/10 group-hover:bg-lit-foreground group-hover:text-lit" : "bg-secondary text-foreground group-hover:bg-foreground group-hover:text-background"}`}>
                   <r.icon className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 wrap-text text-xl leading-snug font-bold tracking-tight">{r.door}</span>
               </span>
-              <span className="mt-2.5 block wrap-text text-[13px] leading-relaxed text-muted-foreground group-hover:text-foreground">
+              <span className={`mt-2.5 block wrap-text text-[13px] leading-relaxed ${main ? "" : "text-muted-foreground group-hover:text-foreground"}`}>
                 {r.go}
                 <ArrowRight className="ml-1 inline size-3.5 align-[-2px] transition-transform duration-150 group-hover:translate-x-[3px]" aria-hidden />
               </span>
               {/* 링크 밑 — 어느 기기로 보는 사이트인지. 일반 사용자만 PC + 모바일, 나머지는 PC (2026-12-18 밤) */}
-              <span className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground">
-                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5">
+              <span className={`mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold ${main ? "" : "text-muted-foreground"}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${main ? "bg-lit-foreground/10" : "bg-secondary"}`}>
                   <Monitor className="size-3.5" aria-hidden /> PC
                 </span>
                 {r.key === "guest" && (
                   <>
                     <span aria-hidden>+</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-lit-foreground/10 px-2 py-0.5">
                       <Smartphone className="size-3.5" aria-hidden /> 모바일
                     </span>
                   </>
@@ -91,7 +96,8 @@ export function Gate({ room }: { room: string | null }) {
               </span>
             </a>
           </SpotlightCard>
-        ))}
+          );
+        })}
       </section>
 
       <aside aria-label="이 화면 안내" className="mx-auto mt-6 max-w-6xl px-4 md:mt-8 md:px-6">

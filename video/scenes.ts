@@ -98,7 +98,7 @@ export type Scene = {
   sub: string[];
 };
 
-export const SCENES: Scene[] = [
+const FULL: Scene[] = [
   // ── 여는 말 · 113초 (0:00–1:53) — 슬라이드 1~13장
   {
     id: "S01", act: "open", title: "표지", sec: 7, shot: "slide", slide: 1, cut: "fade", move: 0.5,
@@ -522,6 +522,52 @@ export const SCENES: Scene[] = [
 ];
 
 /** 흐름도에는 있지만 영상에서는 지나가지 않는 화면 */
+/**
+ * 제출용 짧은 판 — 1분 58초 (2026-12-19, 제출 안내가 데모 영상 1~2분을 권장해서).
+ * 7분 판에서 장면 20개를 골라 길이와 자막만 줄였다. 순서는 같다: 문제 → 해결 → 사장님 → 서울시 승인으로 켜짐 → 일반 사용자 → 서울시 → 기업 → 예산 → 모토.
+ * `REMOTION_SHORT=1`로 뽑는다(`npm run render:short` → out/gatchi-late-demo-short.mp4). 음악은 `npm run music:short`.
+ * 7분 판의 장면 문장을 고치면 여기 자막도 같이 본다.
+ */
+const SHORT_CUT: { id: string; sec: number; move?: number; sub: string[] }[] = [
+  { id: "S01", sec: 4, sub: ["같이 늦게 서비스를 소개합니다."] },
+  { id: "S03", sec: 9, sub: ["삼청동은 밤 9시가 지나도 사람은 62%가 남는데,", "매출은 9%만 남습니다.", "이런 골목들은 해마다 약 1,975억 원의", "밤 매출을 놓치고 있습니다."] },
+  { id: "S06", sec: 7, sub: ["한 골목의 사장님들이 팀을 이루어", "하나의 테마로 연장 영업을 신청하고,", "공무원이 승인하면 그 골목이 사용자에게 노출됩니다."] },
+  { id: "M01", sec: 5, sub: ["이 순서대로, 실제 화면을 따라가 보겠습니다."] },
+  { id: "O03", sec: 6, move: 1.5, sub: ["삼청동은 야간 영업을 추천합니다.", "24시까지 여는 것을 추천합니다."] },
+  { id: "O07", sec: 7, sub: ["대표 사장님이 이벤트 이름과 함께할 가게,", "기간을 적어 신청합니다."] },
+  { id: "L01", sec: 6, move: 4.5, sub: ["대표를 포함해 4곳이 모이면,", "신청이 서울시로 올라갑니다."] },
+  { id: "L02", sec: 7, sub: ["서울시 공무원이 신청을 확인하고,", "승인을 누르면,"] },
+  { id: "L03", sec: 6, sub: ["골목에 불이 켜집니다.", "켜진 묶음은 색 구역, 승인 대기는 회색 원입니다."] },
+  { id: "L04", sec: 4, move: 3.2, sub: ["같은 순간, 일반 사용자 화면에도 켜집니다."] },
+  { id: "G07", sec: 6, move: 1, sub: ["상권을 고르면 세 가지 시각이 나옵니다.", "집 가는 막차, 출발 권장, 마지막 주문."] },
+  { id: "G08", sec: 5, sub: ["3D 지도의 불빛 기둥이 오늘 여는 가게입니다.", "근처 행사와 야경까지 한 화면입니다."] },
+  { id: "C01", sec: 5, sub: ["서울시는 3D 관제에서 실제 건물과 지형 위에,", "사장님들이 켠 상권을 구역으로 봅니다."] },
+  { id: "C02", sec: 5, move: 1.5, sub: ["상권 분석에서는 사람에 비해 매출이 적은,", "닫히는 골목을 점수로 찾습니다."] },
+  { id: "C05", sec: 7, sub: ["사장님들이 켠 상권 가운데서 골라,", "빈 점포와 기간을 정해 기업 공모를 냅니다."] },
+  { id: "B01", sec: 5, move: 4, sub: ["공고를 내면, 기업의 열린 공고에 올라갑니다."] },
+  { id: "B03", sec: 6, sub: ["기업은 위치와 부스 정보를 보고,", "입찰가를 적어 미리 신청합니다."] },
+  { id: "S22", sec: 8, sub: ["실증, 확산, 플랫폼 사업 순서로 진행합니다.", "예산은 실증 5.1억, 확산 18.3억,", "플랫폼은 해마다 11.9억 원입니다.", "사장님은 끝까지 무료입니다."] },
+  { id: "S24", sec: 6, sub: ["골목 하나에서 시작해 옆 골목으로 퍼지고,", "하나의 상권으로 넓어지는 것이 목표입니다."] },
+  { id: "S26", sec: 4, sub: ["혼자 열면 손해지만,", "같이 열면 우리 골목이 켜져요."] },
+];
+
+/** 짧은 판으로 뽑는 중인가 — Remotion은 `REMOTION_`으로 시작하는 환경변수만 영상 코드에 넘긴다 */
+export const SHORT = (() => {
+  try {
+    return process.env.REMOTION_SHORT === "1";
+  } catch {
+    return false;
+  }
+})();
+
+export const SCENES: Scene[] = SHORT
+  ? SHORT_CUT.map((c) => {
+      const s = FULL.find((x) => x.id === c.id);
+      if (!s) throw new Error(`장면이 없다: ${c.id}`);
+      return { ...s, sec: c.sec, move: c.move ?? s.move, sub: c.sub };
+    })
+  : FULL;
+
 export const SKIPPED = ["O9", "C8"];
 
 export type Timed = Scene & { index: number; from0: number; frames: number; start: number; end: number };

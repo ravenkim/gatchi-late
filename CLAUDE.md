@@ -29,7 +29,7 @@
 | 대문 구성도 그림 2장 (지금 · 실증부터) | `CHROME_PATH=<chrome> npm run arch` → `public/arch/` (가로 + 폰용 세로, 코드로 그림). 세로 그림 높이가 바뀌면 `Gate.tsx` `ARCH_IMG`의 `h`도 고친다 |
 | 오프라인 시연 | `npm run preview:offline` (메모리 저장소, 같은 와이파이 기기 접속) |
 | 전체 화면 흐름 캡처 (`#/flows`) | `npm run shots` → `public/shots/*.jpg` · `src/screens/flows/shots.json` (레포 루트 `screenshots/<날짜>/` 원본을 자르지 않고 JPEG로, ffmpeg 필요) |
-| 데모 영상 (7분, Remotion — `video/`에서) | `npm run prep`(앱 개발 서버가 떠 있을 때: 화면 목록 · 슬라이드 26장 그림 · 캡처 · 글꼴을 `video/public/`·`src/flows.json`으로) → `npm run music`(배경 음악을 코드로 만든다 → `video/public/music.wav`, 밖에서 가져온 음원 없음) → `npm run render` → `video/out/gatchi-late-demo.mp4` (3분쯤). 장면은 `video/scenes.ts`, 대본은 `docs/demo-script.md` §1 |
+| 데모 영상 (7분, Remotion — `video/`에서) | `npm run prep`(앱 개발 서버가 떠 있을 때: 화면 목록 · 슬라이드 26장 그림 · 캡처 · 글꼴을 `video/public/`·`src/flows.json`으로) → `npm run music`(배경 음악을 코드로 만든다 → `video/public/music.wav`, 밖에서 가져온 음원 없음) → `npm run render` → `video/out/gatchi-late-demo.mp4` (3분쯤). **제출용 짧은 판(1분 58초, 제출 안내가 1~2분 권장)**: `npm run music:short` → `npm run render:short` → `video/out/gatchi-late-demo-short.mp4` — 장면 20개와 자막은 `video/scenes.ts` `SHORT_CUT`. 장면은 `video/scenes.ts`, 대본은 `docs/demo-script.md` §1 |
 
 ## 꼭 지킬 것
 
@@ -77,7 +77,7 @@
 
 ## 화면 규칙 (자세히는 docs/design-system.md · docs/screens.md)
 
-- **불빛 색(`--lit`)은 '오늘 늦게까지 여는 가게(상인끼리 성립·행사 지역 동참)'에만** 쓴다. 메뉴, 버튼, 장식에는 쓰지 않는다.
+- **불빛 색(`--lit`)은 '오늘 늦게까지 여는 가게(상인끼리 성립·행사 지역 동참)'에만** 쓴다. 메뉴, 버튼, 장식에는 쓰지 않는다. 예외는 대문의 일반 사용자 문 하나뿐이다(2026-12-19 요청 "노랑으로 해봐" — 역할 문 넷 가운데 이 문만 불빛 색으로 채움, `Gate.tsx` `mainVars`).
 - **폴드폰까지 글자 넘침 0.** 검수 크기는 다음 네 가지다.
   - 접은 화면 344×882
   - 작은 폰 360×780

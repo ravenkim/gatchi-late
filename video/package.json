@@ -5,9 +5,11 @@
   "scripts": {
     "prep": "node scripts/prep.mjs",
     "music": "node scripts/music.mjs",
+    "music:short": "node scripts/music.mjs 118 music-short.wav",
     "studio": "remotion studio --no-open",
     "still": "remotion still Demo",
-    "render": "remotion render Demo out/gatchi-late-demo.mp4"
+    "render": "remotion render Demo out/gatchi-late-demo.mp4",
+    "render:short": "REMOTION_SHORT=1 remotion render Demo out/gatchi-late-demo-short.mp4"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.550",
