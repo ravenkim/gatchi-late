@@ -26,10 +26,12 @@
     "areas": "node scripts/build-areas.mjs",
     "regions": "node scripts/build-regions.mjs",
     "public-shops": "node scripts/build-public-shops.mjs",
-    "arch": "node scripts/build-arch.mjs"
+    "arch": "node scripts/build-arch.mjs",
+    "shots": "node scripts/build-shots.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@xyflow/react": "^12.12.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",

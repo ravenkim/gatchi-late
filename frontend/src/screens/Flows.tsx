@@ -1,211 +1,258 @@
-// 전체 화면 흐름 지도 — 대문의 [전체 화면 흐름 보러가기]로 여는 심사용 페이지 (#/flows, 2026-12-19)
-// 네 흐름(사장님 → 일반 사용자 → 서울시 공무원 → 기업)을 처음부터 끝까지 실제 화면 캡처로 잇고, 화면 사이 화살표에 '무엇을 누르면' 넘어가는지 적는다.
-// 캡처: 실서버를 일반 사용자는 폰(390×844), 나머지는 PC(1440×900)로 찍어 public/flow/에 줄여 넣었다(긴 화면은 아래를 자름).
-// 폰에서는 화면이 위에서 아래로, 768px부터는 왼쪽에서 오른쪽으로 이어진다(가로로 밀어 보기).
-import { ArrowDown, ArrowLeft, ArrowRight, Building2, CornerDownRight, ExternalLink, Landmark, Monitor, MoonStar, Smartphone, Store, type LucideIcon } from "lucide-react";
-import { Fragment } from "react";
+// 전체 화면 흐름 — 대문의 [전체 화면 흐름 보러가기]로 여는 심사용 페이지 (#/flows)
+// 2026-12-19에 화면 지도(React Flow)로 다시 짰다: 대문을 뺀 모든 화면을 역할마다 한 나무로 잇고, 캡처는 자르지 않은 전체 화면이다.
+// 왼쪽: 역할 목록(누르면 그 역할로) · 가운데: 밀고 당겨 보는 지도 · 화면을 누르면 설명·넘어오는 동작·주소가 나온다.
+// 화면 목록·누르는 동작은 flows/data.ts 한 곳, 자리 계산은 flows/graph.ts.
+import { Background, BackgroundVariant, BaseEdge, Controls, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, getBezierPath, useNodesState, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { ArrowLeft, Building2, CornerDownRight, ExternalLink, Landmark, Maximize, MoonStar, Presentation, Search, Store, X, type LucideIcon } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/theme";
+import "./flows/flows.css";
+import { BODY, HEAD, build, type Box, type Card, type Frame } from "./flows/graph";
 
-type Screen = { img: string; w: number; h: number; title: string; note: string };
-/** via: 앞 화면에서 이 화면으로 넘어가는 동작 */
-type Step = Screen & { via?: string };
-type Branch = { from: number; via: string; screen: Screen };
-type Flow = { key: string; who: string; icon: LucideIcon; phone: boolean; start: string; startVia: string; steps: Step[]; branches: Branch[]; next?: { label: string; to: string } };
+const GRAPH = build();
+const ICON: Record<string, LucideIcon> = { owner: Store, guest: MoonStar, city: Landmark, biz: Building2 };
+const shot = (img: string) => `/shots/${img}.jpg`;
+/** 역할 틀의 위쪽부터 가로에 맞춘 자리 — 긴 화면이 많아 전체를 맞추면 글씨가 안 보인다. 좁은 화면에서는 첫 화면 둘만 */
+const head = (b: Box): Box => (window.innerWidth < 768 ? { x: b.x, y: b.y, width: Math.min(b.width, 620), height: 1100 } : { ...b, height: Math.min(b.height, b.width * 0.5) });
 
-const FLOWS: Flow[] = [
-  {
-    key: "owner",
-    who: "가게 사장님",
-    icon: Store,
-    phone: false,
-    start: "#/owner",
-    startVia: "대문에서 [가게 사장님] 누르기",
-    steps: [
-      { img: "o-1-area", w: 1200, h: 750, title: "가게가 있는 동 고르기", note: "반디가 동만 물어요. 상호·주소는 묻지 않아요" },
-      { img: "o-2-hub", w: 1200, h: 2000, via: "[삼청동] 누르기", title: "우리 동네 한 장", note: "열린 동네 이벤트 · 행사 일정 · 야간 영업 추천 · 세금 혜택" },
-      { img: "o-3-apply", w: 1200, h: 818, via: "[주변 사장님들과 신청하기] 누르기", title: "이벤트 대표 신청", note: "이벤트 이름 → 신청 가게 리스트 → 기간·마감. 맨 위에 평소 하루 매출보다 몇 % 더" },
-      { img: "o-4-addshop", w: 1200, h: 750, via: "[가게 추가] 누르기", title: "가게 추가", note: "종류 · 대표 가게 · 가게명 · 주소 · 조리시간 · 혜택. 대표에서 걸어서 5분 안" },
-    ],
-    branches: [
-      { from: 0, via: "[성수2가1동] 누르기", screen: { img: "o-2b-hub-no", w: 1200, h: 2000, title: "추천하지 않는 동", note: "사람에 비해 밤 매출이 적지 않으면 '추천하지 않습니다'" } },
-      { from: 1, via: "이벤트 줄의 [참여하기] 누르기", screen: { img: "o-3b-join", w: 1200, h: 895, title: "우리 동네 이벤트 참여하기", note: "서울시 행사 지역 동참은 바로 켜지고, 사장님들이 연 이벤트는 대표가 정한 기간대로" } },
-    ],
-    next: { label: "대표 포함 4곳이 모이면 서울시 '신청 승인'으로 올라가요", to: "city" },
-  },
-  {
-    key: "guest",
-    who: "일반 사용자",
-    icon: MoonStar,
-    phone: true,
-    start: "#/tonight",
-    startVia: "대문에서 [일반 사용자] 누르기",
-    steps: [
-      { img: "g-1-home", w: 480, h: 1039, title: "집 묻기", note: "처음 한 번만. 막차를 집 방향으로 계산해요" },
-      { img: "g-2-where", w: 480, h: 1039, via: "[홍대입구] 고르기", title: "오늘 밤 어디로", note: "내 위치로 · 핫플 둘러보기" },
-      { img: "g-3-browse", w: 480, h: 1209, via: "[핫플 둘러보기] 누르기", title: "여는 상권", note: "오늘 늦게까지 여는 상권이 처음에 골라져 있어요" },
-      { img: "g-4-recs", w: 480, h: 1572, via: "[성수카페거리] 누르기", title: "지역 추천", note: "그 근처에서 오늘 밤 늦게 여는 상권" },
-      { img: "g-5-spot", w: 480, h: 2400, via: "상권 [성수역] 누르기", title: "상권 지도 · 막차", note: "집 가는 막차 · 출발 권장 · 마지막 주문, 3D 지도, 핫플 보기" },
-    ],
-    branches: [
-      { from: 2, via: "[오늘 저녁 행사] 누르기", screen: { img: "g-3b-events", w: 480, h: 2395, title: "오늘 저녁 행사", note: "누르면 자세히 — 근처 늦게 여는 상권으로" } },
-      { from: 2, via: "행사 펼쳐 [지도에서 행사장 보기]", screen: { img: "g-4b-venue", w: 480, h: 1910, title: "행사장 지도", note: "행사장을 크게, 근처 상권과 한 화면에" } },
-      { from: 2, via: "[야경 보기 좋은 곳] 누르기", screen: { img: "g-3c-night", w: 480, h: 1474, title: "야경 보기 좋은 곳", note: "근처 늦게 여는 상권으로 이어져요" } },
-    ],
-  },
-  {
-    key: "city",
-    who: "서울시 공무원",
-    icon: Landmark,
-    phone: false,
-    start: "#/twin",
-    startVia: "대문에서 [서울시 공무원] 누르기",
-    steps: [
-      { img: "c-1-twin", w: 1200, h: 750, title: "3D 관제 · 성수카페거리", note: "사장님 신청 가게 · 이벤트 묶음 구역 · 지금 켜진 상권" },
-      { img: "c-2-approve", w: 1200, h: 1378, via: "[신청 승인] 탭 누르기", title: "신청 승인", note: "4곳이 모인 신청을 [승인]하면 손님 화면에 켜져요" },
-      { img: "c-3-twin-lit", w: 1200, h: 750, via: "[승인] 뒤 3D 관제 '지금 켜진 상권'에서 [삼청동]", title: "3D 관제 · 삼청로", note: "켜진 묶음은 색 구역, 승인 대기는 회색 원" },
-      { img: "c-4-popup", w: 1200, h: 750, via: "[팝업 공고] 탭 누르기", title: "팝업 공고 현황", note: "공고 하나가 한 줄" },
-      { img: "c-5-post", w: 1200, h: 1516, via: "[공고 추가하기] 누르기", title: "공고 추가", note: "① 활성화된 상권 보기 → ② 고르기 → ③ 빈 점포에 기업 공모" },
-      { img: "c-6-detail", w: 1200, h: 1768, via: "공고를 낸 뒤 현황에서 그 줄 누르기", title: "공고 진행 상세", note: "기업이 보는 공고 + 진행 카드" },
-    ],
-    branches: [{ from: 0, via: "[상권 분석] 탭 누르기", screen: { img: "c-1b-analysis", w: 1200, h: 1415, title: "상권 분석", note: "유동인구 대비 매출이 적은 상권 · 지금 켜진 상권 기준 예상 성장" } }],
-    next: { label: "공고가 열리면 기업의 '열린 공고'에 올라가요", to: "biz" },
-  },
-  {
-    key: "biz",
-    who: "팝업을 여는 기업",
-    icon: Building2,
-    phone: false,
-    start: "#/biz",
-    startVia: "대문에서 [팝업을 여는 기업] 누르기",
-    steps: [
-      { img: "b-1-notices", w: 1200, h: 812, title: "열린 공고", note: "켜진 상권의 빈 점포 기간 공고" },
-      { img: "b-2-detail", w: 1200, h: 1768, via: "공고 누르기", title: "공고 상세 · 미리 신청", note: "위치 약도 · 부스 정보 · 입찰가 적고 [미리 신청하기]" },
-      { img: "b-3-mine", w: 1200, h: 750, via: "[미리 신청하기] 뒤 [내 입찰] 탭", title: "내 입찰", note: "낙찰권인지 보기" },
-    ],
-    branches: [],
-  },
-];
-
-const jump = (key: string) => document.getElementById(`flow-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-/** 화면 캡처 한 장 — 누르면 원본 크기 그림이 새 탭에서 열린다 */
-function Shot({ s, n, phone, small = false }: { s: Screen; n?: string; phone: boolean; small?: boolean }) {
+/** 화면 카드 — 캡처 전체가 위에서 아래로 다 보인다 */
+function ShotNode({ data: c, selected }: NodeProps<Node<Card>>) {
   return (
-    <figure className={cn("shrink-0", phone ? (small ? "w-[180px]" : "w-[220px]") : small ? "w-[300px]" : "w-[340px] lg:w-[380px]", "max-md:w-full max-md:max-w-[380px]")}>
-      <a
-        href={`/flow/${s.img}.webp`}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`${s.title} 화면 크게 보기 (새 탭)`}
-        className={cn("press block overflow-hidden rounded-2xl border border-border bg-card", phone ? "aspect-[390/700]" : "aspect-[16/10]")}
-      >
-        <img src={`/flow/${s.img}.webp`} width={s.w} height={s.h} loading="lazy" alt={`${s.title} 화면 캡처`} className="h-auto w-full" />
-      </a>
-      <figcaption className="mt-3">
-        <p className="wrap-text text-[15px] font-semibold">
-          {n && <span className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-secondary text-xs tabular-nums">{n}</span>}
-          {s.title}
-        </p>
-        <p className="mt-1 wrap-text text-sm leading-relaxed text-muted-foreground">{s.note}</p>
-      </figcaption>
-    </figure>
+    <div className={cn("flex size-full cursor-pointer flex-col overflow-hidden rounded-xl border-[1.5px] border-border bg-card", c.dashed && "border-dashed", selected && "border-foreground ring-4 ring-foreground/15")}>
+      <Handle id="l" type="target" position={Position.Left} style={{ top: 15 }} />
+      <Handle id="t" type="target" position={Position.Top} />
+      <div className="flex shrink-0 items-center gap-1.5 px-2 text-[11px] tabular-nums" style={{ height: HEAD }}>
+        <span className="rounded bg-foreground px-1.5 py-px font-extrabold text-background">{c.code}</span>
+        {c.tag && <span className="rounded bg-secondary px-1.5 py-px font-bold">{c.tag}</span>}
+        <span className="flex-1" />
+        <span className="rounded border border-border px-1.5 text-muted-foreground">{c.phone ? "폰" : "PC"}</span>
+      </div>
+      <div className="shrink-0 overflow-hidden border-y border-border bg-black" style={{ height: c.imgH }}>
+        <img src={shot(c.img)} alt={`${c.title} 화면 전체 캡처`} loading="lazy" draggable={false} className="block size-full" />
+      </div>
+      <div className="shrink-0 overflow-hidden px-2.5 py-2" style={{ height: BODY }}>
+        <p className="line-clamp-2 wrap-text text-sm leading-snug font-bold">{c.title}</p>
+        <p className="mt-1 line-clamp-2 wrap-text text-[11.5px] leading-snug text-muted-foreground">▸ {c.via}</p>
+        <p className="mt-1.5 line-clamp-3 wrap-text text-xs leading-normal">{c.note}</p>
+      </div>
+      <Handle id="r" type="source" position={Position.Right} style={{ top: 15 }} />
+      <Handle id="b" type="source" position={Position.Bottom} />
+    </div>
   );
 }
 
-/** 화면 사이 화살표 — 폰에서는 아래로, 넓은 화면에서는 오른쪽으로 */
-function Arrow({ via, phone }: { via: string; phone: boolean }) {
+/** 역할 하나의 틀 */
+function FrameNode({ data: f }: NodeProps<Node<Frame>>) {
+  const Icon = ICON[f.section] ?? Presentation;
   return (
-    <div className={cn("flex shrink-0 items-center gap-2 py-3 max-md:pl-6 md:w-44 md:flex-col md:px-2 md:justify-center md:gap-1.5 md:py-0 md:text-center", phone ? "md:h-[393px]" : "md:h-[213px] lg:h-[238px]")}>
-      <ArrowDown className="size-5 shrink-0 text-primary md:hidden" aria-hidden />
-      <ArrowRight className="hidden size-6 shrink-0 text-primary md:block" aria-hidden />
-      <p className="wrap-text text-[13px] leading-snug font-semibold">{via}</p>
+    <div className="size-full rounded-3xl border border-border bg-card/40">
+      <p className="flex items-center gap-2.5 px-5 pt-4 whitespace-nowrap">
+        <Icon className="size-5 shrink-0" aria-hidden />
+        <b className="text-xl">{f.label}</b>
+        <span className="text-[15px] font-semibold tabular-nums">{f.meta}</span>
+        <span className="text-sm text-muted-foreground">{f.note}</span>
+      </p>
     </div>
+  );
+}
+
+/** 역할을 건너가는 흐름 — 선은 카드 뒤로 지나가고, 설명 딱지는 출발 카드 바로 아래에 둔다. 딱지를 누르면 도착 화면으로 간다 */
+function CrossEdge({ id, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data }: EdgeProps<Edge<{ label: string; slot: number }>>) {
+  const flow = useReactFlow();
+  const [path] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  return (
+    <>
+      <BaseEdge id={id} path={path} style={style} />
+      <EdgeLabelRenderer>
+        <button
+          type="button"
+          className="nodrag nopan pointer-events-auto absolute inline-flex h-6 items-center gap-1 rounded-full border border-foreground/50 bg-background px-2.5 text-[11.5px] font-semibold whitespace-nowrap hover:bg-accent"
+          style={{ transform: `translate(-50%, 0) translate(${sourceX}px, ${sourceY + 5 + (data?.slot ?? 0) * 27}px)` }}
+          onClick={() => flow.fitView({ nodes: [{ id: target }], duration: 500, padding: 0.5, maxZoom: 1.2 })}
+        >
+          <CornerDownRight className="size-3 shrink-0" aria-hidden /> {data?.label}
+        </button>
+      </EdgeLabelRenderer>
+    </>
+  );
+}
+
+const nodeTypes = { shot: ShotNode, frame: FrameNode };
+const edgeTypes = { cross: CrossEdge };
+
+/** 누른 화면의 설명 — 넓은 화면에서는 오른쪽, 폰에서는 아래에서 올라온다 */
+function Detail({ c, onClose, onGo }: { c: Card; onClose: () => void; onGo: (id: string) => void }) {
+  const rows: [string, React.ReactNode][] = [
+    ["화면 설명", c.note],
+    ["넘어오는 동작", c.via],
+  ];
+  if (c.route) rows.push(["주소", <span className="break-all tabular-nums">{c.route}</span>]);
+  if (c.cut) rows.push(["참고", "목록이 아주 길어 캡처는 위쪽까지만 넣었어요"]);
+  const links = [...c.out.map((l) => ({ ...l, dir: "이어지는 화면" })), ...c.from.map((l) => ({ ...l, dir: "여기로 이어지는 화면" }))];
+  return (
+    <aside aria-label={`${c.title} 화면 설명`} className="absolute inset-x-0 bottom-0 z-20 flex max-h-[72%] flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:max-h-none md:w-[380px] md:rounded-2xl">
+      <header className="flex shrink-0 items-start gap-2 border-b border-border py-2 pr-2 pl-4">
+        <span className="mt-2.5 rounded bg-foreground px-1.5 py-px text-[11px] font-extrabold text-background tabular-nums">{c.code}</span>
+        <h2 className="min-w-0 flex-1 py-2 wrap-text text-base leading-snug font-bold">{c.title}</h2>
+        <button type="button" onClick={onClose} aria-label="화면 설명 닫기" className="press grid size-11 shrink-0 place-items-center rounded-full hover:bg-accent">
+          <X className="size-5" aria-hidden />
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <dl>
+          {rows.map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[5.5rem_1fr] gap-2 border-b border-border/60 py-2.5">
+              <dt className="wrap-text text-[13px] text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 wrap-text text-sm leading-relaxed">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {links.map((l) => (
+          <button key={l.dir + l.id} type="button" onClick={() => onGo(l.id)} className="press mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-border px-3 py-2 text-left hover:bg-accent">
+            <CornerDownRight className="size-4 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              <span className="block wrap-text text-xs text-muted-foreground">{l.dir} · {l.via}</span>
+              <span className="block wrap-text text-sm font-semibold">{l.title}</span>
+            </span>
+          </button>
+        ))}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {c.route && !c.route.includes("…") && (
+            <a href={c.route} target="_blank" rel="noreferrer" className="press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+              이 화면 열기 <ExternalLink className="size-4" aria-hidden />
+            </a>
+          )}
+          <a href={shot(c.img)} target="_blank" rel="noreferrer" className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold hover:bg-accent">
+            캡처 크게 보기 <ExternalLink className="size-4" aria-hidden />
+          </a>
+        </div>
+        <img src={shot(c.img)} alt={`${c.title} 화면 전체 캡처`} className="mt-3 block w-full rounded-lg border border-border" />
+      </div>
+    </aside>
+  );
+}
+
+function Board() {
+  const flow = useReactFlow();
+  const theme = useTheme();
+  const [nodes, , onNodesChange] = useNodesState(GRAPH.nodes);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+
+  const word = q.trim().toLowerCase();
+  const hit = useCallback(
+    (n: Node) => {
+      if (!word || n.type !== "shot") return true;
+      const c = n.data as Card;
+      return [c.code, c.title, c.note, c.via, c.route].some((v) => v?.toLowerCase().includes(word));
+    },
+    [word],
+  );
+  const shown = useMemo(() => nodes.map((n) => ({ ...n, className: hit(n) ? undefined : "dim" })), [nodes, hit]);
+  const found = word ? nodes.filter((n) => n.type === "shot" && hit(n)) : [];
+
+  const go = (key: string) => {
+    setFocus(key);
+    const s = GRAPH.sections.find((x) => x.key === key);
+    if (s) flow.fitBounds(head(s.box), { duration: 500, padding: 0.03 });
+  };
+  const toNode = (id: string) => {
+    setPicked(id);
+    flow.fitView({ nodes: [{ id }], duration: 500, padding: 0.5, maxZoom: 1.2 });
+  };
+  const card = picked ? (GRAPH.nodes.find((n) => n.id === picked)?.data as Card | undefined) : undefined;
+
+  const roles = GRAPH.sections.map((s) => {
+    const Icon = ICON[s.key] ?? Presentation;
+    return (
+      <li key={s.key} className="max-md:shrink-0">
+        <button
+          type="button"
+          onClick={() => go(s.key)}
+          aria-pressed={focus === s.key}
+          className={cn("press flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2 text-left hover:bg-accent", focus === s.key && "border-foreground")}
+        >
+          <Icon className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0">
+            <b className="block wrap-text text-sm">{s.name}</b>
+            <small className="block wrap-text text-xs text-muted-foreground tabular-nums max-md:hidden">{s.meta}</small>
+          </span>
+        </button>
+      </li>
+    );
+  });
+
+  return (
+    <main className="flows flex h-dvh flex-col">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-1.5 pr-16 pl-2 md:pl-4">
+        <a href="#/" className="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" aria-hidden /> 대문으로
+        </a>
+        <h1 className="wrap-text text-lg font-extrabold tracking-tight md:text-xl">전체 화면 흐름</h1>
+        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-semibold tabular-nums max-md:hidden">화면 {GRAPH.count}개</span>
+        <span className="flex-1 max-md:hidden" />
+        <label className="relative flex min-w-0 items-center max-md:order-last max-md:min-w-40 max-md:flex-1">
+          <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && found.length) flow.fitView({ nodes: found.map((n) => ({ id: n.id })), duration: 500, padding: 0.2, maxZoom: 1.2 });
+            }}
+            placeholder="화면 찾기"
+            aria-label="화면 찾기 — 제목 · 설명 · 주소"
+            className="h-11 w-full rounded-full border border-border bg-card pr-4 pl-9 text-sm md:w-60"
+          />
+        </label>
+        {word && <span className="text-[13px] text-muted-foreground tabular-nums" role="status">{found.length}개</span>}
+        <button type="button" onClick={() => flow.fitView({ duration: 500, padding: 0.05 })} className="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:bg-accent max-md:order-last">
+          <Maximize className="size-4" aria-hidden /> 전체 보기
+        </button>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <nav aria-label="역할별 흐름" className="shrink-0 border-border max-md:border-b md:w-64 md:overflow-y-auto md:border-r md:p-3">
+          <p className="mb-3 wrap-text text-[13px] leading-relaxed text-muted-foreground max-md:hidden">
+            역할마다 실제 화면을 누르는 순서대로 이었어요. 화면을 누르면 설명과 주소가 나오고, 굵은 점선은 한 역할에서 한 일이 다른 역할의 화면에 나타나는 흐름이에요.
+          </p>
+          <ul className="no-scrollbar flex gap-2 max-md:overflow-x-auto max-md:px-2 max-md:py-2 md:flex-col">{roles}</ul>
+          <p className="mt-3 wrap-text text-xs leading-relaxed text-muted-foreground max-md:hidden">캡처는 실서버를 직접 찍은 전체 화면이에요. 가게·신청은 예시예요. 점선 카드는 탭 줄에 없는 화면이에요.</p>
+        </nav>
+
+        <div className="relative min-h-0 min-w-0 flex-1">
+          <ReactFlow
+            nodes={shown}
+            edges={GRAPH.edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={onNodesChange}
+            onSelectionChange={({ nodes: sel }) => setPicked(sel.find((n) => n.type === "shot")?.id ?? null)}
+            onInit={(inst) => inst.fitBounds(head(GRAPH.sections[0].box), { padding: 0.03 })}
+            colorMode={theme.light ? "light" : "dark"}
+            minZoom={0.03}
+            maxZoom={2.5}
+            nodesConnectable={false}
+            onlyRenderVisibleElements
+            aria-label="전체 화면 흐름 지도"
+          >
+            <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} color="var(--border)" />
+            <Controls showInteractive={false} />
+            <MiniMap pannable zoomable className="max-md:hidden" nodeColor={(n) => (n.type === "shot" ? "var(--muted-foreground)" : "transparent")} />
+          </ReactFlow>
+          {card && <Detail c={card} onClose={() => setPicked(null)} onGo={toNode} />}
+        </div>
+      </div>
+    </main>
   );
 }
 
 export function Flows() {
   return (
-    <main className="mx-auto w-full max-w-[1600px] px-4 pt-6 pb-16 md:px-8 md:pt-10">
-      <a href="#/" className="press inline-flex min-h-11 items-center gap-1.5 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> 대문으로
-      </a>
-      <h1 className="mt-4 wrap-text text-3xl font-extrabold tracking-tight md:text-5xl">전체 화면 흐름</h1>
-      <p className="mt-3 max-w-3xl wrap-text leading-relaxed text-muted-foreground">
-        네 주체가 실제로 거치는 화면을 처음부터 끝까지 이었어요. 화살표 위 글씨가 다음 화면으로 넘어가는 동작이고, 화면을 누르면 크게 볼 수 있어요. 순서는 상인 → 시민 → 서울시 → 기업이에요.
-      </p>
-      <nav aria-label="흐름 바로가기" className="mt-6 flex flex-wrap gap-2">
-        {FLOWS.map((f) => (
-          <button key={f.key} type="button" onClick={() => jump(f.key)} className="press inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:bg-accent">
-            <f.icon className="size-4 shrink-0" aria-hidden /> {f.who}
-          </button>
-        ))}
-      </nav>
-
-      {FLOWS.map((f, i) => (
-        <section key={f.key} id={`flow-${f.key}`} aria-labelledby={`h-flow-${f.key}`} className="mt-14 scroll-mt-6 border-t border-border pt-10 md:mt-16">
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0">
-              <h2 id={`h-flow-${f.key}`} className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-secondary">
-                  <f.icon className="size-6" aria-hidden />
-                </span>
-                <span className="wrap-text">
-                  {i + 1}. {f.who}
-                </span>
-              </h2>
-              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-semibold text-foreground">
-                  {f.phone ? <Smartphone className="size-3.5" aria-hidden /> : <Monitor className="size-3.5" aria-hidden />} {f.phone ? "모바일 화면" : "PC 화면"}
-                </span>
-                <span className="wrap-text">시작 · {f.startVia}</span>
-              </p>
-            </div>
-            <a href={f.start} className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold hover:bg-accent">
-              직접 해 보기 <ExternalLink className="size-4" aria-hidden />
-            </a>
-          </div>
-
-          {/* 큰 흐름 — 한 줄 */}
-          <div className="-mx-4 mt-8 overflow-x-auto px-4 pb-4 md:-mx-8 md:px-8">
-            <ol className="flex flex-col md:w-max md:flex-row md:items-start">
-              {f.steps.map((s, k) => (
-                <Fragment key={s.img}>
-                  {s.via && <Arrow via={s.via} phone={f.phone} />}
-                  <li className="list-none">
-                    <Shot s={s} n={String(k + 1)} phone={f.phone} />
-                  </li>
-                </Fragment>
-              ))}
-            </ol>
-          </div>
-
-          {/* 갈래 — 큰 흐름의 몇 번 화면에서 다른 것을 누르면 */}
-          {f.branches.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-base font-semibold">다른 갈래</h3>
-              <ul className="mt-4 grid gap-8 sm:grid-cols-2 xl:grid-cols-3">
-                {f.branches.map((b) => (
-                  <li key={b.screen.img} className="list-none">
-                    <p className="mb-3 flex items-start gap-1.5 wrap-text text-[13px] leading-snug font-semibold">
-                      <CornerDownRight className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                      <span>
-                        {b.from + 1}번 화면에서 {b.via}
-                      </span>
-                    </p>
-                    <Shot s={b.screen} phone={f.phone} small />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {f.next && (
-            <button type="button" onClick={() => jump(f.next!.to)} className="press mt-8 inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-4 text-left text-sm font-semibold hover:bg-accent">
-              <span className="wrap-text">{f.next.label}</span> <ArrowDown className="size-4 shrink-0" aria-hidden />
-            </button>
-          )}
-        </section>
-      ))}
-    </main>
+    <ReactFlowProvider>
+      <Board />
+    </ReactFlowProvider>
   );
 }

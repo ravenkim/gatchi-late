@@ -1,8 +1,9 @@
-// 전체 화면 흐름 — 대문을 뺀 모든 화면을 역할마다 한 나무로 잇는다(2026-12-19 요청).
+// 전체 화면 흐름(#/flows) — 대문을 뺀 모든 화면을 역할마다 한 나무로 잇는다(2026-12-19 요청).
 // 첫 자식이 오른쪽으로 이어지는 본 흐름이고, 그다음 자식들은 그 아래로 갈라지는 곁가지다.
-// via는 앞 화면에서 이 화면으로 넘어오는 동작(누르는 것)이다. 탭 화면의 이름·설명은 앱의 nav.ts에서 읽는다(`tabs.ts`).
-// 화면 문구·동작은 `frontend/src/screens/Flows.tsx`의 `FLOWS`와 같은 캡처를 기준으로 적었다. 그쪽을 고치면 여기도 고친다.
-import { navTab } from "./tabs";
+// via는 앞 화면에서 이 화면으로 넘어오는 동작(누르는 것)이다. 탭 화면의 이름·설명·주소는 메뉴(app/nav.ts)에서 읽는다.
+// 캡처는 `public/shots/<img>.jpg` — 실서버를 찍은 전체 화면(자르지 않음, 크기는 shots.json). 화면을 크게 바꾸면 다시 찍는다.
+// React나 아이콘을 여기에 들이지 않는다(순수 데이터).
+import { ROLES } from "../../app/nav";
 
 export type Screen = {
   id: string;
@@ -17,12 +18,14 @@ export type Screen = {
   next?: Screen[];
 };
 
+/** color: 영상 계획판(video/)에서만 쓰는 구분색 — 앱 화면에는 쓰지 않는다(불빛 색과 헷갈리지 않게) */
 export type RoleFlow = { key: string; who: string; color: string; note: string; roots: Screen[] };
 
-/** 탭 화면 — 이름·설명·주소는 nav.ts에서 */
+/** 탭 화면 — 이름·설명·주소는 nav.ts에서. tabId가 없는 기본 탭은 경로(`/seoul`)로 찾는다 */
 function tab(id: string, role: string, tabId: string, img: string, via?: string, next?: Screen[]): Screen {
-  const t = navTab(role, tabId);
-  return { id, img, title: t.label, note: t.hint, via: via ?? `[${t.label}] 탭 누르기`, route: t.route, tab: t.hidden ? "hidden" : "tab", next };
+  const t = ROLES.find((r) => r.key === role)?.tabs.find((x) => (x.id ?? x.path) === tabId);
+  if (!t) throw new Error(`nav.ts에 없는 탭: ${role} ${tabId}`);
+  return { id, img, title: t.label, note: t.hint, via: via ?? `[${t.label}] 탭 누르기`, route: `#${t.path}${t.id ? `?tab=${t.id}` : ""}`, tab: t.hidden ? "hidden" : "tab", next };
 }
 
 export const ROLE_FLOWS: RoleFlow[] = [
@@ -112,15 +115,6 @@ export const ROLE_FLOWS: RoleFlow[] = [
       ],
     }],
   },
-  {
-    key: "etc", who: "발표용 화면", color: "#9ca3af", note: "역할 사이트 밖에서 주소로 여는 화면",
-    roots: [
-      {
-        id: "E1", img: "stage", title: "발표 무대", note: "QR · 방 코드 · 참여 수 · 켜진 가게 수. 심사위원 약속이 지도에 올라와요", via: "주소 #/stage", route: "#/stage",
-        next: [{ id: "E2", img: "join", title: "함께하기", note: "QR을 찍으면 방에 들어가고, 방 코드가 없으면 코드를 적거나 방 없이 체험", via: "QR 찍기 · 주소 #/join", route: "#/join" }],
-      },
-    ],
-  },
 ];
 
 /** 역할을 건너가는 흐름 — 누르는 동작이 아니라 한쪽에서 한 일이 다른 쪽 화면에 나타나는 것 */
@@ -132,5 +126,4 @@ export const CROSS: Cross[] = [
   { from: "C3", to: "C7", via: "[승인]하면 3D 관제에 켜짐" },
   { from: "C5", to: "B1", via: "공고를 내면 기업의 열린 공고에 올라감" },
   { from: "B2", to: "B3", via: "[미리 신청하기] 뒤 내 입찰에 보임" },
-  { from: "E2", to: "O3", via: "[방 없이 사장님 체험하기] · 방에 들어가면 신청 화면" },
 ];

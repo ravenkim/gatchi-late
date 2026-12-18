@@ -7,7 +7,6 @@ import { Shell } from "./app/Shell";
 import { Biz } from "./screens/Biz";
 import { Gate } from "./screens/Gate";
 import { Join } from "./screens/Join";
-import { Flows } from "./screens/Flows";
 import { Merchant } from "./screens/Merchant";
 import { Seoul } from "./screens/Seoul";
 import { SeoulPopup } from "./screens/SeoulPopup";
@@ -19,6 +18,8 @@ import { enterRoom, href, parseHash } from "./sync";
 
 // 3D(three.js)는 처음 열 때만 받는다
 const Twin = lazy(() => import("./screens/Twin").then((m) => ({ default: m.Twin })));
+// 전체 화면 흐름 지도(React Flow)도 열 때만 받는다
+const Flows = lazy(() => import("./screens/Flows").then((m) => ({ default: m.Flows })));
 
 // 주소: #/경로?room=K7QX — room이 있으면 공유 방 모드 (docs/design.md §4.4), 화면 목록은 docs/product-plan.md §4
 const TITLES: Record<string, string> = {
@@ -83,7 +84,11 @@ function App() {
     : path === "/seoul" ? (tabOf(path, tab) === "popup" ? <SeoulPopup notice={route.notice} /> : tabOf(path, tab) === "post" ? <SeoulPopupAdd /> : tabOf(path, tab) === "approve" ? <SeoulApprove /> : <Seoul />)
     : path === "/biz" ? <Biz tab={tabOf(path, tab)} notice={route.notice} />
     : path === "/join" ? <Join />
-    : path === "/flows" ? <Flows />
+    : path === "/flows" ? (
+      <Suspense fallback={<Loading />}>
+        <Flows />
+      </Suspense>
+    )
     : path === "/twin" ? (
       <Suspense fallback={<Loading />}>
         <Twin area={route.area} spot={route.spot} tab={tabOf(path, tab)} />
@@ -92,7 +97,7 @@ function App() {
     : <Gate room={room} />;
 
   return (
-    <Shell path={path} tab={tab} room={room} bare={path === "/twin" && tabOf(path, tab) !== "add"}>
+    <Shell path={path} tab={tab} room={room} bare={(path === "/twin" && tabOf(path, tab) !== "add") || path === "/flows"}>
       {page}
     </Shell>
   );

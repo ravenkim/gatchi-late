@@ -1,10 +1,9 @@
-// 데모 영상(Remotion) 장면 계획 — 계획판(`plan/`)과 나중의 Remotion 컴포지션이 같이 읽는 한 곳.
-// React를 쓰지 않는 순수 데이터다. 장면을 더하거나 초를 바꾸면 계획판과 영상 길이가 같이 바뀐다.
+// 데모 영상(Remotion) 장면 계획 — 장면 순서 · 초 · 자막 · 움직임을 적어 둔 순수 데이터다. 영상을 만들 때 Remotion 컴포지션이 읽는다.
 // 순서는 발표·시연과 같다: 상인 → (서울시 승인으로 켜짐) → 시민 → 서울시 → 기업.
-// 화면 캡처는 `public/shots/<img>.jpg` — 자르지 않은 전체 화면이다(PC 너비 1600 · 폰 780, 크기는 `shots.json`).
-//   레포 루트 `screenshots/<날짜>/`의 원본에서 `npm run shots`로 만든다.
-// 숫자(62% · 9% · 153곳 · 721억 · 49억 · 1,206명)는 발표 슬라이드 2·3장과 같은 값이다(`docs/demo-script.md`).
-//   영상을 만들 때는 `frontend/src/lib/model.ts`의 `economy`에서 읽어 슬라이드와 어긋나지 않게 한다.
+// 화면 캡처는 앱의 전체 화면 흐름(#/flows)과 같은 `frontend/public/shots/<img>.jpg`다(자르지 않은 전체 화면, 크기는 `frontend/src/screens/flows/shots.json`).
+// 숫자(62% · 9% · 153곳 · 721억 · 49억 · 1,206명)는 대문의 문제·경제 효과와 같은 값이다(`docs/demo-script.md`).
+//   영상을 만들 때는 `frontend/src/lib/model.ts`의 `economy`에서 읽어 화면과 어긋나지 않게 한다.
+// 장면을 한눈에 보던 계획판(5180)은 2026-12-19에 뺐다 — 화면 흐름은 앱의 #/flows에서 본다.
 
 export const FPS = 30;
 export const WIDTH = 1920;

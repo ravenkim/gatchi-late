@@ -1,7 +1,7 @@
-// 전체 화면 캡처 원본(레포 루트 screenshots/<날짜>/*.png, git에 없음) → video/public/shots/*.jpg + shots.json(크기)
+// 전체 화면 흐름(#/flows)의 화면 캡처 — 원본(레포 루트 screenshots/<날짜>/*.png, git에 없음) → public/shots/*.jpg + src/screens/flows/shots.json(크기)
 // 화면을 자르지 않고 처음부터 끝까지 넣는다. PC는 너비 1600, 폰은 780 그대로.
 // 이 기기 ffmpeg에 webp 인코더가 없어 JPEG로 만든다. 목록이 아주 긴 축제·야경 탭(4만 px 이상)만 위 12000px에서 끊는다(cut).
-//   node scripts/shots.mjs [screenshots/2026-12-19]
+//   npm run shots  (= node scripts/build-shots.mjs [screenshots/2026-12-19], ffmpeg · ffprobe 필요)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +13,6 @@ const OUT = path.resolve(here, "../public/shots");
 const CUT = 12000;
 
 const MAP = {
-  "stage": "02-발표무대", "join": "43-함께하기-join",
   "g-1-home": "10-사용자-처음-집묻기", "g-2-where": "11-사용자-지역고르기", "g-3-browse": "12a-사용자-핫플둘러보기-여는상권",
   "g-3b-events": "12-사용자-지역-행사목록", "g-3c-night": "13-사용자-지역-야경목록", "g-4-recs": "15-사용자-추천-성수",
   "g-4a-recs-samcheong": "14-사용자-추천-삼청동", "g-5-spot": "16-사용자-상권지도", "g-4b-venue": "17-사용자-행사장지도",
@@ -44,4 +43,4 @@ for (const [name, src] of Object.entries(MAP)) {
   sizes[name] = { w: ow, h: oh, phone, ...(cut ? { cut: true } : {}) };
   console.log(name, ow, oh, cut ? "(cut)" : "");
 }
-fs.writeFileSync(path.resolve(here, "../shots.json"), JSON.stringify(sizes, null, 1) + "\n");
+fs.writeFileSync(path.resolve(here, "../src/screens/flows/shots.json"), JSON.stringify(sizes, null, 1) + "\n");

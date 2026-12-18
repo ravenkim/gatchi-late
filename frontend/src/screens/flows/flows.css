@@ -1,0 +1,20 @@
+/* 전체 화면 흐름(#/flows)의 React Flow 판 — 색은 앱 토큰을 그대로 쓴다. 불빛 색(--lit)은 쓰지 않는다 */
+.flows .react-flow {
+  --xy-background-color: var(--background);
+  --xy-minimap-background-color: var(--card);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--background) 70%, transparent);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--accent);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: transparent;
+}
+.flows .react-flow__handle { width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; background: transparent; pointer-events: none; }
+.flows .react-flow__node.dim { opacity: 0.18; }
+.flows .react-flow__node:focus-visible { outline: 2px solid var(--foreground); outline-offset: 4px; border-radius: 12px; }
+/* 누를 수 있는 것은 44px 이상 */
+.flows .react-flow__controls { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: none; }
+.flows .react-flow__controls-button { width: 44px; height: 44px; }
+.flows .react-flow__controls-button svg { max-width: 16px; max-height: 16px; }
+.flows .react-flow__minimap { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }

@@ -27,7 +27,7 @@
 | 상권별 업종 매출 (삼청동 밖 사장님 손익) · 시간대·요일·연령대 사람과 매출 (사장님 첫 페이지 그림) | `npm run regions` → `src/data/regions.json` · `src/data/region-flow.json` (`data/raw/`의 상권분석서비스 원자료에서, 키 없음) |
 | 대문 구성도 그림 2장 (지금 · 실증부터) | `CHROME_PATH=<chrome> npm run arch` → `public/arch/` (가로 + 폰용 세로, 코드로 그림). 세로 그림 높이가 바뀌면 `Gate.tsx` `ARCH_IMG`의 `h`도 고친다 |
 | 오프라인 시연 | `npm run preview:offline` (메모리 저장소, 같은 와이파이 기기 접속) |
-| 화면 흐름도 · 데모 영상 계획판 (`video/`에서, 앱과 따로) | `npm install` 뒤 `npm run plan` → http://localhost:5180 — React Flow(`@xyflow/react`)로 전체 화면 캡처를 노드로 잇는다. 위: **전체 화면 흐름**(대문 제외 — 역할 넷 + 발표용 화면 37개를 누르는 동작으로 이은 나무, 탭 화면 포함, 역할을 건너가는 흐름은 흰 점선 · `video/flows.ts`, 탭 이름·설명은 앱의 `nav.ts`에서 읽음). 아래: **영상 장면** 23개(1분 45초) + 예비 컷(`video/scenes.ts` — 장면·초·자막·움직임, 나중에 Remotion 컴포지션도 이 파일을 읽는다). 앱 화면·탭·누르는 동작을 바꾸면 `flows.ts`도 고친다(`screens/Flows.tsx` `FLOWS`와 같은 내용). 캡처를 다시 찍으면 `npm run shots` (`screenshots/<날짜>/` 원본 → `video/public/shots/*.jpg` · `shots.json`, ffmpeg 필요) |
+| 전체 화면 흐름 캡처 (`#/flows`) | `npm run shots` → `public/shots/*.jpg` · `src/screens/flows/shots.json` (레포 루트 `screenshots/<날짜>/` 원본을 자르지 않고 JPEG로, ffmpeg 필요) |
 
 ## 꼭 지킬 것
 
@@ -63,7 +63,7 @@
   - 숫자·그림이 있는 장에는 `src`로 출처 한 줄을 둔다.
   - 고친 뒤에는 1920×1080에서 잘림이 없는지 보고 PDF를 다시 뽑는다.
   - **첫 장은 제출 페이지 썸네일로 뜬다.** 가로 300px 안팎으로 줄여도 서비스 이름과 한 줄 가치 제안이 읽히게 만들고, 작은 글씨는 뺀다.
-- **전체 화면 흐름** (`#/flows`, 대문 [전체 화면 흐름 보러가기], 2026-12-19): 네 흐름을 실서버 캡처(`frontend/public/flow/*.webp`)로 잇는다. 흐름에 들어간 화면을 크게 바꾸면 다시 찍어 넣는다(일반 사용자는 폰 390×844, 나머지 PC 1440×900). 화면 목록·화살표 문구는 `screens/Flows.tsx` `FLOWS` 한 곳.
+- **전체 화면 흐름** (`#/flows`, 대문 [전체 화면 흐름 보러가기]): 2026-12-19 새벽에 화면 지도(React Flow, `@xyflow/react`)로 다시 짰다 — 대문을 뺀 화면 35개를 역할마다 한 나무(사장님 · 일반 사용자 · 서울시 · 기업)로 잇고, 탭 화면도 그 안에 넣고, 한 역할에서 한 일이 다른 역할 화면에 나타나는 흐름 5개는 굵은 점선 + 출발 카드 아래 딱지로 잇는다. 카드의 캡처는 자르지 않은 전체 화면이다(`frontend/public/shots/*.jpg`, 실서버 — 폰 390×844 · PC 1440×900으로 찍은 전체 화면). 화면 목록·누르는 동작은 `screens/flows/data.ts` 한 곳(탭 이름·설명·주소는 `nav.ts`에서 읽음), 자리 계산은 `screens/flows/graph.ts`. 화면·탭·누르는 동작을 바꾸면 `data.ts`를 고치고, 화면을 크게 바꾸면 다시 찍어 `npm run shots`. 역할 색은 쓰지 않는다(아이콘 + 중립색 — 불빛 색과 헷갈리지 않게). 이 페이지는 열 때만 받는다(`main.tsx` lazy). 데모 영상 장면 계획(23장면 · 1분 45초, Remotion용 데이터)은 `video/scenes.ts`에 있다.
 - **손익 숫자**
   - 계산은 [frontend/src/lib/model.ts](frontend/src/lib/model.ts)에 있다. 앱 화면과 슬라이드 3장(경제 효과) · 13장(구성·예산)이 같은 함수를 쓴다. 서울시 상권 분석 맨 위 '지금 켜진 상권 기준 예상 성장'(`lib/growth.ts`, 2026-12-19)도 같은 `extension` · `economy`를 켜진 가게마다 쓴다.
   - 가정(원가율, 전기·가스, '같이 열면 쓰는 비율')은 화면과 슬라이드에 "(가정)" 꼬리표를 달지 않는다(2026-12-18 요청). 대신 무엇이 정한 값인지는 계산 근거 탭·근거 줄·FAQ의 **문장**으로 밝힌다(예: "실증에서 확인할 값", "외식 평균으로 잡음"). 문서(`docs/`)에는 "(가정)"을 그대로 적는다.
