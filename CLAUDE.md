@@ -27,6 +27,7 @@
 | 상권별 업종 매출 (삼청동 밖 사장님 손익) · 시간대·요일·연령대 사람과 매출 (사장님 첫 페이지 그림) | `npm run regions` → `src/data/regions.json` · `src/data/region-flow.json` (`data/raw/`의 상권분석서비스 원자료에서, 키 없음) |
 | 대문 구성도 그림 2장 (지금 · 실증부터) | `CHROME_PATH=<chrome> npm run arch` → `public/arch/` (가로 + 폰용 세로, 코드로 그림). 세로 그림 높이가 바뀌면 `Gate.tsx` `ARCH_IMG`의 `h`도 고친다 |
 | 오프라인 시연 | `npm run preview:offline` (메모리 저장소, 같은 와이파이 기기 접속) |
+| 화면 흐름도 · 데모 영상 계획판 (`video/`에서, 앱과 따로) | `npm install` 뒤 `npm run plan` → http://localhost:5180 — React Flow(`@xyflow/react`)로 전체 화면 캡처를 노드로 잇는다. 위: **전체 화면 흐름**(대문 제외 — 역할 넷 + 발표용 화면 37개를 누르는 동작으로 이은 나무, 탭 화면 포함, 역할을 건너가는 흐름은 흰 점선 · `video/flows.ts`, 탭 이름·설명은 앱의 `nav.ts`에서 읽음). 아래: **영상 장면** 23개(1분 45초) + 예비 컷(`video/scenes.ts` — 장면·초·자막·움직임, 나중에 Remotion 컴포지션도 이 파일을 읽는다). 앱 화면·탭·누르는 동작을 바꾸면 `flows.ts`도 고친다(`screens/Flows.tsx` `FLOWS`와 같은 내용). 캡처를 다시 찍으면 `npm run shots` (`screenshots/<날짜>/` 원본 → `video/public/shots/*.jpg` · `shots.json`, ffmpeg 필요) |
 
 ## 꼭 지킬 것
 

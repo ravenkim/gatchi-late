@@ -1,0 +1,189 @@
+{
+ "stage": {
+  "w": 1600,
+  "h": 1066,
+  "phone": false
+ },
+ "join": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ },
+ "g-1-home": {
+  "w": 780,
+  "h": 1688,
+  "phone": true
+ },
+ "g-2-where": {
+  "w": 780,
+  "h": 1688,
+  "phone": true
+ },
+ "g-3-browse": {
+  "w": 780,
+  "h": 1964,
+  "phone": true
+ },
+ "g-3b-events": {
+  "w": 780,
+  "h": 3892,
+  "phone": true
+ },
+ "g-3c-night": {
+  "w": 780,
+  "h": 2396,
+  "phone": true
+ },
+ "g-4-recs": {
+  "w": 780,
+  "h": 2554,
+  "phone": true
+ },
+ "g-4a-recs-samcheong": {
+  "w": 780,
+  "h": 5062,
+  "phone": true
+ },
+ "g-5-spot": {
+  "w": 780,
+  "h": 6272,
+  "phone": true
+ },
+ "g-4b-venue": {
+  "w": 780,
+  "h": 3104,
+  "phone": true
+ },
+ "g-t-train": {
+  "w": 780,
+  "h": 3040,
+  "phone": true
+ },
+ "g-t-hot": {
+  "w": 780,
+  "h": 6210,
+  "phone": true
+ },
+ "g-t-fest": {
+  "w": 780,
+  "h": 12000,
+  "phone": true,
+  "cut": true
+ },
+ "g-t-night": {
+  "w": 780,
+  "h": 12000,
+  "phone": true,
+  "cut": true
+ },
+ "o-1-area": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ },
+ "o-2-hub": {
+  "w": 1600,
+  "h": 4244,
+  "phone": false
+ },
+ "o-2b-hub-no": {
+  "w": 1600,
+  "h": 4038,
+  "phone": false
+ },
+ "o-3-apply": {
+  "w": 1600,
+  "h": 1090,
+  "phone": false
+ },
+ "o-4-addshop": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ },
+ "o-3b-join": {
+  "w": 1600,
+  "h": 1194,
+  "phone": false
+ },
+ "o-t-near": {
+  "w": 1600,
+  "h": 1592,
+  "phone": false
+ },
+ "o-t-alley": {
+  "w": 1600,
+  "h": 1292,
+  "phone": false
+ },
+ "o-t-why": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ },
+ "o-t-shop": {
+  "w": 1600,
+  "h": 1192,
+  "phone": false
+ },
+ "o-3m-apply-phone": {
+  "w": 780,
+  "h": 2578,
+  "phone": true
+ },
+ "c-1-twin": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ },
+ "c-3-twin-lit": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ },
+ "c-1b-analysis": {
+  "w": 1600,
+  "h": 1886,
+  "phone": false
+ },
+ "c-2-approve": {
+  "w": 1600,
+  "h": 1838,
+  "phone": false
+ },
+ "c-4-popup": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ },
+ "c-6-detail": {
+  "w": 1600,
+  "h": 2358,
+  "phone": false
+ },
+ "c-5-post": {
+  "w": 1600,
+  "h": 2022,
+  "phone": false
+ },
+ "c-t-add": {
+  "w": 1600,
+  "h": 1916,
+  "phone": false
+ },
+ "b-1-notices": {
+  "w": 1600,
+  "h": 1082,
+  "phone": false
+ },
+ "b-2-detail": {
+  "w": 1600,
+  "h": 2358,
+  "phone": false
+ },
+ "b-3-mine": {
+  "w": 1600,
+  "h": 1000,
+  "phone": false
+ }
+}
