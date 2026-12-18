@@ -282,16 +282,11 @@ function Scatter({ rows, open, selected, onSelect, W, H }: { rows: Row[]; open: 
           <title>{`${r.name} · 사람 ${pct(r.popRet)} · 매출 ${pct(r.salesRet)}${open.has(r.cd) ? ` · 같이 늦게 ${open.get(r.cd)}곳` : ""}`}</title>
         </circle>
       ))}
-      {order.filter((r) => open.has(r.cd) && r.cd !== selected).map((r) => (
-        <text key={`o-${r.cd}`} x={x(r.popRet) + 11} y={y(r.salesRet)} dominantBaseline="middle" style={{ fill: "var(--lit)", fontWeight: 700, paintOrder: "stroke", stroke: "var(--card)", strokeWidth: 5, strokeLinejoin: "round" }}>
-          {short(r.name)} · 같이 늦게
-        </text>
-      ))}
       {sel && (
         <g>
           <circle cx={x(sel.popRet)} cy={y(sel.salesRet)} r={9} fill="none" stroke="var(--foreground)" strokeWidth={1.5} />
           <text x={x(sel.popRet) + 14} y={y(sel.salesRet)} dominantBaseline="middle" style={{ fill: "var(--foreground)", fontWeight: 600, paintOrder: "stroke", stroke: "var(--card)", strokeWidth: 5, strokeLinejoin: "round" }}>
-            {short(sel.name)}{open.has(sel.cd) ? " · 같이 늦게" : ""}
+            {short(sel.name)}
           </text>
         </g>
       )}
