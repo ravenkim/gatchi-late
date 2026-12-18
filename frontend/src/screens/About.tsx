@@ -1,6 +1,6 @@
 // 서비스 소개 — 발표 슬라이드 (#/about?s=N). 2026-12-19 새벽에 고친 대문(Gate.tsx)만 기준으로 새로 짰다(옛 슬라이드는 참고하지 않음).
-// 26장 · 7분: 표지 → 마스코트 → 문제 → 경제 효과 → HOW?(혼자 한 장) → 해결 → WHY?(혼자 한 장) → 사장님이 확인하는 정보(8~11장, 사진 하나씩) → 흐름 → 팝업 → "그럼 사용자는 어떻게 찾아오게 될까요?"(혼자 한 장) → 일반 사용자가 받는 정보(제목 없이 네 칸) → "정보는?"(혼자 한 장) → 서울시 화면을 한 장에 하나씩(3D 관제 → 상권 분석 → 팝업 공고) → 화면 흐름(기업. 사장님 화면 장은 8~11장이 있어서 뺐다)
-//   → 단계 → 골목에서 상권으로 → 구성·예산 → 출처 → 마무리(코드 저장소 QR)
+// 26장 · 7분: 표지 → 마스코트 → 문제 → 경제 효과 → HOW?(혼자 한 장) → 해결 → WHY?(혼자 한 장) → 사장님이 확인하는 정보(8~11장, 사진 하나씩) → 흐름 → 팝업 → "그럼 사용자는 어떻게 찾아오게 될까요?"(혼자 한 장) → 일반 사용자가 받는 정보(제목 없이 네 칸) → "WHERE?"(혼자 한 장) → 서울시 화면을 한 장에 하나씩(3D 관제 → 상권 분석 → 팝업 공고) → 화면 흐름(기업. 사장님 화면 장은 8~11장이 있어서 뺐다)
+//   → 단계 → 구성 → 골목에서 상권으로 → 출처 → 마무리(코드 저장소 QR)
 // 무대는 1920×1080 고정이고 창 크기에 맞춰 통째로 줄인다. 글자는 한 줄씩(제목만 <br />), 상자·번호 동그라미·작은 머리말 없이 여백과 가는 줄로 나눈다.
 // 대문과 같은 표·숫자는 Gate.tsx가 내보내는 것을 그대로 읽고, 화면 흐름은 flows/data.ts(화면 목록)에서 읽는다.
 // 장 아래 왼쪽의 출처 줄·안내 줄은 두지 않는다(2026-12-19 요청 "하단 좌측 아래 한 줄 없어도 될 것 같아") — 출처는 25장에 모으고, 쪽 번호만 오른쪽 아래에 둔다.
@@ -318,11 +318,11 @@ const DECK: Deck[] = [
   { name: "일반 사용자가 받는 정보", body: <InfoCols cols={GUEST_INFO} who="일반 사용자" /> },
   {
     // 말로는 "그럼 이런 사용자의 정보는 어디로 갈까요?" — 화면에는 이 한마디만 둔다
-    name: "정보는?",
+    name: "WHERE?",
     plain: true,
     body: (
       <div className="absolute inset-0 flex items-center justify-center">
-        <p className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">정보는?</p>
+        <p className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">WHERE?</p>
       </div>
     ),
   },
@@ -367,7 +367,7 @@ const DECK: Deck[] = [
     ),
   },
   {
-    // 사업 단계·예산으로 넘어가는 다리 — 화면에는 이 한마디만 둔다(HOW? · WHY? · 정보는?과 같은 꼴)
+    // 사업 단계·예산으로 넘어가는 다리 — 화면에는 이 한마디만 둔다(HOW? · WHY? · WHERE?과 같은 꼴)
     name: "계획은?",
     plain: true,
     body: (
@@ -419,6 +419,27 @@ const DECK: Deck[] = [
     ),
   },
   {
+    name: "구성",
+    body: (
+      <Body>
+        <T>지금은 해커톤용으로, 실증부터는 공공 서비스로 운영합니다</T>
+        <div className="my-auto">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-[36px]">
+          {(["now", "next"] as const).map((k, i) => (
+            <Fragment key={k}>
+              {i > 0 && <ArrowRight className="size-[44px] text-muted-foreground" aria-hidden />}
+              <figure>
+                <figcaption className="mb-[16px] text-[28px] font-semibold text-muted-foreground">{ARCH_IMG[k].label}</figcaption>
+                <img src={`/arch/${k}.png`} width={1920} height={1080} alt={ARCH_IMG[k].alt} className="block h-auto w-full rounded-[14px] border border-border" />
+              </figure>
+            </Fragment>
+          ))}
+        </div>
+        </div>
+      </Body>
+    ),
+  },
+  {
     name: "골목에서 상권으로",
     body: (
       <Body>
@@ -445,27 +466,6 @@ const DECK: Deck[] = [
             </Fragment>
           ))}
         </ol>
-      </Body>
-    ),
-  },
-  {
-    name: "구성",
-    body: (
-      <Body>
-        <T>지금은 해커톤용으로, 실증부터는 공공 서비스로 운영합니다</T>
-        <div className="my-auto">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-[36px]">
-          {(["now", "next"] as const).map((k, i) => (
-            <Fragment key={k}>
-              {i > 0 && <ArrowRight className="size-[44px] text-muted-foreground" aria-hidden />}
-              <figure>
-                <figcaption className="mb-[16px] text-[28px] font-semibold text-muted-foreground">{ARCH_IMG[k].label}</figcaption>
-                <img src={`/arch/${k}.png`} width={1920} height={1080} alt={ARCH_IMG[k].alt} className="block h-auto w-full rounded-[14px] border border-border" />
-              </figure>
-            </Fragment>
-          ))}
-        </div>
-        </div>
       </Body>
     ),
   },
