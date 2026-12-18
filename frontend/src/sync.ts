@@ -29,8 +29,8 @@ export const seedPledges: RoomPledge[] = demo.pledges.map((p, i) => ({ shop: p.s
 
 // ── 주소 ───────────────────────────────────────────────────────────────
 export type Route = { path: string; room: string | null; tab: string | null; area: string | null; spot: string | null };
-/** 일반 사용자 흐름의 지역 — 핫플 코드(POI066) · my(내 위치) · samcheong(같이 늦게 골목) */
-export const AREA_RE = /^(POI\d{3}|my|samcheong)$/;
+/** 지역 — 핫플 코드(POI066) · my(내 위치) · samcheong(같이 늦게 골목). 관제에서 추가한 동(D+상권 코드)·상권(S+상권 코드) */
+export const AREA_RE = /^(POI\d{3}|my|samcheong|[DS]\d{6,8})$/;
 /** 상권 코드 (서울시 상권분석서비스 TRDAR_CD) */
 export const SPOT_RE = /^\d{6,8}$/;
 export function parseHash(hash: string): Route {

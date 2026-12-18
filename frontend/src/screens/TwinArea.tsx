@@ -1,6 +1,6 @@
 // 관제 — 핫플 지역 3D (#/twin?area=POI014). 삼청동 골목 관제(Twin.tsx)와 같은 장면에 그 지역의 실제 건물·지형·도로를 그린다.
 // 핫플 지역에는 '같이 늦게' 약속이 없으므로 가게·빛기둥 대신 상권 밤 매출·실시간 혼잡·근처 역 막차·오늘 행사를 본다.
-import { ChevronDown, ChevronUp, Flame, MapPinned, PartyPopper, TrainFront, Users } from "lucide-react";
+import { ChevronDown, ChevronUp, Flame, MapPinned, PartyPopper, Plus, Trash2, TrainFront, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { spots, type Spot } from "../lib/area";
@@ -10,6 +10,7 @@ import { meters, nearbyEvents } from "../lib/nearby";
 import { clock, leftLabel, LINE_COLOR, stationsNow } from "../lib/transit";
 import { href, useSync } from "../sync";
 import { areas3d, type Area3D } from "../twin/areas";
+import { removeCustom, useCustomAreas, type CustomArea } from "../twin/customAreas";
 import { spotPOIs } from "../twin/pois";
 import type { ShopView } from "../twin/scene";
 import { Alley3D } from "../ui/Alley3D";
@@ -18,29 +19,55 @@ import { useArea, useEvents } from "../useCity";
 const GLASS = "bg-card/80 backdrop-blur-md border border-border text-foreground rounded-xl shadow-lg";
 const PANEL_W = 392;
 
-/** 관제 지역 고르기 — 삼청동 골목(같이 늦게) + 핫플 3D 8곳 */
+const ADD = "__add";
+
+/** 관제 지역 고르기 — 삼청동 골목(같이 늦게) + 핫플 3D 8곳 + 이 기기에서 추가한 지역 · 맨 끝 '지역 추가' */
 export function AreaSwitch({ value }: { value: string }) {
   const { room } = useSync();
+  const custom = useCustomAreas();
+  const go = (v: string) => (location.hash = href("/twin", room, null, v === "samcheong" ? undefined : { area: v }).slice(1));
+  // 골목 추가는 따로 페이지(#/twin?tab=add) — 보던 지역을 area로 붙여 두어 뒤로 가면 그리로 돌아온다
+  const toAdd = () => (location.hash = href("/twin", room, "add", value === "samcheong" ? undefined : { area: value }).slice(1));
   return (
-    <label className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-      <MapPinned className="size-3.5 shrink-0" aria-hidden />
-      <span className="sr-only">관제할 지역</span>
-      <select
-        value={value}
-        onChange={(e) => {
-          const v = e.target.value;
-          location.hash = href("/twin", room, null, v === "samcheong" ? undefined : { area: v }).slice(1);
-        }}
-        className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background/70 px-2 text-sm font-semibold text-foreground"
-      >
-        <option value="samcheong">삼청로 · 같이 늦게 골목</option>
-        {areas3d.map((a) => (
-          <option key={a.code} value={a.code}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
+          <MapPinned className="size-3.5 shrink-0" aria-hidden />
+          <span className="sr-only">관제할 지역</span>
+          <select
+            value={value}
+            onChange={(e) => (e.target.value === ADD ? toAdd() : go(e.target.value))}
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background/70 px-2 text-sm font-semibold text-foreground"
+          >
+            <option value="samcheong">삼청로 · 같이 늦게 골목</option>
+            {areas3d.map((a) => (
+              <option key={a.code} value={a.code}>
+                {a.name}
+              </option>
+            ))}
+            {custom.length > 0 && (
+              <optgroup label="추가한 지역">
+                {custom.map((a) => (
+                  <option key={a.code} value={a.code}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value={ADD}>＋ 골목 추가…</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={toAdd}
+          aria-label="관제할 골목 추가"
+          title="골목 추가"
+          className="grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-background/70 text-foreground hover:bg-secondary"
+        >
+          <Plus className="size-4" aria-hidden />
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -63,7 +90,9 @@ export function TwinArea({ area }: { area: Area3D }) {
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
-  const { data: live } = useArea(area.code);
+  const { data: live } = useArea(/^POI\d{3}$/.test(area.code) ? area.code : null);
+  const custom = (area as Partial<CustomArea>).custom === true;
+  const { room } = useSync();
   const { data: ev } = useEvents();
   const events = useMemo(() => ev?.events ?? [], [ev]);
 
@@ -78,7 +107,7 @@ export function TwinArea({ area }: { area: Area3D }) {
   const body = (
     <div className="grid gap-3 overflow-y-auto p-3">
       <div className="grid grid-cols-2 gap-2">
-        <Kpi icon={<Users />} value={live?.congest ?? "—"} label={live?.ppl ? `지금 ${live.ppl.min.toLocaleString()}~${live.ppl.max.toLocaleString()}명` : "실시간 혼잡"} />
+        <Kpi icon={<Users />} value={live?.congest ?? "—"} label={live?.ppl ? `지금 ${live.ppl.min.toLocaleString()}~${live.ppl.max.toLocaleString()}명` : /^POI/.test(area.code) ? "실시간 혼잡" : "실시간 혼잡 · 핫플 지역만"} />
         <Kpi icon={<Flame />} value={avg == null ? "—" : pct(avg)} label={`밤에 남는 매출 · 둘레 800m 상권 ${inside.length}곳 평균`} />
       </div>
 
@@ -173,6 +202,26 @@ export function TwinArea({ area }: { area: Area3D }) {
           상권 {inside.length}곳{live ? ` · ${live.congest}${live.weather ? ` · ${Math.round(live.weather.temp)}°` : ""}` : ""}
         </p>
         <AreaSwitch value={area.code} />
+        {custom && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+            <span className="wrap-text min-w-0 flex-1">
+              이 기기에서 추가한 지역{(area as CustomArea).fetched ? ` · ${(area as CustomArea).fetched} 받음` : ""}
+              {(area as CustomArea).flat ? " · 지형 없이 평지" : ""}
+            </span>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold text-foreground hover:bg-secondary"
+              onClick={() => {
+                if (!confirm(`${area.name}을(를) 관제 목록에서 뺄까요?`)) return;
+                void removeCustom(area.key);
+                location.hash = href("/twin", room, null).slice(1);
+              }}
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              목록에서 빼기
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 오른쪽 패널 (데스크톱) · 아래 시트 (모바일) */}

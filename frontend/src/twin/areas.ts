@@ -8,9 +8,13 @@ export type Area3D = (typeof index)[number];
 export const areas3d: Area3D[] = index;
 
 const files = import.meta.glob<AreaData>(["../data/areas/*.json", "!../data/areas/index.json"], { import: "default" });
-export function loadArea3D(key: string): Promise<AreaData> {
+/** 지역 3D 데이터 — 미리 만든 곳(번들) 또는 관제에서 추가한 곳(이 기기, customAreas.ts) */
+export async function loadArea3D(key: string): Promise<AreaData> {
   const f = files[`../data/areas/${key}.json`];
-  return f ? f() : Promise.reject(new Error(`3D 지역 없음: ${key}`));
+  if (f) return f();
+  const c = await import("./customAreas").then((m) => m.loadCustom(key));
+  if (c) return c;
+  throw new Error(`3D 지역 없음: ${key}`);
 }
 
 /** 이 지점을 3D로 볼 수 있는 지역 — 받침대 가장자리 40m 안쪽에 들면, 여럿이면 가운데가 가까운 곳 */

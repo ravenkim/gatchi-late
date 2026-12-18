@@ -85,13 +85,13 @@ function App() {
     : path === "/join" ? <Join />
     : path === "/twin" ? (
       <Suspense fallback={<Loading />}>
-        <Twin area={route.area} />
+        <Twin area={route.area} tab={tabOf(path, tab)} />
       </Suspense>
     )
     : <Gate room={room} />;
 
   return (
-    <Shell path={path} tab={tab} room={room} bare={path === "/twin"}>
+    <Shell path={path} tab={tab} room={room} bare={path === "/twin" && tabOf(path, tab) !== "add"}>
       {page}
     </Shell>
   );

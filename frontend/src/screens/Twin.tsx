@@ -44,7 +44,9 @@ import { useLive } from "../useLive";
 import type { Layers, Preset, ShopView, TwinScene } from "../twin/scene";
 import { readTheme, webglOK } from "../twin/theme";
 import { areas3d } from "../twin/areas";
+import { useCustomAreas } from "../twin/customAreas";
 import { AreaSwitch, TwinArea } from "./TwinArea";
+import { AddAreaPage } from "./TwinAddArea";
 
 const H_MIN = 21, H_MAX = 26, H_DEFAULT = 22, STEP_MS = 1200;
 const SHOPS = demo.alley.shops;
@@ -121,9 +123,11 @@ function IconBtn({ label, tip, onClick, pressed, disabled, children, className }
   );
 }
 
-/** 관제 — 삼청동 골목(가게·약속) 또는 핫플 지역 3D (?area=POI…) */
-export function Twin({ area }: { area?: string | null }) {
-  const a3 = area ? areas3d.find((a) => a.code === area) : undefined;
+/** 관제 — 삼청동 골목(가게·약속) 또는 핫플·추가한 지역 3D (?area=POI…|D…|S…) · ?tab=add는 골목 추가 페이지 */
+export function Twin({ area, tab }: { area?: string | null; tab?: string | null }) {
+  const custom = useCustomAreas();
+  if (tab === "add") return <AddAreaPage from={area} />;
+  const a3 = area ? (areas3d.find((a) => a.code === area) ?? custom.find((a) => a.code === area)) : undefined;
   return a3 ? <TwinArea key={a3.code} area={a3} /> : <AlleyTwin />;
 }
 
