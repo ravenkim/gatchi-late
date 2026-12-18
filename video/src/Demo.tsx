@@ -1,6 +1,6 @@
 // 데모 영상 — 발표 슬라이드(#/about) 전체 + 흐름도 위를 따라가는 카메라 + 화면 아래 한글 자막. 장면은 ../scenes.ts가 원본이다.
 import { loadFont } from "@remotion/fonts";
-import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { ACTS, HEIGHT, SCENES, SUBTITLE, WIDTH, subtitles, timeline } from "../scenes";
 import { VIEW_H, cameraAt, segAt, type Cam } from "./camera";
 import { BODY, HEAD, cards, crosses, frames, lines, type Card } from "./layout";
@@ -132,6 +132,8 @@ export const Demo = () => {
 
   return (
     <AbsoluteFill style={{ background: BG, fontFamily: FONT }}>
+      {/* 배경 음악 — 코드로 만든 곡(scripts/music.mjs → public/music.wav). 들어오고 나가는 것은 곡 안에 들어 있다 */}
+      <Audio src={staticFile("music.wav")} />
       {worldOn ? (
         <AbsoluteFill style={{ height: VIEW_H, overflow: "hidden" }}>
           <World cam={cam} hot={hot} frame={frame} litFrame={litFrame} />

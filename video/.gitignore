@@ -1,4 +1,4 @@
 node_modules/
 out/
-# prep이 만든다 (npm run prep): 앱의 캡처 · 글꼴 복사본과 슬라이드 그림
+# prep이 만든다 (npm run prep): 앱의 캡처 · 글꼴 복사본과 슬라이드 그림. 배경 음악 music.wav는 npm run music
 public/

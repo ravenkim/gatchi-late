@@ -4,6 +4,7 @@
   "description": "같이 늦게 — 데모 영상 (Remotion). 장면 계획은 scenes.ts",
   "scripts": {
     "prep": "node scripts/prep.mjs",
+    "music": "node scripts/music.mjs",
     "studio": "remotion studio --no-open",
     "still": "remotion still Demo",
     "render": "remotion render Demo out/gatchi-late-demo.mp4"
