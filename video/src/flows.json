@@ -1,0 +1,576 @@
+{
+ "roles": [
+  {
+   "key": "owner",
+   "who": "가게 사장님",
+   "color": "#fb7185",
+   "note": "동 고르기 → 우리 동네 한 장 → 이벤트 대표 신청. 신청 화면에는 탭 줄이 없고, 다른 탭은 주소로 열면 탭 줄이 보임",
+   "roots": [
+    {
+     "id": "O1",
+     "img": "o-1-area",
+     "title": "가게가 있는 동 고르기",
+     "note": "반디가 동만 물어요. 상호·주소는 묻지 않아요",
+     "via": "사장님 사이트 첫 화면",
+     "route": "#/owner",
+     "next": [
+      {
+       "id": "O2",
+       "img": "o-2-hub",
+       "title": "우리 동네 한 장",
+       "note": "열린 동네 이벤트 · 행사 일정 · 야간 영업 추천 · 세금 혜택",
+       "via": "[삼청동] 누르기",
+       "route": "#/owner",
+       "next": [
+        {
+         "id": "O3",
+         "img": "o-3-apply",
+         "title": "이벤트 대표 신청",
+         "note": "이벤트 이름 → 신청 가게 리스트 → 기간·마감. 맨 위에 평소 하루 매출보다 몇 % 더",
+         "via": "[주변 사장님들과 신청하기] 누르기",
+         "route": "#/owner",
+         "next": [
+          {
+           "id": "O4",
+           "img": "o-4-addshop",
+           "title": "가게 추가",
+           "note": "종류 · 대표 가게 · 가게명 · 주소 · 조리시간 · 혜택. 대표에서 걸어서 5분 안",
+           "via": "[가게 추가] 누르기",
+           "route": "#/owner"
+          },
+          {
+           "id": "O5",
+           "img": "o-t-near",
+           "title": "근처 행사",
+           "note": "늦게 열 이유",
+           "via": "주소 ?tab=near 로 열기 (여기부터 탭 줄이 보임)",
+           "route": "#/owner?tab=near",
+           "tab": "tab",
+           "next": [
+            {
+             "id": "O6",
+             "img": "o-t-alley",
+             "title": "우리 골목",
+             "note": "누가 약속·동참했나",
+             "via": "[우리 골목] 탭 누르기",
+             "route": "#/owner?tab=alley",
+             "tab": "tab",
+             "next": [
+              {
+               "id": "O7",
+               "img": "o-t-why",
+               "title": "계산 근거",
+               "note": "시간대별 손익",
+               "via": "[계산 근거] 탭 누르기",
+               "route": "#/owner?tab=why",
+               "tab": "tab",
+               "next": [
+                {
+                 "id": "O8",
+                 "img": "o-t-shop",
+                 "title": "내 가게",
+                 "note": "가게 위치 정하기",
+                 "via": "[내 가게] 탭 누르기",
+                 "route": "#/owner?tab=shop",
+                 "tab": "tab"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "id": "O9",
+           "img": "o-3m-apply-phone",
+           "title": "신청 화면 · 폰",
+           "note": "같은 양식이 폰에서는 한 줄로",
+           "via": "폰에서 같은 화면 열기",
+           "route": "#/owner"
+          }
+         ]
+        },
+        {
+         "id": "O10",
+         "img": "o-3b-join",
+         "title": "우리 동네 이벤트 참여하기",
+         "note": "서울시 행사 지역 동참은 바로 켜지고, 사장님들이 연 이벤트는 대표가 정한 기간대로",
+         "via": "이벤트 줄의 [참여하기] 누르기",
+         "route": "#/owner"
+        }
+       ]
+      },
+      {
+       "id": "O11",
+       "img": "o-2b-hub-no",
+       "title": "추천하지 않는 동",
+       "note": "사람에 비해 밤 매출이 적지 않으면 '추천하지 않습니다'",
+       "via": "[성수2가1동] 누르기",
+       "route": "#/owner"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "guest",
+   "who": "일반 사용자",
+   "color": "#38bdf8",
+   "note": "집 → 지역 → 추천 → 상권 지도 → 막차 (폰). 탭 줄 없이 한 단계 뒤로만 두고, 막차·핫플·축제·야경은 본문 링크나 주소로 열림",
+   "roots": [
+    {
+     "id": "G1",
+     "img": "g-1-home",
+     "title": "집 묻기",
+     "note": "처음 한 번만. 막차를 집 방향으로 계산해요",
+     "via": "일반 사용자 사이트 첫 화면",
+     "route": "#/tonight",
+     "next": [
+      {
+       "id": "G2",
+       "img": "g-2-where",
+       "title": "오늘 밤 어디로",
+       "note": "내 위치로 · 핫플 둘러보기",
+       "via": "[홍대입구] 고르기",
+       "route": "#/tonight",
+       "next": [
+        {
+         "id": "G3",
+         "img": "g-3-browse",
+         "title": "여는 상권",
+         "note": "오늘 늦게까지 여는 상권이 처음에 골라져 있어요",
+         "via": "[핫플 둘러보기] 누르기",
+         "route": "#/tonight",
+         "next": [
+          {
+           "id": "G4",
+           "img": "g-4-recs",
+           "title": "지역 추천 · 성수",
+           "note": "그 근처에서 오늘 밤 늦게 여는 상권",
+           "via": "[성수카페거리] 누르기",
+           "route": "#/tonight?area=POI068",
+           "next": [
+            {
+             "id": "G5",
+             "img": "g-5-spot",
+             "title": "상권 지도 · 막차",
+             "note": "집 가는 막차 · 출발 권장 · 마지막 주문, 3D 지도, 핫플 보기",
+             "via": "상권 [성수역] 누르기",
+             "route": "#/tonight?area=POI068"
+            }
+           ]
+          },
+          {
+           "id": "G6",
+           "img": "g-4a-recs-samcheong",
+           "title": "지역 추천 · 삼청동",
+           "note": "삼청동 오늘 늦게까지 여는 가게 · 3D 지도 · 막차",
+           "via": "삼청동 고르기 (주소 ?area=samcheong)",
+           "route": "#/tonight?area=samcheong"
+          },
+          {
+           "id": "G7",
+           "img": "g-3b-events",
+           "title": "오늘 저녁 행사",
+           "note": "누르면 자세히 — 근처 늦게 여는 상권으로",
+           "via": "[오늘 저녁 행사] 누르기",
+           "route": "#/tonight",
+           "next": [
+            {
+             "id": "G8",
+             "img": "g-4b-venue",
+             "title": "행사장 지도",
+             "note": "행사장을 크게, 근처 상권과 한 화면에",
+             "via": "행사 펼쳐 [지도에서 행사장 보기]",
+             "route": "#/tonight"
+            }
+           ]
+          },
+          {
+           "id": "G9",
+           "img": "g-3c-night",
+           "title": "야경 보기 좋은 곳",
+           "note": "근처 늦게 여는 상권으로 이어져요",
+           "via": "[야경 보기 좋은 곳] 누르기",
+           "route": "#/tonight"
+          }
+         ]
+        },
+        {
+         "id": "G10",
+         "img": "g-t-train",
+         "title": "막차",
+         "note": "목적지까지",
+         "via": "본문 링크 · 주소 ?tab=train",
+         "route": "#/tonight?tab=train",
+         "tab": "tab",
+         "next": [
+          {
+           "id": "G11",
+           "img": "g-t-hot",
+           "title": "핫플",
+           "note": "지금 붐비는 곳",
+           "via": "[← 오늘 밤]으로 돌아가 · 주소 ?tab=hot",
+           "route": "#/tonight?tab=hot",
+           "tab": "tab",
+           "next": [
+            {
+             "id": "G12",
+             "img": "g-t-fest",
+             "title": "축제",
+             "note": "오늘 행사",
+             "via": "[← 오늘 밤]으로 돌아가 · 주소 ?tab=fest",
+             "route": "#/tonight?tab=fest",
+             "tab": "tab",
+             "next": [
+              {
+               "id": "G13",
+               "img": "g-t-night",
+               "title": "야경",
+               "note": "밤에 갈 곳",
+               "via": "[← 오늘 밤]으로 돌아가 · 주소 ?tab=night",
+               "route": "#/tonight?tab=night",
+               "tab": "tab"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "city",
+   "who": "서울시 공무원",
+   "color": "#34d399",
+   "note": "3D 관제 → 상권 분석 → 신청 승인 → 팝업 공고. 탭 줄이 늘 위에 있음",
+   "roots": [
+    {
+     "id": "C1",
+     "img": "c-1-twin",
+     "title": "3D 관제 · 성수카페거리",
+     "note": "사장님 신청 가게 · 이벤트 묶음 구역 · 지금 켜진 상권",
+     "via": "서울시 사이트 첫 화면",
+     "route": "#/twin",
+     "tab": "tab",
+     "next": [
+      {
+       "id": "C2",
+       "img": "c-1b-analysis",
+       "title": "상권 분석",
+       "note": "유동인구 대비 매출이 적은 상권",
+       "via": "[상권 분석] 탭 누르기",
+       "route": "#/seoul",
+       "tab": "tab",
+       "next": [
+        {
+         "id": "C3",
+         "img": "c-2-approve",
+         "title": "신청 승인",
+         "note": "사장님 연장영업 신청 승인",
+         "via": "[신청 승인] 탭 누르기",
+         "route": "#/seoul?tab=approve",
+         "tab": "tab",
+         "next": [
+          {
+           "id": "C4",
+           "img": "c-4-popup",
+           "title": "팝업 공고",
+           "note": "공고 현황 · 진행 상세",
+           "via": "[팝업 공고] 탭 누르기",
+           "route": "#/seoul?tab=popup",
+           "tab": "tab",
+           "next": [
+            {
+             "id": "C5",
+             "img": "c-5-post",
+             "title": "공고 추가",
+             "note": "켜진 상권 고르기 · 빈 점포 · 기간",
+             "via": "[공고 추가하기] 누르기",
+             "route": "#/seoul?tab=post",
+             "tab": "hidden"
+            },
+            {
+             "id": "C6",
+             "img": "c-6-detail",
+             "title": "공고 진행 상세",
+             "note": "기업이 보는 공고 + 진행 카드",
+             "via": "현황에서 공고 줄 누르기",
+             "route": "#/seoul?tab=popup&notice=…"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "C7",
+       "img": "c-3-twin-lit",
+       "title": "3D 관제 · 삼청로",
+       "note": "켜진 묶음은 색 구역, 승인 대기는 회색 원",
+       "via": "'지금 켜진 상권'에서 [삼청동] 누르기",
+       "route": "#/twin?area=samcheong"
+      },
+      {
+       "id": "C8",
+       "img": "c-t-add",
+       "title": "골목 추가",
+       "note": "원하는 지역 3D 만들기 · 팝업 공고 내기",
+       "via": "탭 줄에 없음 · 주소 #/twin?tab=add",
+       "route": "#/twin?tab=add",
+       "tab": "hidden"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "biz",
+   "who": "팝업을 여는 기업",
+   "color": "#a78bfa",
+   "note": "열린 공고 → 미리 신청 → 내 입찰",
+   "roots": [
+    {
+     "id": "B1",
+     "img": "b-1-notices",
+     "title": "열린 공고",
+     "note": "켜진 상권의 빈 점포 기간 공고",
+     "via": "기업 사이트 첫 화면",
+     "route": "#/biz",
+     "tab": "tab",
+     "next": [
+      {
+       "id": "B2",
+       "img": "b-2-detail",
+       "title": "공고 상세 · 미리 신청",
+       "note": "위치 약도 · 부스 정보 · 입찰가 적고 [미리 신청하기]",
+       "via": "공고 누르기",
+       "route": "#/biz?notice=…"
+      },
+      {
+       "id": "B3",
+       "img": "b-3-mine",
+       "title": "내 입찰",
+       "note": "낙찰권인지 보기",
+       "via": "[내 입찰] 탭 누르기",
+       "route": "#/biz?tab=mine",
+       "tab": "tab"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "cross": [
+  {
+   "from": "O4",
+   "to": "C3",
+   "via": "대표 포함 4곳이 모이면 승인 대기로 올라감"
+  },
+  {
+   "from": "C3",
+   "to": "G5",
+   "via": "[승인]하면 손님 화면에 켜짐"
+  },
+  {
+   "from": "C3",
+   "to": "C7",
+   "via": "[승인]하면 3D 관제에 켜짐"
+  },
+  {
+   "from": "C5",
+   "to": "B1",
+   "via": "공고를 내면 기업의 열린 공고에 올라감"
+  },
+  {
+   "from": "B2",
+   "to": "B3",
+   "via": "[미리 신청하기] 뒤 내 입찰에 보임"
+  }
+ ],
+ "shots": {
+  "g-1-home": {
+   "w": 780,
+   "h": 1688,
+   "phone": true
+  },
+  "g-2-where": {
+   "w": 780,
+   "h": 1688,
+   "phone": true
+  },
+  "g-3-browse": {
+   "w": 780,
+   "h": 1964,
+   "phone": true
+  },
+  "g-3b-events": {
+   "w": 780,
+   "h": 3892,
+   "phone": true
+  },
+  "g-3c-night": {
+   "w": 780,
+   "h": 2396,
+   "phone": true
+  },
+  "g-4-recs": {
+   "w": 780,
+   "h": 2554,
+   "phone": true
+  },
+  "g-4a-recs-samcheong": {
+   "w": 780,
+   "h": 5062,
+   "phone": true
+  },
+  "g-5-spot": {
+   "w": 780,
+   "h": 6272,
+   "phone": true
+  },
+  "g-4b-venue": {
+   "w": 780,
+   "h": 3104,
+   "phone": true
+  },
+  "g-t-train": {
+   "w": 780,
+   "h": 3040,
+   "phone": true
+  },
+  "g-t-hot": {
+   "w": 780,
+   "h": 6210,
+   "phone": true
+  },
+  "g-t-fest": {
+   "w": 780,
+   "h": 12000,
+   "phone": true,
+   "cut": true
+  },
+  "g-t-night": {
+   "w": 780,
+   "h": 12000,
+   "phone": true,
+   "cut": true
+  },
+  "o-1-area": {
+   "w": 1600,
+   "h": 1000,
+   "phone": false
+  },
+  "o-2-hub": {
+   "w": 1600,
+   "h": 4244,
+   "phone": false
+  },
+  "o-2b-hub-no": {
+   "w": 1600,
+   "h": 4038,
+   "phone": false
+  },
+  "o-3-apply": {
+   "w": 1600,
+   "h": 1090,
+   "phone": false
+  },
+  "o-4-addshop": {
+   "w": 1600,
+   "h": 1000,
+   "phone": false
+  },
+  "o-3b-join": {
+   "w": 1600,
+   "h": 1194,
+   "phone": false
+  },
+  "o-t-near": {
+   "w": 1600,
+   "h": 1592,
+   "phone": false
+  },
+  "o-t-alley": {
+   "w": 1600,
+   "h": 1292,
+   "phone": false
+  },
+  "o-t-why": {
+   "w": 1600,
+   "h": 1000,
+   "phone": false
+  },
+  "o-t-shop": {
+   "w": 1600,
+   "h": 1192,
+   "phone": false
+  },
+  "o-3m-apply-phone": {
+   "w": 780,
+   "h": 2578,
+   "phone": true
+  },
+  "c-1-twin": {
+   "w": 1600,
+   "h": 1000,
+   "phone": false
+  },
+  "c-3-twin-lit": {
+   "w": 1600,
+   "h": 1000,
+   "phone": false
+  },
+  "c-1b-analysis": {
+   "w": 1600,
+   "h": 1886,
+   "phone": false
+  },
+  "c-2-approve": {
+   "w": 1600,
+   "h": 1838,
+   "phone": false
+  },
+  "c-4-popup": {
+   "w": 1600,
+   "h": 1000,
+   "phone": false
+  },
+  "c-6-detail": {
+   "w": 1600,
+   "h": 2358,
+   "phone": false
+  },
+  "c-5-post": {
+   "w": 1600,
+   "h": 2022,
+   "phone": false
+  },
+  "c-t-add": {
+   "w": 1600,
+   "h": 1916,
+   "phone": false
+  },
+  "b-1-notices": {
+   "w": 1600,
+   "h": 1082,
+   "phone": false
+  },
+  "b-2-detail": {
+   "w": 1600,
+   "h": 2358,
+   "phone": false
+  },
+  "b-3-mine": {
+   "w": 1600,
+   "h": 1000,
+   "phone": false
+  }
+ }
+}

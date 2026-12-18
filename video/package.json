@@ -1,0 +1,24 @@
+{
+  "name": "gatchi-late-video",
+  "private": true,
+  "description": "같이 늦게 — 데모 영상 (Remotion). 장면 계획은 scenes.ts",
+  "scripts": {
+    "prep": "node scripts/prep.mjs",
+    "studio": "remotion studio --no-open",
+    "still": "remotion still Demo",
+    "render": "remotion render Demo out/gatchi-late-demo.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "@remotion/fonts": "^4.0.550",
+    "@remotion/paths": "^4.0.550",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  }
+}
