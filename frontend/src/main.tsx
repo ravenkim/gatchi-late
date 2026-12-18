@@ -17,9 +17,8 @@ import { Stage } from "./screens/Stage";
 import { Tonight } from "./screens/Tonight";
 import { enterRoom, href, parseHash } from "./sync";
 
-// 3D(three.js)와 발표 슬라이드는 처음 열 때만 받는다
+// 3D(three.js)는 처음 열 때만 받는다
 const Twin = lazy(() => import("./screens/Twin").then((m) => ({ default: m.Twin })));
-const About = lazy(() => import("./screens/About").then((m) => ({ default: m.About })));
 
 // 주소: #/경로?room=K7QX — room이 있으면 공유 방 모드 (docs/design.md §4.4), 화면 목록은 docs/product-plan.md §4
 const TITLES: Record<string, string> = {
@@ -31,7 +30,6 @@ const TITLES: Record<string, string> = {
   "/biz": "기업 · 팝업 공고 — 같이 늦게",
   "/join": "참여 — 같이 늦게",
   "/stage": "발표 — 같이 늦게",
-  "/about": "서비스 소개 — 같이 늦게",
   "/flows": "전체 화면 흐름 — 같이 늦게",
 };
 
@@ -54,7 +52,7 @@ function useRoute() {
       const r = parseHash(location.hash);
       enterRoom(r.room);
       setRoute(r);
-      if (r.path !== "/about") window.scrollTo(0, 0);
+      window.scrollTo(0, 0);
     };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
@@ -78,12 +76,6 @@ function App() {
   }, [path]);
 
   if (path === "/stage") return <Stage room={room} />;
-  if (path === "/about")
-    return (
-      <Suspense fallback={<Loading />}>
-        <About />
-      </Suspense>
-    );
 
   const page =
     path === "/owner" ? <Merchant tab={tabOf(path, tab)} />

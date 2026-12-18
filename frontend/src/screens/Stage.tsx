@@ -164,7 +164,7 @@ export function Stage({ room }: { room: string | null }) {
           ) : held24 > 0 ? (
             <span>&lsquo;{THEMES[0]}&rsquo; <span className="tabular-nums">{held24}</span>곳이 모였어요 · 서울시 승인 대기</span>
           ) : wait24 > 0 ? (
-            <span>{hourLabel(24)} 테마 &lsquo;{THEMES[0]}&rsquo; <span className="tabular-nums">{wait24}</span>곳이 기다려요</span>
+            <span>{hourLabel(24)} 이벤트 &lsquo;{THEMES[0]}&rsquo; <span className="tabular-nums">{wait24}</span>곳이 기다려요</span>
           ) : (
             <span>오늘 밤 삼청로</span>
           )}

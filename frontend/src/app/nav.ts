@@ -17,7 +17,7 @@ export const ROLES: NavRole[] = [
     door: "가게 사장님",
     go: "사장님이 보는 사이트 바로가기",
     tabs: [
-      { id: null, label: "약속하기", icon: Handshake, path: "/owner", hint: "테마·혜택 적어 대표 신청" },
+      { id: null, label: "약속하기", icon: Handshake, path: "/owner", hint: "이벤트·혜택 적어 대표 신청" },
       { id: "near", label: "근처 행사", icon: PartyPopper, path: "/owner", hint: "늦게 열 이유" },
       { id: "alley", label: "우리 골목", icon: MapIcon, path: "/owner", hint: "누가 약속·동참했나" },
       { id: "why", label: "계산 근거", icon: Calculator, path: "/owner", hint: "시간대별 손익" },

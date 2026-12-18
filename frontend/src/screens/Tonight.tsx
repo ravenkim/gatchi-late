@@ -255,9 +255,9 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
       {/* 모바일 순서: 3D → 켜진 가게 → 내 근처 → 북촌 지금 / PC: 오른쪽 단 */}
       <div className="contents lg:order-2 lg:col-span-4 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
         <div className="order-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-        {gs.length === 0 && <Empty title="아직 켜진 골목이 없어요">사장님들이 테마로 묶어 신청하면 오후 5시에 정해져요</Empty>}
+        {gs.length === 0 && <Empty title="아직 켜진 골목이 없어요">사장님들이 이벤트로 묶어 신청하면 오후 5시에 정해져요</Empty>}
         {themes.length > 0 && (
-          <Panel title="오늘 밤 테마" meta="사장님들이 함께 정했어요">
+          <Panel title="오늘 밤 이벤트" meta="사장님들이 함께 정했어요">
             <ul className="grid gap-2">
               {themes.map((t) => (
                 <li key={t.key} className="flex items-start gap-3">

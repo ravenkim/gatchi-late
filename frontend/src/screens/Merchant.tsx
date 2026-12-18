@@ -347,7 +347,7 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
     return [
       head,
       "",
-      `테마: ${group?.theme ?? ""}`,
+      `이벤트: ${group?.theme ?? ""}`,
       ...(group?.perk ? [`혜택: ${group.perk}`] : []),
       when,
       ...(mode === "join" && sel ? [`대표: ${nameOf(sel.lead)} · 지금 ${sel.shops.length + 1}곳`] : []),
@@ -773,20 +773,20 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
             <section aria-labelledby="h-mode" className="grid gap-3 rounded-3xl border border-border bg-card p-5 md:p-7 lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
               <h2 id="h-mode" className="text-xl font-bold tracking-tight">어떻게 여실래요?</h2>
               <ul className="grid gap-2" aria-label="여는 방식 고르기">
-                <li><ModeButton onClick={() => choose("lead")} disabled={sync.locked} icon={Flag} title="주변 사장님들과 신청하기" body="합의한 가게를 테마로 묶어 대표로 신청" /></li>
+                <li><ModeButton onClick={() => choose("lead")} disabled={sync.locked} icon={Flag} title="주변 사장님들과 신청하기" body="합의한 가게를 이벤트로 묶어 대표로 신청" /></li>
                 <li>
                   <ModeButton
                     onClick={() => choose("join")}
                     disabled={sync.locked}
                     icon={Users}
                     title="우리 동네 이벤트 참여하기"
-                    body={[joinable.length > 0 ? `열린 테마 ${joinable.length}개` : "", eventNear ? `근처 서울시 행사 ${near.events.length}개` : ""].filter(Boolean).join(" · ") || "먼저 시작한 테마 · 행사 지역에 우리 가게도 참여"}
+                    body={[joinable.length > 0 ? `열린 이벤트 ${joinable.length}개` : "", eventNear ? `근처 서울시 행사 ${near.events.length}개` : ""].filter(Boolean).join(" · ") || "먼저 시작한 이벤트 · 행사 지역에 우리 가게도 참여"}
                   />
                 </li>
               </ul>
               {noTheme && (
                 <p role="alert" className="wrap-text text-sm font-medium">
-                  {open.length > 0 ? `열린 테마가 모두 내 가게에서 ${MATE_RADIUS_TEXT}보다 멀고, 근처 행사도 아직 없어요.` : "동네에 열린 테마도, 근처 행사도 아직 없어요."} &lsquo;주변 사장님들과 신청하기&rsquo;로 먼저 열어 보세요.
+                  {open.length > 0 ? `열린 이벤트가 모두 내 가게에서 ${MATE_RADIUS_TEXT}보다 멀고, 근처 행사도 아직 없어요.` : "동네에 열린 이벤트도, 근처 행사도 아직 없어요."} &lsquo;주변 사장님들과 신청하기&rsquo;로 먼저 열어 보세요.
                 </p>
               )}
             </section>
@@ -805,17 +805,17 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
             </div>
             <p className="-mt-4 wrap-text text-[13px] leading-5 text-muted-foreground">
               {mode !== "lead"
-                ? "먼저 시작한 테마나 서울시 행사 지역에 우리 가게도 참여해요."
-                : `합의한 가게를 테마로 묶어 한 번에 신청해요.${pick !== "lead" ? " 가까이에 열린 테마도 근처 행사도 아직 없어 먼저 시작하는 화면을 열었어요." : ""}`}
+                ? "먼저 시작한 이벤트나 서울시 행사 지역에 우리 가게도 참여해요."
+                : `합의한 가게를 이벤트로 묶어 한 번에 신청해요.${pick !== "lead" ? " 가까이에 열린 이벤트도 근처 행사도 아직 없어 먼저 시작하는 화면을 열었어요." : ""}`}
             </p>
 
             {mode === "lead" && (
-              <Step n={1} title={sync.mates === "room" ? "테마 · 혜택" : "테마"} meta="손님 화면에 함께 보여요">
+              <Step n={1} title={sync.mates === "room" ? "이벤트 · 혜택" : "이벤트"} meta="손님 화면에 함께 보여요">
                 {/* 테마는 필수, 혜택은 선택 — 칸을 나눴다. 방 모드는 둘 다 보기에서만 고르고, 그 밖에는 예시를 글자로만 보여 준다(2026-12-18 밤 요청) */}
                 <div className="grid gap-4">
                   <div id={`${THEME_ID}-box`} className="grid scroll-mt-24 gap-2">
                     <p id={`${THEME_ID}-label`} className="text-[13px] font-semibold">
-                      테마 <span className="font-medium text-muted-foreground">· 필수</span>
+                      이벤트 이름 <span className="font-medium text-muted-foreground">· 필수</span>
                     </p>
                     {sync.mates === "room" ? (
                       <div role="group" aria-labelledby={`${THEME_ID}-label`} className="-mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
@@ -835,7 +835,7 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
                           value={theme}
                           onChange={(e) => setTheme(e.target.value)}
                           maxLength={THEME_MAX}
-                          placeholder="우리 골목 테마 한 줄"
+                          placeholder="우리 골목 이벤트 이름 한 줄"
                           aria-labelledby={`${THEME_ID}-label`}
                           aria-required
                           aria-invalid={themeMiss && !themeText}
@@ -847,7 +847,7 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
                     )}
                     {themeMiss && !themeText && (
                       <p role="alert" className="wrap-text text-sm font-medium text-negative">
-                        {sync.mates === "room" ? "테마를 하나 골라 주세요." : "테마를 한 줄 적어 주세요."}
+                        {sync.mates === "room" ? "이벤트를 하나 골라 주세요." : "이벤트 이름을 한 줄 적어 주세요."}
                       </p>
                     )}
                   </div>
@@ -1105,8 +1105,8 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
                     </li>
                   )}
                 </ul>
-                {open.length > 0 && <p className="mt-2 text-[13px] font-semibold text-muted-foreground">사장님들이 연 테마</p>}
-                <ul className="grid gap-1.5" aria-label="사장님들이 연 테마">
+                {open.length > 0 && <p className="mt-2 text-[13px] font-semibold text-muted-foreground">사장님들이 연 이벤트</p>}
+                <ul className="grid gap-1.5" aria-label="사장님들이 연 이벤트">
                   {open.map((g) => {
                     const far = leadFar(g);
                     const on = far === null && mode === "join" && sel?.key === g.key;

@@ -87,7 +87,7 @@ export function useSpotEvents(cds: readonly string[], { pending = false }: { pen
         // 대표 가게를 맨 앞에
         shops.sort((a, b) => Number(b.id === g.lead) - Number(a.id === g.lead));
         const lead = shops.find((x) => x.id === g.lead)?.name;
-        if (shops.length) list.push({ key: g.key, tag: "테마", title: g.theme, until: g.until, ...(g.perk ? { perk: g.perk } : {}), period: periodLabel(g.to, today, g.from), ...(lead ? { lead } : {}), shops });
+        if (shops.length) list.push({ key: g.key, tag: "이벤트", title: g.theme, until: g.until, ...(g.perk ? { perk: g.perk } : {}), period: periodLabel(g.to, today, g.from), ...(lead ? { lead } : {}), shops });
       }
       // 승인 대기 — 대표 포함 4곳이 모여 성립했지만 서울시가 아직 승인하지 않은 묶음 (관제만)
       if (pending) {

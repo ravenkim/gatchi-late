@@ -874,7 +874,7 @@ export function SpotEvents({ spot, demoOnly = false }: { spot: Spot; /** 예시 
       <h2 id="h-spot-ev" className="flex flex-wrap items-center gap-2 text-[17px] font-semibold">
         <Flame className="size-5 shrink-0 text-muted-foreground" aria-hidden /> 핫플 보기
       </h2>
-      <p className="mt-0.5 mb-3 wrap-text text-sm text-muted-foreground">사장님들이 함께 신청한 테마마다 오늘 늦게 여는 가게예요. 테마를 누르면 가게가 펼쳐져요</p>
+      <p className="mt-0.5 mb-3 wrap-text text-sm text-muted-foreground">사장님들이 함께 신청한 이벤트마다 오늘 늦게 여는 가게예요. 이벤트를 누르면 가게가 펼쳐져요</p>
       {!list.length && <p className="text-sm text-muted-foreground">오늘 {spot.name}에 사장님들이 함께 연 이벤트는 아직 없어요.</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 empty:hidden">
         {list.map((ev, i) => {

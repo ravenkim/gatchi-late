@@ -84,7 +84,7 @@ export function SeoulPopupAdd() {
       <PageHead
         icon={<MapPlus className="size-6 text-muted-foreground" aria-hidden />}
         title="팝업 공고 추가"
-        sub="사장님들이 테마로 켠 상권을 골라, 빈 점포와 기간(1주·1달)을 정해 기업 공모를 내요"
+        sub="사장님들이 이벤트로 켠 상권을 골라, 빈 점포와 기간(1주·1달)을 정해 기업 공모를 내요"
       />
 
       <CityFlow terms={board.notices} bids={board.bids} />
@@ -247,7 +247,7 @@ function CityFlow({ terms, bids }: { terms: Notice[]; bids: Record<string, { amo
         })}
       </ol>
       <p className="mb-3 wrap-text text-sm text-muted-foreground">
-        사장님들이 테마로 묶어 신청해 오늘 밤 켜진 상권이에요. 손님이 모이는 곳을 골라 지원 지역으로 선정하고, 그 골목 빈 점포에 기업 팝업을 공모해요.
+        사장님들이 이벤트로 묶어 신청해 오늘 밤 켜진 상권이에요. 손님이 모이는 곳을 골라 지원 지역으로 선정하고, 그 골목 빈 점포에 기업 팝업을 공모해요.
       </p>
       {hots.length === 0 ? (
         <p className="wrap-text rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">아직 켜진 상권이 없어요. 대표 사장님이 {MIN_TEAMS}곳을 묶어 신청하면 여기에 올라와요.</p>

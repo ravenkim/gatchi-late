@@ -152,7 +152,7 @@ export function group(v: unknown): Group | undefined {
   if (v === undefined || v === null) return undefined;
   const lead = (v as Group)?.lead, theme = (v as Group)?.theme;
   if (typeof lead !== "string" || !SHOPS.has(lead)) throw new HttpError(400, "lead", "대표 가게가 이 골목 가게가 아니에요");
-  if (typeof theme !== "string" || !THEMES.includes(theme)) throw new HttpError(400, "theme", "테마는 보기 가운데서 골라 주세요");
+  if (typeof theme !== "string" || !THEMES.includes(theme)) throw new HttpError(400, "theme", "이벤트는 보기 가운데서 골라 주세요");
   // 기간(to) — 그 테마로 여는 마지막 날. 날짜 꼴이 아니면 버린다(오늘 하루)
   const to = (v as Group)?.to;
   // 기간 첫날(from) — 날짜 꼴이 아니면 버린다(오늘부터)

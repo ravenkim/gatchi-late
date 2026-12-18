@@ -41,7 +41,7 @@ export const BUDGET: Stage[] = [
   {
     step: "실증",
     when: "2027 1~6월",
-    scope: "우수 후보 8곳 2주",
+    scope: "우수 후보 골목 2주",
     staff: [
       { role: "pm", n: 1, months: 4 },
       { role: "dev", n: 2, months: 4 },
@@ -57,7 +57,7 @@ export const BUDGET: Stage[] = [
   {
     step: "확산",
     when: "2027 하반기부터 1년",
-    scope: "유동인구 대비 매출이 적은 상권 20곳",
+    scope: "점수 높은 닫히는 골목부터",
     staff: [
       { role: "pm", n: 1, months: 12 },
       { role: "dev", n: 2, months: 12 },
@@ -76,7 +76,7 @@ export const BUDGET: Stage[] = [
   {
     step: "플랫폼",
     when: "2028년부터 해마다",
-    scope: "유동인구 대비 매출이 적은 상권 153곳 전체",
+    scope: "서울 전체 · 닫히는 골목 모두",
     staff: [
       { role: "pm", n: 1, months: 6 },
       { role: "dev", n: 1, months: 12 },

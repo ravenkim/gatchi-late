@@ -305,7 +305,7 @@ export function OwnerHub() {
           <p className="flex items-start gap-2 wrap-text text-sm text-muted-foreground">
             {supported ? <BadgeCheck className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden /> : <Users className="mt-0.5 size-4 shrink-0" aria-hidden />}
             <span className="min-w-0">
-              {supported ? <b className="text-positive">국가에서 지원 중인 지역이에요!</b> : `아직 지원 지역은 아니지만, 대표 포함 ${MIN_TEAMS}곳이 테마로 모이면 똑같이 켜져요.`}
+              {supported ? <b className="text-positive">국가에서 지원 중인 지역이에요!</b> : `아직 지원 지역은 아니지만, 대표 포함 ${MIN_TEAMS}곳이 한 이벤트로 모이면 똑같이 켜져요.`}
             </span>
           </p>
           {advice && (
@@ -324,7 +324,7 @@ export function OwnerHub() {
             <Flag className="size-6 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">
               <b className="block wrap-text text-xl tracking-tight">주변 사장님들과 신청하기</b>
-              <span className="mt-0.5 block wrap-text text-sm text-primary-foreground/80">{mine ? "신청해 둔 내용 보기 · 고치기" : `합의한 가게를 테마로 묶어 한 번에 · 대표 포함 ${MIN_TEAMS}곳 · 서울시 승인 뒤 켜져요`}</span>
+              <span className="mt-0.5 block wrap-text text-sm text-primary-foreground/80">{mine ? "신청해 둔 내용 보기 · 고치기" : `합의한 가게를 이벤트로 묶어 한 번에 · 대표 포함 ${MIN_TEAMS}곳 · 서울시 승인 뒤 켜져요`}</span>
             </span>
             <ArrowRight className="size-5 shrink-0" aria-hidden />
           </button>
@@ -363,7 +363,7 @@ export function OwnerHub() {
               })}
             </ul>
           ) : (
-            <p className="rounded-3xl border border-dashed border-border px-5 py-6 wrap-text text-[15px] text-muted-foreground">아직 열려 있는 동네 이벤트가 없어요. 위 버튼으로 {area.dong}의 첫 테마를 열어 보세요.</p>
+            <p className="rounded-3xl border border-dashed border-border px-5 py-6 wrap-text text-[15px] text-muted-foreground">아직 열려 있는 동네 이벤트가 없어요. 위 버튼으로 {area.dong}의 첫 이벤트를 열어 보세요.</p>
           )}
         </section>
 
@@ -377,7 +377,7 @@ export function OwnerHub() {
           onAction={() => setStart("join", { join: "event" })}
         >
           <p className="wrap-text text-[15px] leading-relaxed">
-            서울시가 연 행사 근처라 <b>테마나 서울시 승인 없이</b> 신청하면 바로 켜져요. 행사를 보러 온 손님이 끝나고 들르기 좋은 날이에요.
+            서울시가 연 행사 근처라 <b>이벤트 이름이나 서울시 승인 없이</b> 신청하면 바로 켜져요. 행사를 보러 온 손님이 끝나고 들르기 좋은 날이에요.
           </p>
           <ul className="mt-4 divide-y divide-border rounded-2xl border border-border" aria-label="오늘 근처 행사">
             {onNow.map(({ e, m: dist }) => (

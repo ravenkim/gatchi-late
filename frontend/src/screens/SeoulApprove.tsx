@@ -87,7 +87,7 @@ export function SeoulApprove() {
       <PageHead
         icon={<Stamp className="size-6 text-muted-foreground" aria-hidden />}
         title="신청 승인"
-        sub="사장님들이 테마로 묶어 올린 연장영업 신청을 확인하고 승인해요. 승인하면 그때 손님 화면에 켜지고, 그 가게들이 세금 혜택 대상이 돼요"
+        sub="사장님들이 이벤트로 묶어 올린 연장영업 신청을 확인하고 승인해요. 승인하면 그때 손님 화면에 켜지고, 그 가게들이 세금 혜택 대상이 돼요"
       />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <Panel id="h-wait" title="신청 내역" meta={`${waiting.length}건`}>
