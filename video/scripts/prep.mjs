@@ -22,7 +22,8 @@ fs.cpSync(path.join(front, "public/shots"), path.join(pub, "shots"), { recursive
 fs.cpSync(path.join(front, "public/fonts/pretendard/static"), path.join(pub, "fonts"), { recursive: true });
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
-const page = await browser.newPage({ viewport: { width: 1920, height: 1144 }, deviceScaleFactor: 1 });
+// 움직임 줄이기 설정으로 연다 — 슬라이드 등장 효과가 걸리지 않아 덜 올라온 채 찍히지 않는다
+const page = await browser.newPage({ viewport: { width: 1920, height: 1144 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
 await page.goto(`${BASE}/#/flows`, { waitUntil: "networkidle" });
 const data = await page.evaluate(async () => {
   const m = await import("/src/screens/flows/data.ts");

@@ -21,6 +21,7 @@ export function Alley3D({
   areaName = "삼청로",
   focus,
   interactive = false,
+  inPage = false,
   inset = 0,
   hour = 22,
   layers,
@@ -46,6 +47,10 @@ export function Alley3D({
   focus?: { lat: number; lon: number };
   /** 전체 화면(관제)처럼 페이지 스크롤과 겹치지 않으면 처음부터 조작 */
   interactive?: boolean;
+  /** 긴 페이지 맨 위에 놓인 지도 (대문) — 천천히 돌다가(4분에 한 바퀴) 사용자가 잡으면 멈추고, 마우스가 지도를 떠나면 다시 돈다.
+   *  드래그는 바로 되지만 휠 확대는 지도를 한 번 누른 뒤에만 받아(포인터가 나가면 다시 끔) 지나가던 페이지 스크롤이 지도에 걸리지 않고,
+   *  화면 밖으로 나가면 그리기를 쉰다. 지도 오른쪽 아래 출처 줄도 숨긴다(출처는 대문 맨 아래 '데이터 출처' 장에) */
+  inPage?: boolean;
   /** 오른쪽 패널이 가리는 폭(px) — 장면 가운데를 그만큼 옮긴다 */
   inset?: number;
   /** 시각(21~26) — 하늘·창 불빛 분위기 (관제 시간 막대) */
@@ -121,6 +126,32 @@ export function Alley3D({
   useEffect(() => {
     if (state === "ready" && focus) twin.current?.fly(focus);
   }, [focus?.lat, focus?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 긴 페이지 맨 위 지도 — 처음 자리를 잡은 뒤(위 fly가 회전을 끈다) 천천히 돌린다. 잡으면 장면이 회전을 끄고, 마우스가 떠나면 다시 켠다
+  // (손가락은 뗄 때마다 다시 돌면 거슬려서 그대로 둔다). 휠 확대는 지도를 누른 뒤에만, 포인터가 나가면 다시 끈다. 화면 밖이면 쉰다
+  useEffect(() => {
+    const el = box.current, t = twin.current;
+    if (!inPage || state !== "ready" || !el || !t) return;
+    t.setOrbitSpeed(0.25);
+    t.setOrbit(true);
+    t.setZoom(false);
+    const on = () => t.setZoom(true);
+    const off = (e: PointerEvent) => {
+      t.setZoom(false);
+      if (e.pointerType === "mouse") t.setOrbit(true);
+    };
+    const onVis = () => !document.hidden && t.setOrbit(true);
+    el.addEventListener("pointerdown", on);
+    el.addEventListener("pointerleave", off);
+    document.addEventListener("visibilitychange", onVis);
+    const io = new IntersectionObserver(([e]) => t.setPaused(!e.isIntersecting));
+    io.observe(el);
+    return () => {
+      el.removeEventListener("pointerdown", on);
+      el.removeEventListener("pointerleave", off);
+      document.removeEventListener("visibilitychange", onVis);
+      io.disconnect();
+    };
+  }, [inPage, state, focus?.lat, focus?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => void twin.current?.setShops(views, hour), [views, hour, state]);
   useEffect(() => void twin.current?.setPOIs(pois), [pois, state]);
   useEffect(() => void twin.current?.setZones(zones ?? []), [zones, state]);
@@ -146,7 +177,8 @@ export function Alley3D({
           스크롤로 돌아가기
         </button>
       )}
-      <div ref={credits} className="pointer-events-none absolute right-3 bottom-1 left-3 wrap-text text-right text-[9px] leading-3 text-muted-foreground opacity-70" />
+      {/* 대문(inPage)은 지도 위 출처 줄을 숨긴다(2026-12-19 요청) — 같은 출처가 대문 맨 아래 '데이터 출처' 장에 있다 */}
+      <div ref={credits} className={cn("pointer-events-none absolute right-3 bottom-1 left-3 wrap-text text-right text-[9px] leading-3 text-muted-foreground opacity-70", inPage && "hidden")} />
     </div>
   );
 }

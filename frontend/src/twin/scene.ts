@@ -74,6 +74,8 @@ export type TwinScene = {
   setSelected(id: string | null): void;
   fly(target: Preset | { shop: string } | { lat: number; lon: number }, instant?: boolean): void;
   setOrbit(on: boolean): void;
+  /** 자동 회전 속도 — 기본 0.5(2분에 한 바퀴). 대문은 더 느리게 */
+  setOrbitSpeed(v: number): void;
   /** 오른쪽 패널이 가리는 폭(px) — 장면 중심을 그만큼 왼쪽으로 */
   setInset(px: number): void;
   /** 골목 밖 지하철역·행사·야경명소 — 받침대 안이면 제자리, 밖이면 그 방향 가장자리에 표지판으로 */
@@ -84,6 +86,10 @@ export type TwinScene = {
   setZones(zones: Zone[]): void;
   /** 끄면 드래그·확대를 받지 않아 페이지 스크롤이 지나간다 (손님 화면 모바일) */
   setInteractive(on: boolean): void;
+  /** 켜면 그리기를 쉰다 — 대문에서 3D가 화면 밖으로 나갔을 때 (2026-12-19) */
+  setPaused(on: boolean): void;
+  /** 끄면 휠 확대를 받지 않아 페이지 스크롤이 지나간다(드래그는 그대로) — 대문에서 지도를 누르기 전 (2026-12-19) */
+  setZoom(on: boolean): void;
   destroy(): void;
 };
 
@@ -111,6 +117,8 @@ export type POI = {
 };
 /** 이벤트 구역 — 한 묶음(테마)의 가게 좌표들. 원은 가게들의 가운데에서 가장 먼 가게 + 여유까지 (2026-12-18 밤 요청 "같은 이벤트 구역끼리 묶어서 시각화") */
 export type Zone = { id: string; title: string; sub?: string; color: string; pts: { lat: number; lon: number }[] };
+/** 이벤트 구역 원의 진하기 — 바닥 채움 · 테두리 띠. 2026-12-19 요청 "영역 투명도를 좀 낮춰"로 옅게 했다(전에는 0.14 · 0.9) */
+const ZONE_FILL = 0.08, ZONE_BAND = 0.55;
 // shop·popup은 받침대 안에서는 표지판 대신 불빛 기둥 + 반딧불로 그린다(setPOIs). 이 색은 가장자리 표지판에만 쓴다
 const POI_COLOR: Record<POI["kind"], string> = { subway: "#3aa0ff", event: "#ff5fa2", night: "#8fd3ff", shop: "#d99a1c", popup: "#d99a1c", me: "#2f80ff" };
 
@@ -1150,8 +1158,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       const y = Math.max(...ps.map((p) => ground(p.x, p.n)), ground(cx, cn)) + 0.8;
       const col = new Color(z.color);
       const g = new Group();
-      const fill = new Mesh(new CircleGeometry(r, 64), new MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, side: DoubleSide, depthTest: false, depthWrite: false, toneMapped: false }));
-      const band = new Mesh(new RingGeometry(r - 2.6, r, 96), new MeshBasicMaterial({ color: col.clone().multiplyScalar(1.15), transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false, depthWrite: false, toneMapped: false }));
+      const fill = new Mesh(new CircleGeometry(r, 64), new MeshBasicMaterial({ color: col, transparent: true, opacity: ZONE_FILL, side: DoubleSide, depthTest: false, depthWrite: false, toneMapped: false }));
+      const band = new Mesh(new RingGeometry(r - 2.6, r, 96), new MeshBasicMaterial({ color: col.clone().multiplyScalar(1.15), transparent: true, opacity: ZONE_BAND, side: DoubleSide, depthTest: false, depthWrite: false, toneMapped: false }));
       for (const m of [fill, band]) {
         m.rotation.x = -Math.PI / 2;
         m.position.set(cx, y, -cn);
@@ -1508,6 +1516,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
 
   // ── 그리기 ──
   let raf = 0;
+  let paused = false;
   let lastHd = NaN;
   let post: "msaa" | "plain" | "off" = mobile ? "plain" : "msaa";
   let frames = 0;
@@ -1528,7 +1537,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const frame = (now: number) => {
     if (destroyed) return;
     raf = requestAnimationFrame(frame);
-    if (document.hidden) return;
+    if (document.hidden || paused) return;
     const time = opts.reducedMotion ? 0 : (now - t0) / 1000;
     if (flight) {
       const x = Math.min(1, (now - flight.start) / flight.dur);
@@ -1617,6 +1626,9 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     },
     fly,
     setOrbit,
+    setOrbitSpeed(v) {
+      controls.autoRotateSpeed = v;
+    },
     setInset(px) {
       if (px === inset) return;
       inset = px;
@@ -1627,6 +1639,12 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     setInteractive(on) {
       controls.enabled = on;
       renderer.domElement.style.touchAction = on ? "none" : "auto";
+    },
+    setPaused(on) {
+      paused = on;
+    },
+    setZoom(on) {
+      controls.enableZoom = on;
     },
     destroy() {
       if (destroyed) return;

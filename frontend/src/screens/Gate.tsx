@@ -1,4 +1,4 @@
-// 대문 — 맨 위에 역할 네 문(가게 사장님·일반 사용자·서울시 공무원·팝업을 여는 기업 — 주체 이름과 작은 바로가기 문구만), 그 아래로 이 사업의 기획 설명
+// 대문 — 맨 위에 제목과 살아 있는 3D 관제 한 칸(GateTwin.tsx, 2026-12-19), 그 아래 역할 네 문(가게 사장님·일반 사용자·서울시 공무원·팝업을 여는 기업 — 주체 이름과 작은 바로가기 문구만), 그 아래로 이 사업의 기획 설명
 //   문제 → 경제 효과(두괄식 — 답 먼저) → 해결 → 다섯 단계 흐름(네 주체 → 결과) → 앵커 팝업 → 누가 돈을 내나(세 단계) → 골목에서 상권으로 → 서비스 구성·예산 → 자주 묻는 질문 → 데이터 출처·참고 논문 → 더 보기
 // 꾸밈 규칙(Taste Skill 원칙을 손으로 적용): 장마다 큰 제목 한 줄 + 그림 하나. 번호·눈썹 글씨·긴 문단을 쓰지 않고, 문제 장에서 크기를 한 번 크게 바꾼다
 // 메뉴 지도는 src/app/nav.ts 한 곳. 숫자는 demo.json(상권분석서비스 분석)·lib/model.ts에서 읽는다 — 슬라이드와 같은 함수
@@ -16,6 +16,7 @@ import { AGGLO, DISPLACEMENT, economy, netOf, pct } from "@/lib/model";
 import { demo } from "@/store";
 import { href, POLL_MS, useSync } from "@/sync";
 import { useReducedMotion, useTheme } from "@/theme";
+import { GateTwin } from "./GateTwin";
 
 const cardVars = { "--spotlight-card-surface": "var(--card)", "--spotlight-card-border": "var(--border)", "--spotlight-card-shadow": "none" } as CSSProperties;
 export const S = demo.seoul;
@@ -37,13 +38,18 @@ export function Gate({ room }: { room: string | null }) {
         </div>
       )}
 
-      <section className="relative mx-auto max-w-6xl px-4 pt-14 pb-10 md:px-6 md:pt-20 md:pb-14">
-        <Mascot pose="wave" eager className="enter-3 absolute top-14 right-2 w-24 drop-shadow-[0_0_32px_var(--lit-soft)] sm:w-32 md:top-8 md:right-6 md:w-44" />
-        {/* 타이틀 — 움직이는 글자 효과에 기대지 않고 늘 보이게 그냥 글자로 둔다 (효과가 멈추면 제목이 통째로 안 보였다) */}
-        <h1 className="enter pr-24 text-6xl leading-[1.05] font-extrabold tracking-[-0.04em] sm:pr-0 md:text-7xl">같이 늦게</h1>
-        <p className="enter-2 mt-5 max-w-xl pr-24 text-lg leading-relaxed text-muted-foreground sm:pr-0 md:text-xl">
-          혼자 열면 손해지만, <span className="font-semibold text-lit">같이 열면</span> 우리 골목이 켜져요.
-        </p>
+      {/* 맨 위 — 왼쪽 제목, 오른쪽 살아 있는 3D 관제(2026-12-19 요청 "들어오자마자 호기심 끌 수 있게"). 1024px 아래에서는 제목 밑에 한 칸으로 */}
+      <section className="relative mx-auto max-w-6xl px-4 pt-14 pb-10 md:px-6 md:pt-20 md:pb-14 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-10 lg:pt-12 lg:pb-12">
+        <div className="min-w-0">
+          {/* 반디 — 좁은 화면은 제목 오른쪽 위, 두 칸(1024px~)에서는 3D와 겹치지 않게 제목 위에 */}
+          <Mascot pose="wave" eager className="enter-3 absolute top-14 right-2 w-24 drop-shadow-[0_0_32px_var(--lit-soft)] sm:w-32 md:top-8 md:right-6 md:w-44 lg:static lg:mb-3 lg:block lg:w-32" />
+          {/* 타이틀 — 움직이는 글자 효과에 기대지 않고 늘 보이게 그냥 글자로 둔다 (효과가 멈추면 제목이 통째로 안 보였다) */}
+          <h1 className="enter pr-24 text-6xl leading-[1.05] font-extrabold tracking-[-0.04em] sm:pr-0 md:text-7xl">같이 늦게</h1>
+          <p className="enter-2 mt-5 max-w-xl pr-24 text-lg leading-relaxed text-muted-foreground sm:pr-0 md:text-xl">
+            혼자 열면 손해지만, <span className="font-semibold text-lit">같이 열면</span> 우리 골목이 켜져요.
+          </p>
+        </div>
+        <GateTwin className="enter-3 mt-8 min-w-0 lg:mt-0" />
       </section>
 
       {/* 맨 위 — 네 역할로 바로 가기. 카드에는 주체 이름과 작은 바로가기 문구만 둔다(2026-12-18 밤, 기능 칩·설명 뺌). 카드 전체가 링크. 폰은 한 줄씩, 그 위로는 2×2, 넓은 화면(1280px~)은 한 줄에 넷 */}
@@ -89,21 +95,21 @@ export function Gate({ room }: { room: string | null }) {
       </section>
 
       <aside aria-label="이 화면 안내" className="mx-auto mt-6 max-w-6xl px-4 md:mt-8 md:px-6">
-        <div className="flex items-start gap-3 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-4 backdrop-blur md:px-6 md:py-5">
-          <Info className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
-          <p className="wrap-text text-[15px] leading-relaxed text-muted-foreground">
-            <b className="font-semibold text-foreground">이 첫 화면은 해커톤 심사용이에요.</b> 역할을 한곳에서 둘러보게 모아 두었어요. 실제 서비스에서는{" "}
-            <b className="font-semibold text-foreground">일반 사용자 · 사장님 · 서울시 공무원 · 기업</b>이 각자 자기 역할의 화면만 따로 보게 됩니다.
-          </p>
-        </div>
-        {/* 네 흐름을 실제 화면 캡처로 처음부터 끝까지 이은 지도 (#/flows, 2026-12-19) */}
-        <a href="#/flows" className="press mt-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold backdrop-blur hover:bg-accent md:px-6">
+        {/* 안내보다 위에 둔다(2026-12-19 요청 "이거 2개 순서 바꿔 줘"). 네 흐름을 실제 화면 캡처로 처음부터 끝까지 이은 지도 (#/flows, 2026-12-19) */}
+        <a href="#/flows" className="press flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold backdrop-blur hover:bg-accent md:px-6">
           <span className="flex min-w-0 items-center gap-3">
             <Route className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="wrap-text">전체 화면 흐름 보러가기</span>
           </span>
           <ArrowRight className="size-5 shrink-0" aria-hidden />
         </a>
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-4 backdrop-blur md:px-6 md:py-5">
+          <Info className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="wrap-text text-[15px] leading-relaxed text-muted-foreground">
+            <b className="font-semibold text-foreground">이 첫 화면은 해커톤 심사용이에요.</b> 역할을 한곳에서 둘러보게 모아 두었어요. 실제 서비스에서는{" "}
+            <b className="font-semibold text-foreground">일반 사용자 · 사장님 · 서울시 공무원 · 기업</b>이 각자 자기 역할의 화면만 따로 보게 됩니다.
+          </p>
+        </div>
       </aside>
 
       {/* 아래 — 사업 설명. 장마다 큰 제목 한 줄 + 그림 하나 */}

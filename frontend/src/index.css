@@ -292,6 +292,28 @@
   .moment { transform: none; }
 }
 
+/* 발표 슬라이드(#/about) 등장 — 장이 켜질 때(.deck-on) 제목 → 본문 순서로 한 번 살짝 올라온다 (About.tsx의 data-in · data-stagger · at()).
+   과하지 않게(2026-12-19 요청): 한 장에 1초 안에 끝나고, 튀거나 계속 도는 움직임은 두지 않는다.
+   --at 시작(ms) · --n 차례(data-stagger 자식) · --gap 차례 간격. 움직임 줄이기 설정이면 아예 걸지 않는다 — PDF·영상 캡처(export-deck.mjs · video prep.mjs)도 그 설정으로 찍는다 */
+[data-stagger] > :nth-child(2) { --n: 1; }
+[data-stagger] > :nth-child(3) { --n: 2; }
+[data-stagger] > :nth-child(4) { --n: 3; }
+[data-stagger] > :nth-child(5) { --n: 4; }
+[data-stagger] > :nth-child(6) { --n: 5; }
+[data-stagger] > :nth-child(7) { --n: 6; }
+[data-stagger] > :nth-child(8) { --n: 7; }
+@media (prefers-reduced-motion: no-preference) {
+  .deck-on :is([data-in], [data-stagger] > *) { animation: deck-up 500ms var(--ease-enter) both; animation-delay: calc(var(--at, 0) * 1ms + var(--n, 0) * var(--gap, 80ms)); }
+  .deck-on [data-in="fade"] { animation-name: deck-fade; animation-duration: 600ms; }
+  .deck-on [data-in="grow"] { animation-name: deck-grow; animation-duration: 550ms; transform-origin: left center; }
+  .deck-on [data-in="dot"] { animation-name: deck-dot; animation-duration: 280ms; }
+  .deck-on .deck-bandi { animation: deck-fade 600ms var(--ease-enter) 200ms both; }
+}
+@keyframes deck-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes deck-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes deck-grow { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes deck-dot { from { opacity: 0.12; } to { opacity: 1; } }
+
 /* 스크롤바 — 테마 색을 따르는 얇은 막대 (화살표 없음) */
 * {
   scrollbar-width: thin;

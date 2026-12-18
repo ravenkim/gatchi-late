@@ -32,6 +32,7 @@
 | 7분 발표 대본 · 실패 대비 · Q&A | [demo-script.md](demo-script.md) — 발표·시연 대본 |
 | 슬라이드 26장을 넘기며 읽는 말 (녹음본 정리) | [presentation-script.md](presentation-script.md) — 발표 대본 |
 | 슬라이드 26장 구성 | [product-plan.md](product-plan.md) §5.7 |
+| 읽는 사람용 발표자료 PDF (표지 · 슬라이드와 대본 · 전체 화면 구성) | `frontend`에서 `npm run deck:pdf` → `npm run book:pdf` (`scripts/export-book.mjs`) |
 | 근거 수치 | [../data/evidence.md](../data/evidence.md) |
 
 ## 기획 기록

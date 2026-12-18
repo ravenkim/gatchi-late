@@ -4,9 +4,11 @@
 // 무대는 1920×1080 고정이고 창 크기에 맞춰 통째로 줄인다. 글자는 한 줄씩(제목만 <br />), 상자·번호 동그라미·작은 머리말 없이 여백과 가는 줄로 나눈다.
 // 대문과 같은 표·숫자는 Gate.tsx가 내보내는 것을 그대로 읽고, 화면 흐름은 flows/data.ts(화면 목록)에서 읽는다.
 // 장 아래 왼쪽의 출처 줄·안내 줄은 두지 않는다(2026-12-19 요청 "하단 좌측 아래 한 줄 없어도 될 것 같아") — 출처는 25장에 모으고, 쪽 번호만 오른쪽 아래에 둔다.
+// 등장 효과: 장이 켜지면(`deck-on`) 제목 → 본문 순서로 한 번 살짝 올라온다. 과하지 않게(2026-12-19 요청) — 한 장에 1초 안, 튀거나 계속 도는 움직임은 없다. 눌러서 하나씩 나오는 것은 없다(→ 한 번 = 한 장 그대로, 7분 발표).
+//   `data-in`(up · fade · grow · dot) = 그 요소 하나, `data-stagger` = 자식들이 차례로. 시작 시각은 `at(ms, 간격)`. CSS는 index.css 맨 아래 — 움직임 줄이기 설정이면 걸지 않는다(PDF·영상 캡처는 그 설정으로 찍는다).
 // PDF는 scripts/export-deck.mjs가 `section[aria-roledescription=슬라이드]`를 → 키로 넘기며 찍는다(아래 막대 64px + 무대 1080px = 창 1144px).
 import { ArrowRight, ChevronLeft, ChevronRight, Home, Maximize, MoonStar, Stamp, Store, TrendingUp } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { Mascot } from "@/app/Mascot";
 import { ROLES } from "@/app/nav";
@@ -85,6 +87,9 @@ const GUEST_INFO: InfoCol[] = [
   [{ t: "내 위치 기반 추천", crops: [{ id: "G2", y: 440, h: 175 }, { id: "G4", y: 262, h: 785 }] }],
 ];
 
+/** 등장 시작 시각(ms)과, `data-stagger` 자식 사이 간격(ms) */
+const at = (ms: number, gap?: number) => ({ "--at": ms, ...(gap ? { "--gap": `${gap}ms` } : null) }) as CSSProperties;
+
 type Deck = { name: string; body: ReactNode; plain?: true };
 
 const DECK: Deck[] = [
@@ -92,17 +97,35 @@ const DECK: Deck[] = [
     name: "표지",
     plain: true,
     body: (
-      <div className="absolute inset-0 flex items-center px-[140px]">
-        <div className="absolute top-1/2 right-[-140px] size-[1100px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,var(--lit-soft),transparent)] opacity-80" aria-hidden />
-        <div className="relative">
-          <h1 className="text-[236px] leading-none font-extrabold tracking-[-0.05em]">같이 늦게</h1>
-          <p className="mt-[60px] text-[70px] leading-[1.32] font-semibold tracking-[-0.03em] text-muted-foreground">
-            혼자 열면 손해지만,
-            <br />
-            <span className="text-lit">같이 열면</span> <span className="text-foreground">우리 골목이 켜져요.</span>
-          </p>
+      // 읽는 사람용 발표자료 PDF의 표지(scripts/export-book.mjs `.cover`)와 같은 그림 — 3D 관제 화면(public/screens/twin.webp)의 지도 부분 위에
+      // 서비스 이름 · 한 줄 가치 제안 · 반디(2026-12-19 요청 "pdf 표지를 ppt에도"). 자리·크기는 그 표지와 같은 px이고, 한쪽을 고치면 다른 쪽도 고친다.
+      // 왼쪽은 바탕색으로 덮어 글자가 읽히게 하고(제출 썸네일), 반디 뒤는 어둡게 깔아 지도에 묻히지 않게 한다.
+      <div className="absolute inset-0">
+        <div data-in="fade" className="absolute inset-0" aria-hidden>
+          <div className="absolute inset-0 bg-[url(/screens/twin.webp)] bg-[length:3162px_auto] bg-[position:-270px_-190px] bg-no-repeat brightness-[1.55] saturate-[1.25]" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: [
+                "linear-gradient(90deg, var(--background) 0%, var(--background) 30%, color-mix(in srgb, var(--background) 95%, transparent) 42%, color-mix(in srgb, var(--background) 62%, transparent) 52%, color-mix(in srgb, var(--background) 12%, transparent) 66%, color-mix(in srgb, var(--background) 12%, transparent) 100%)",
+                "linear-gradient(180deg, color-mix(in srgb, var(--background) 50%, transparent) 0%, transparent 18%, transparent 80%, color-mix(in srgb, var(--background) 70%, transparent) 100%)",
+              ].join(", "),
+            }}
+          />
+          <div
+            className="absolute top-[440px] left-[1270px] size-[660px]"
+            style={{ background: "radial-gradient(color-mix(in srgb, var(--lit-soft) 90%, transparent) 0%, color-mix(in srgb, var(--background) 50%, transparent) 46%, transparent 70%)" }}
+          />
         </div>
-        <Mascot pose="wave" eager className="absolute top-1/2 right-[110px] w-[500px] -translate-y-1/2" />
+        <h1 data-in="up" className="absolute top-[292px] left-[140px] text-[232px] leading-none font-extrabold tracking-[-11px]">같이 늦게</h1>
+        <p data-in="up" style={at(100)} className="absolute top-[600px] left-[144px] text-[70px] leading-[1.32] font-semibold tracking-[-2px] text-muted-foreground">
+          혼자 열면 손해지만,
+          <br />
+          <span className="text-lit">같이 열면</span> <span className="text-foreground">우리 골목이 켜져요.</span>
+        </p>
+        <div className="deck-bandi absolute top-[540px] left-[1370px] size-[460px]" style={{ filter: "drop-shadow(0 0 22px color-mix(in srgb, var(--lit) 50%, transparent))" }}>
+          <Mascot pose="wave" eager className="size-full" />
+        </div>
       </div>
     ),
   },
@@ -110,21 +133,21 @@ const DECK: Deck[] = [
     name: "마스코트",
     body: (
       <Body>
-        <div className="absolute top-1/2 right-[-60px] size-[1000px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,var(--lit-soft),transparent)] opacity-70" aria-hidden />
+        <div className="absolute top-1/2 right-[-60px] size-[1000px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,var(--lit-soft),transparent)] opacity-70" data-in="fade" aria-hidden />
         <div className="relative flex flex-1 flex-col">
           <T>마스코트 반디!</T>
-          <p className="mt-[40px] text-[44px] leading-[1.45] font-semibold tracking-[-0.02em] text-muted-foreground">
+          <p data-in="up" style={at(100)} className="mt-[40px] text-[44px] leading-[1.45] font-semibold tracking-[-0.02em] text-muted-foreground">
             다같이 불을 키면 아름다워지는 상권
             <br />
             <span className="text-foreground">그래서 반딧불이입니다</span>
           </p>
-          <div className="mt-auto flex gap-[28px]">
+          <div data-stagger style={at(200, 60)} className="mt-auto flex gap-[28px]">
             {(["wave", "think", "map", "watch", "sleep"] as const).map((p) => (
               <Mascot key={p} pose={p} eager className="w-[156px]" />
             ))}
           </div>
         </div>
-        <Mascot pose="cheer" eager className="absolute top-[260px] right-[150px] w-[580px]" />
+        <Mascot pose="cheer" eager className="deck-bandi absolute top-[260px] right-[150px] w-[580px]" />
       </Body>
     ),
   },
@@ -138,7 +161,7 @@ const DECK: Deck[] = [
           가게들이 일찍 문을 닫습니다
         </T>
         <div className="my-auto flex items-end justify-between">
-          <div>
+          <div data-in="up" style={at(150)}>
             <p className="text-[248px] leading-[0.86] font-extrabold tracking-[-0.05em] tabular-nums">
               {eok(S.missedYear)}
               <span className="ml-[14px] text-[92px] tracking-normal">원</span>
@@ -146,10 +169,10 @@ const DECK: Deck[] = [
             <p className="mt-[52px] text-[36px] text-muted-foreground">닫히는 골목 {S.closed}곳이 해마다 놓치는 밤 매출</p>
           </div>
           {SC && (
-            <figure className="w-[600px]">
+            <figure data-in="up" style={at(260)} className="w-[600px]">
               <figcaption className="mb-[34px] text-[30px] font-semibold text-muted-foreground">삼청동 · 밤 9시 이후, 저녁 대비</figcaption>
-              <Meter label="사람" v={SC.popRet} className="bg-foreground" />
-              <Meter label="매출" v={SC.salesRet} className="bg-negative" />
+              <Meter label="사람" v={SC.popRet} className="bg-foreground" at={340} />
+              <Meter label="매출" v={SC.salesRet} className="bg-negative" at={420} />
             </figure>
           )}
         </div>
@@ -165,7 +188,7 @@ const DECK: Deck[] = [
           <br />
           활성화하는 데 사용한 돈보다 세금과 일자리가 더 늘어납니다
         </T>
-        <div className="my-auto grid grid-cols-3 gap-x-[72px]">
+        <div data-stagger style={at(180, 100)} className="my-auto grid grid-cols-3 gap-x-[72px]">
           <Big v={Math.round(net / 1e8).toLocaleString("ko-KR")} u="억 원" k="새로 생기는 밤 매출 · 해마다" />
           <Big v={Math.round(eco.vat / 1e8).toLocaleString("ko-KR")} u="억 원" k="부가세 · 해마다" />
           <Big v={Math.round(eco.jobs).toLocaleString("ko-KR")} u="명" k="일자리" />
@@ -178,7 +201,7 @@ const DECK: Deck[] = [
     plain: true,
     body: (
       <div className="absolute inset-0 flex items-center justify-center">
-        <p className="text-[440px] leading-none font-extrabold tracking-[-0.05em]">HOW?</p>
+        <p data-in="fade" className="text-[440px] leading-none font-extrabold tracking-[-0.05em]">HOW?</p>
       </div>
     ),
   },
@@ -196,7 +219,7 @@ const DECK: Deck[] = [
           사용자에게 노출이 되는 구조입니다.
         </T>
         <div className="my-auto">
-        <ol className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start">
+        <ol data-stagger style={at(180, 70)} className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start">
           <Step icon={Store} t="사장님들끼리 연장 영업을 신청!" d={`${MIN_TEAMS}곳 이상이 이벤트와 혜택을 정해 한 번에`} />
           <Arrow />
           <Step icon={Stamp} t="서울시 공무원 승인" d="담당 공무원이 신청을 확인해요" />
@@ -212,7 +235,7 @@ const DECK: Deck[] = [
     plain: true,
     body: (
       <div className="absolute inset-0 flex items-center justify-center">
-        <p className="text-[440px] leading-none font-extrabold tracking-[-0.05em]">WHY?</p>
+        <p data-in="fade" className="text-[440px] leading-none font-extrabold tracking-[-0.05em]">WHY?</p>
       </div>
     ),
   },
@@ -223,7 +246,7 @@ const DECK: Deck[] = [
         <Body>
           <T className="text-[56px] leading-[1.24]">{c.title}</T>
           <div className="my-auto pt-[24px]">
-            <div className="mx-auto" style={{ width: `min(100%, ${Math.round((INFO_H * c.w) / c.h)}px)` }}>
+            <div data-in="up" className="mx-auto" style={{ ...at(150), width: `min(100%, ${Math.round((INFO_H * c.w) / c.h)}px)` }}>
               <Crop id="O2" alt={`우리 동네 한 장 — ${c.name}`} x={c.x} y={c.y} w={c.w} h={c.h} />
             </div>
           </div>
@@ -242,7 +265,7 @@ const DECK: Deck[] = [
           <br />
           골목의 빈 점포에 기업들의 팝업을 초대합니다
         </T>
-        <ol className="my-auto grid grid-cols-[repeat(4,1fr)_1.25fr]">
+        <ol data-stagger style={at(180, 70)} className="my-auto grid grid-cols-[repeat(4,1fr)_1.25fr]">
           {FLOW.map((f) => (
             <li key={f.who} className="border-l border-border pr-[20px] pl-[32px]">
               <f.icon className={cn("size-[60px]", f.lit && "text-lit")} strokeWidth={1.5} aria-hidden />
@@ -278,7 +301,7 @@ const DECK: Deck[] = [
           해당 자본으로 동네 주민의 플리마켓과 골목 가게들을 지원합니다.
         </T>
         <div className="my-auto">
-        <ul className="grid grid-cols-6 gap-[24px]" aria-label="자리 6개 — 골목 가게 3, 동네 마켓 셀러 1, 기업 2">
+        <ul data-stagger style={at(180, 45)} className="grid grid-cols-6 gap-[24px]" aria-label="자리 6개 — 골목 가게 3, 동네 마켓 셀러 1, 기업 2">
           {(["alley", "alley", "alley", "local", "brand", "brand"] as const).map((t, i) => {
             const X = TIERS[t];
             return (
@@ -288,7 +311,7 @@ const DECK: Deck[] = [
             );
           })}
         </ul>
-        <ul className="mt-[48px] grid grid-cols-6 gap-[24px]">
+        <ul data-stagger style={at(320, 60)} className="mt-[48px] grid grid-cols-6 gap-[24px]">
           {(["alley", "local", "brand"] as const).map((t) => (
             <li key={t} className={{ alley: "col-span-3", local: "col-span-1", brand: "col-span-2" }[t]}>
               <p className="text-[38px] font-bold tracking-[-0.02em]">{TIERS[t].label}</p>
@@ -307,7 +330,7 @@ const DECK: Deck[] = [
     plain: true,
     body: (
       <div className="absolute inset-0 flex items-center justify-center">
-        <p className="text-center text-[140px] leading-[1.22] font-extrabold tracking-[-0.04em] whitespace-nowrap">
+        <p data-in="fade" className="text-center text-[140px] leading-[1.22] font-extrabold tracking-[-0.04em] whitespace-nowrap">
           그럼 사용자는
           <br />
           어떻게 찾아오게 될까요?
@@ -322,7 +345,7 @@ const DECK: Deck[] = [
     plain: true,
     body: (
       <div className="absolute inset-0 flex items-center justify-center">
-        <p className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">WHERE?</p>
+        <p data-in="fade" className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">WHERE?</p>
       </div>
     ),
   },
@@ -333,8 +356,10 @@ const DECK: Deck[] = [
     body: (
       <>
         <T className="absolute top-[32px] left-[120px]">지도는 3D로 보기 편하게!</T>
-        <p className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">다양한 테마를 지원</p>
+        <p data-in="fade" style={at(100)} className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">다양한 테마를 지원</p>
         <img
+          data-in="fade"
+          style={at(150)}
           src="/screens/twin.webp"
           width={1917}
           height={941}
@@ -372,7 +397,7 @@ const DECK: Deck[] = [
     plain: true,
     body: (
       <div className="absolute inset-0 flex items-center justify-center">
-        <p className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">계획은?</p>
+        <p data-in="fade" className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">계획은?</p>
       </div>
     ),
   },
@@ -385,7 +410,7 @@ const DECK: Deck[] = [
           <br />
           단계별로 서울 전체로 넓혀 갑니다
         </T>
-        <ol className="my-auto grid grid-cols-3">
+        <ol data-stagger style={at(180, 110)} className="my-auto grid grid-cols-3">
           {STAGES.map((s, i) => (
             <li key={s.step} className="border-l border-border pr-[36px] pl-[36px]">
               <p className="flex items-baseline gap-[20px]">
@@ -424,7 +449,7 @@ const DECK: Deck[] = [
       <Body>
         <T>지금은 해커톤용으로, 실증부터는 공공 서비스로 운영합니다</T>
         <div className="my-auto">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-[36px]">
+        <div data-stagger style={at(180, 110)} className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-[36px]">
           {(["now", "next"] as const).map((k, i) => (
             <Fragment key={k}>
               {i > 0 && <ArrowRight className="size-[44px] text-muted-foreground" aria-hidden />}
@@ -444,9 +469,9 @@ const DECK: Deck[] = [
     body: (
       <Body>
         {/* 제목 문장이 우리의 모토다 — 그 위에 모토를 다시 떠올리게 하는 한 줄(2026-12-19 요청, 이 장만 제목 위에 작은 줄을 둔다) */}
-        <p className="mb-[14px] text-[34px] font-semibold tracking-[-0.02em] whitespace-nowrap text-muted-foreground">다시 한번, 우리의 모토</p>
-        <T>하나의 골목에서 하나의 상권으로 넓혀 갑니다</T>
-        <ol className="my-auto grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start gap-x-[44px]">
+        <p data-in="up" className="mb-[14px] text-[34px] font-semibold tracking-[-0.02em] whitespace-nowrap text-muted-foreground">다시 한번, 우리의 모토</p>
+        <T style={at(80)}>하나의 골목에서 하나의 상권으로 넓혀 갑니다</T>
+        <ol data-stagger style={at(200, 70)} className="my-auto grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start gap-x-[44px]">
           {GROW.map((g, i) => (
             <Fragment key={g.step}>
               {i > 0 && (
@@ -456,9 +481,11 @@ const DECK: Deck[] = [
               )}
               <li>
                 <span className="grid grid-cols-8 gap-[12px]" aria-hidden>
-                  {Array.from({ length: GROW_DOTS }, (_, d) => (
-                    <span key={d} className={cn("aspect-square rounded-full", g.on.includes(d) ? "bg-foreground" : "bg-foreground/12")} />
-                  ))}
+                  {/* 켜진 점은 차례로 켜진다 — 골목 하나 → 옆 골목 → 상권 전체 (칸 차례는 data-stagger가 더한다) */}
+                  {Array.from({ length: GROW_DOTS }, (_, d) => {
+                    const rank = g.on.indexOf(d);
+                    return <span key={d} data-in={rank < 0 ? undefined : "dot"} style={rank < 0 ? undefined : at(300 + rank * 6)} className={cn("aspect-square rounded-full", rank < 0 ? "bg-foreground/12" : "bg-foreground")} />;
+                  })}
                 </span>
                 <p className="mt-[52px] text-[28px] font-semibold text-muted-foreground">{g.n}</p>
                 <p className="mt-[6px] text-[52px] font-bold tracking-[-0.03em]">{g.step}</p>
@@ -474,7 +501,7 @@ const DECK: Deck[] = [
     body: (
       <Body>
         <T>쓴 데이터와 참고한 논문을 모두 밝힙니다</T>
-        <div className="my-auto grid grid-cols-4 gap-x-[56px]">
+        <div data-stagger style={at(180, 80)} className="my-auto grid grid-cols-4 gap-x-[56px]">
           {SOURCES.map((g) => (
             <section key={g.h} className="border-t border-border pt-[26px]">
               <h3 className="text-[32px] font-bold tracking-[-0.02em]">{g.h}</h3>
@@ -494,7 +521,7 @@ const DECK: Deck[] = [
     plain: true,
     body: (
       <div className="absolute inset-0 flex items-center justify-between px-[140px]">
-        <div>
+        <div data-in="up">
           <h2 className="text-[168px] leading-none font-extrabold tracking-[-0.05em]">같이 늦게</h2>
           <p className="mt-[48px] text-[52px] leading-[1.35] font-semibold tracking-[-0.03em] text-muted-foreground">
             혼자 열면 손해지만,
@@ -508,7 +535,7 @@ const DECK: Deck[] = [
             <dd className="font-semibold">{REPO.replace("https://", "")}</dd>
           </dl>
         </div>
-        <figure className="flex flex-col items-center">
+        <figure data-in="fade" style={at(200)} className="flex flex-col items-center">
           <Qr url={REPO} />
           <figcaption className="mt-[30px] text-[34px] font-semibold">코드 저장소</figcaption>
         </figure>
@@ -522,8 +549,8 @@ function Body({ children }: { children: ReactNode }) {
 }
 
 /** 큰 제목 — 발표자가 그대로 읽는 한 문장 */
-function T({ children, className }: { children: ReactNode; className?: string }) {
-  return <h2 className={cn("text-[62px] leading-[1.24] font-bold tracking-[-0.03em] whitespace-nowrap", className)}>{children}</h2>;
+function T({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return <h2 data-in="up" style={style} className={cn("text-[62px] leading-[1.24] font-bold tracking-[-0.03em] whitespace-nowrap", className)}>{children}</h2>;
 }
 
 /** " · "로 이은 글을 구절마다 한 줄씩 */
@@ -541,12 +568,12 @@ function Lines({ t }: { t: string }) {
   );
 }
 
-function Meter({ label, v, className }: { label: string; v: number; className: string }) {
+function Meter({ label, v, className, at: t }: { label: string; v: number; className: string; at: number }) {
   return (
     <div className="mb-[22px] grid grid-cols-[84px_1fr_150px] items-center gap-[20px]">
       <span className="text-[34px] font-semibold">{label}</span>
       <span className="h-[28px] overflow-hidden rounded-full bg-secondary" role="img" aria-label={`${label} ${pct(v)} 남음`}>
-        <span className={cn("block h-full rounded-full", className)} style={{ width: `${Math.max(3, Math.min(100, v * 100))}%` }} />
+        <span data-in="grow" className={cn("block h-full rounded-full", className)} style={{ ...at(t), width: `${Math.max(3, Math.min(100, v * 100))}%` }} />
       </span>
       <span className="text-right text-[60px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">{pct(v)}</span>
     </div>
@@ -591,11 +618,11 @@ function ScreenFlow({ role, title, picks, phone = false, small = false, sub }: {
   return (
     <>
       <div className="absolute top-[110px] left-[120px] w-[520px]">
-        {R && <R.icon className="size-[64px]" strokeWidth={1.5} aria-hidden />}
-        <T className={cn("mt-[44px]", small ? "text-[46px]" : "text-[54px]")}>{title}</T>
-        {sub && <p className="mt-[36px] text-[28px] leading-[1.5] text-muted-foreground">{sub}</p>}
+        {R && <R.icon data-in="up" className="size-[64px]" strokeWidth={1.5} aria-hidden />}
+        <T className={cn("mt-[44px]", small ? "text-[46px]" : "text-[54px]")} style={at(80)}>{title}</T>
+        {sub && <p data-in="up" style={at(160)} className="mt-[36px] text-[28px] leading-[1.5] text-muted-foreground">{sub}</p>}
       </div>
-      <ol className={cn("absolute right-[120px] left-[700px] grid", phone ? "top-[190px] grid-cols-4 gap-x-[36px]" : "top-[124px] grid-cols-2 gap-x-[44px] gap-y-[40px]")}>
+      <ol data-stagger style={at(180, 80)} className={cn("absolute right-[120px] left-[700px] grid", phone ? "top-[190px] grid-cols-4 gap-x-[36px]" : "top-[124px] grid-cols-2 gap-x-[44px] gap-y-[40px]")}>
         {picks.map((p, i) => {
           const s = SCREENS.get(p.id);
           if (!s) return null;
@@ -621,7 +648,7 @@ function ScreenFlow({ role, title, picks, phone = false, small = false, sub }: {
 function InfoCols({ cols, who }: { cols: InfoCol[]; who: string }) {
   return (
     <Body>
-      <ul className="my-auto grid items-start gap-x-[40px]" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+      <ul data-stagger className="my-auto grid items-start gap-x-[40px]" style={{ ...at(0, 90), gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
         {cols.map((col, i) => (
           <li key={i} className="flex flex-col gap-[30px]">
             {col.map((g) => (
@@ -646,8 +673,8 @@ function ShotPage({ title, note, id, parts }: { title: string; note: string; id:
   return (
     <>
       <T className="absolute top-[32px] left-[120px]">{title}</T>
-      <p className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">{note}</p>
-      <div className="absolute top-[146px] right-[120px] bottom-[40px] left-[120px] flex items-center gap-[40px]">
+      <p data-in="fade" style={at(100)} className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">{note}</p>
+      <div data-stagger style={at(160, 120)} className="absolute top-[146px] right-[120px] bottom-[40px] left-[120px] flex items-center gap-[40px]">
         {parts.map((c) => (
           <div key={c.y} className="min-w-0 flex-1">
             <Crop id={id} alt={`서울시 ${note} 화면`} x={160} y={c.y} w={1280} h={c.h} />
@@ -732,7 +759,7 @@ export function About() {
               aria-label={`${i + 1}장 ${d.name}`}
               aria-hidden={i !== k}
               inert={i !== k}
-              className={cn("absolute inset-0 overflow-hidden bg-background transition-opacity duration-500 motion-reduce:transition-none", i === k ? "opacity-100" : "pointer-events-none opacity-0")}
+              className={cn("absolute inset-0 overflow-hidden bg-background transition-opacity duration-500 motion-reduce:transition-none", i === k ? "deck-on opacity-100" : "pointer-events-none opacity-0")}
             >
               {d.body}
               {!d.plain && (

@@ -16,7 +16,8 @@ const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bu
 fs.mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
-const ctx = await browser.newContext({ viewport: { width: 1920, height: 1144 }, deviceScaleFactor: 2 });
+// 움직임 줄이기 설정으로 연다 — 슬라이드 등장 효과(index.css deck-*)가 걸리지 않아, 찍는 순간 글자가 덜 올라온 채 찍히지 않는다
+const ctx = await browser.newContext({ viewport: { width: 1920, height: 1144 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
 await ctx.addInitScript((t) => localStorage.setItem("gatchi-late-theme", t), THEME);
 if (FROM) await ctx.route(`${SITE}/**`, async (r) => r.fulfill({ response: await r.fetch({ url: FROM + r.request().url().slice(SITE.length) }) }));
 const page = await ctx.newPage();
