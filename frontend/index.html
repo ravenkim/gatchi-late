@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="night">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,6 +8,17 @@
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/pretendard/variable/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/fonts/pretendard/variable/pretendardvariable.css" />
+    <script>
+      // 첫 페인트 전에 색상 셋 적용 (src/theme.ts와 같은 키·목록). 저장된 게 없으면 '대비 높이기' 설정 → 고대비, 아니면 앰버 밤
+      (function () {
+        var ids = { night: "#0e0d0c", neon: "#080c12", blossom: "#120b0e", forest: "#0a0f0b", day: "#f7f4ef", contrast: "#000000" };
+        var t = null;
+        try { t = localStorage.getItem("gatchi-late-theme"); } catch (e) {}
+        if (!ids[t]) t = matchMedia("(prefers-contrast: more)").matches ? "contrast" : "night";
+        document.documentElement.dataset.theme = t;
+        document.querySelector('meta[name="theme-color"]').setAttribute("content", ids[t]);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -26,7 +26,7 @@ export function ProfitBars({ alone, together, width = 600, height = 220 }: Props
     <svg className="chart" viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label="연장 시간대별 예상 이익, 혼자 열 때와 함께 열 때">
       {ticks.map((v) => (
         <g key={v}>
-          <line x1={left} x2={width - right} y1={y(v)} y2={y(v)} stroke={v === 0 ? "#6b6762" : "#262421"} strokeWidth={v === 0 ? 1.5 : 1} />
+          <line x1={left} x2={width - right} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--axis)" : "var(--grid)"} strokeWidth={v === 0 ? 1.5 : 1} />
           <text x={left - 8} y={y(v)} textAnchor="end" dominantBaseline="middle">
             {v === 0 ? "0" : `${v > 0 ? "+" : "−"}${Math.abs(v / 10000)}만`}
           </text>
@@ -40,8 +40,8 @@ export function ProfitBars({ alone, together, width = 600, height = 220 }: Props
         );
         return (
           <g key={a.from}>
-            {bar(a.profit, cx - bw - gap / 2, "#6b6762")}
-            {bar(t.profit, cx + gap / 2, "var(--accent)")}
+            {bar(a.profit, cx - bw - gap / 2, "var(--alone)")}
+            {bar(t.profit, cx + gap / 2, "var(--lit)")}
             <text x={cx} y={height - 8} textAnchor="middle">{`${hourLabel(a.from)}–${hourLabel(a.from + 1)}`}</text>
           </g>
         );

@@ -1,82 +1,111 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, Suspense, lazy, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "./styles.css";
+import "./index.css";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { tabOf } from "./app/nav";
+import { Shell } from "./app/Shell";
+import { Biz } from "./screens/Biz";
+import { Gate } from "./screens/Gate";
+import { Join } from "./screens/Join";
 import { Merchant } from "./screens/Merchant";
 import { Seoul } from "./screens/Seoul";
+import { SeoulPopup } from "./screens/SeoulPopup";
+import { SeoulApprove } from "./screens/SeoulApprove";
+import { Stage } from "./screens/Stage";
 import { Tonight } from "./screens/Tonight";
-import { demo, resetDemo } from "./store";
+import { enterRoom, href, parseHash } from "./sync";
 
-const ROUTES = [
-  { hash: "#/", label: "사장님", el: <Merchant /> },
-  { hash: "#/tonight", label: "오늘 밤 골목", el: <Tonight /> },
-  { hash: "#/seoul", label: "서울시", el: <Seoul /> },
-];
+// 3D(three.js)와 발표 슬라이드는 처음 열 때만 받는다
+const Twin = lazy(() => import("./screens/Twin").then((m) => ({ default: m.Twin })));
+const About = lazy(() => import("./screens/About").then((m) => ({ default: m.About })));
 
-function Mark() {
+// 주소: #/경로?room=K7QX — room이 있으면 공유 방 모드 (docs/design.md §4.4), 화면 목록은 docs/product-plan.md §4
+const TITLES: Record<string, string> = {
+  "/": "같이 늦게 — 골목 공동 연장 영업",
+  "/owner": "사장님 — 같이 늦게",
+  "/tonight": "오늘 밤 — 같이 늦게",
+  "/seoul": "서울시 — 같이 늦게",
+  "/twin": "3D 관제 — 같이 늦게",
+  "/biz": "기업 · 팝업 공고 — 같이 늦게",
+  "/join": "참여 — 같이 늦게",
+  "/stage": "발표 — 같이 늦게",
+  "/about": "서비스 소개 — 같이 늦게",
+};
+
+/** 예선 때 사장님 화면이 '/'였다 — 방 링크(#/?room=X)로 오면 사장님 화면으로 보낸다 */
+function legacy(hash: string): string | null {
+  const r = parseHash(hash);
+  return r.path === "/" && r.room ? href("/owner", r.room) : null;
+}
+
+const first = legacy(location.hash);
+if (first) history.replaceState(null, "", first);
+enterRoom(parseHash(location.hash).room); // 첫 화면 전에 방 모드 시작
+
+function useRoute() {
+  const [route, setRoute] = useState(() => parseHash(location.hash));
+  useEffect(() => {
+    const onHash = () => {
+      const to = legacy(location.hash);
+      if (to) history.replaceState(null, "", to);
+      const r = parseHash(location.hash);
+      enterRoom(r.room);
+      setRoute(r);
+      if (r.path !== "/about") window.scrollTo(0, 0);
+    };
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, []);
+  return route;
+}
+
+function Loading() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="#2a2826" />
-      <rect x="5" y="9" width="5" height="9" fill="#f2b33d" />
-      <rect x="14" y="6" width="5" height="12" fill="#f2b33d" />
-    </svg>
+    <div className="flex min-h-[60dvh] items-center justify-center text-muted-foreground" role="status">
+      불러오는 중…
+    </div>
   );
 }
 
 function App() {
-  const [hash, setHash] = useState(location.hash || "#/");
-  const [menu, setMenu] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const route = useRoute();
+  const { path, room, tab } = route;
   useEffect(() => {
-    const onHash = () => (setHash(location.hash || "#/"), setMenu(false), window.scrollTo(0, 0));
-    const onScroll = () => setScrolled(window.scrollY > 4);
-    addEventListener("hashchange", onHash);
-    addEventListener("scroll", onScroll, { passive: true });
-    return () => (removeEventListener("hashchange", onHash), removeEventListener("scroll", onScroll));
-  }, []);
-  const route = ROUTES.find((r) => r.hash === hash) ?? ROUTES[0];
-  useEffect(() => {
-    document.title = `${route.label} — 같이 늦게`;
-  }, [route]);
+    document.title = TITLES[path] ?? TITLES["/"];
+  }, [path]);
+
+  if (path === "/stage") return <Stage room={room} />;
+  if (path === "/about")
+    return (
+      <Suspense fallback={<Loading />}>
+        <About />
+      </Suspense>
+    );
+
+  const page =
+    path === "/owner" ? <Merchant tab={tabOf(path, tab)} />
+    : path === "/tonight" ? <Tonight tab={tabOf(path, tab)} area={route.area} spot={route.spot} ev={route.ev} />
+    : path === "/seoul" ? (tabOf(path, tab) === "popup" ? <SeoulPopup /> : tabOf(path, tab) === "approve" ? <SeoulApprove /> : <Seoul />)
+    : path === "/biz" ? <Biz tab={tabOf(path, tab)} notice={route.notice} />
+    : path === "/join" ? <Join />
+    : path === "/twin" ? (
+      <Suspense fallback={<Loading />}>
+        <Twin area={route.area} spot={route.spot} tab={tabOf(path, tab)} />
+      </Suspense>
+    )
+    : <Gate room={room} />;
 
   return (
-    <>
-      <header className={`bar${scrolled ? " scrolled" : ""}`}>
-        <div className="bar-in">
-          <a className="brand" href="#/">
-            <Mark />
-            같이 늦게
-          </a>
-          <nav className={`links${menu ? " open" : ""}`} aria-label="화면">
-            {ROUTES.map((r) => (
-              <a key={r.hash} href={r.hash} aria-current={r.hash === route.hash ? "page" : undefined}>
-                {r.label}
-              </a>
-            ))}
-          </nav>
-          <div className="scope">
-            <span>종로구 삼청동</span>
-            <button className="btn-text" onClick={resetDemo}>
-              데모 초기화
-            </button>
-          </div>
-          <button className="menu-btn" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-            {menu ? "닫기" : "메뉴"}
-          </button>
-        </div>
-      </header>
-      {route.el}
-      <footer className="foot">
-        <p>
-          데모 — 약속은 실제 가게가 한 것이 아니에요. 가게 위치와 업종만 인허가 데이터에서 가져와 도로명주소로 표시했어요.
-        </p>
-        <p>{demo.meta.sources.join(" · ")}</p>
-      </footer>
-    </>
+    <Shell path={path} tab={tab} room={room} bare={path === "/twin" && tabOf(path, tab) !== "add"}>
+      {page}
+    </Shell>
   );
 }
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <TooltipProvider delayDuration={300}>
+      <App />
+    </TooltipProvider>
   </StrictMode>,
 );

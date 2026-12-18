@@ -58,6 +58,8 @@ const shops = lic
     const cat = CAT[r.UPTAENM.trim()] && perStore[CAT[r.UPTAENM.trim()]] ? CAT[r.UPTAENM.trim()] : "기타";
     return { id: r.MGTNO, addr: road, cat, kind: SHORT[cat], lon: +lon.toFixed(6), lat: +lat.toFixed(6) };
   })
+  // 인허가 원자료에 같은 관리번호가 여러 줄(변경 이력) 있는 가게가 있다 — 한 곳으로
+  .filter((s, i, all) => all.findIndex((o) => o.id === s.id) === i)
   .sort((a, b) => b.lat - a.lat);
 
 // 지도 범위: 가게들 + 여백 60m
@@ -94,18 +96,28 @@ taken.add(me.id);
 taken.add(me.addr);
 const p24 = [...pick((s) => s.cat === "양식음식점", 2, taken)];
 p24.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
-p24.push(...pick((s) => s.cat === "한식음식점" || s.cat === "기타", 2, taken));
+p24.push(...pick((s) => s.cat === "한식음식점" || s.cat === "기타", 1, taken));
 p24.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
 const p23 = pick((s) => s.cat === "커피-음료" || s.cat === "한식음식점", 4, taken);
 p23.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
 const pledges = [
-  ...p24.map((s, i) => ({ shop: s.id, until: 24, minShops: i < 2 ? 4 : 5 })),
+  // 같이 여는 조건은 모두 나 포함 4곳(MIN_TEAMS). 24시는 3곳이 대기 중 → 데모 가게가 약속하면 4곳이 돼 성립한다
+  ...p24.map((s) => ({ shop: s.id, until: 24, minShops: 4 })),
   ...p23.map((s) => ({ shop: s.id, until: 23, minShops: 4 })),
 ];
 
+// 상권 중심 좌표 — 상권 영역(data/raw/relm.json)의 XCNTS/YDNTS는 EPSG:5181 (중부원점 GRS80, 가산 500000)
+//   일반 사용자 '지역 추천'에서 핫플·내 위치 근처 상권을 고를 때 쓴다.
+const EPSG5181 = "+proj=tmerc +lat_0=38 +lon_0=127 +k=1 +x_0=200000 +y_0=500000 +ellps=GRS80 +units=m +no_defs";
+const relm = new Map(read("raw/relm.json").map((r) => [r.TRDAR_CD, r]));
+const r5 = (v) => Math.round(v * 1e5) / 1e5;
 const seoulRows = ev.rows
   .filter((r) => r.dinner)
-  .map((r) => ({ cd: r.cd, name: r.name, type: r.type, gu: r.gu, dong: r.dong, stores: r.stores, popRet: r.pop_ret, salesRet: r.sales_ret, conv: r.conv, closed: r.closed, missedQ: r.missed_q }));
+  .map((r) => {
+    const g = relm.get(r.cd);
+    const [lon, lat] = g ? proj4(EPSG5181, "WGS84", [Number(g.XCNTS_VALUE), Number(g.YDNTS_VALUE)]) : [];
+    return { cd: r.cd, name: r.name, type: r.type, gu: r.gu, dong: r.dong, stores: r.stores, popRet: r.pop_ret, salesRet: r.sales_ret, conv: r.conv, closed: r.closed, missedQ: r.missed_q, score: r.score, nightPop: r.night_pop_h, parts: r.score_parts, ...(g && { lat: r5(lat), lon: r5(lon) }) };
+  });
 
 const s = ev.seoul;
 const out = {
@@ -113,8 +125,9 @@ const out = {
     quarter: s["기준 분기"],
     built: new Date().toISOString().slice(0, 10),
     sources: [
-      "서울시 상권분석서비스 추정매출·점포·길단위인구 2026년 2분기 (서울 열린데이터광장)",
+      "서울시 상권분석서비스 추정매출·점포·길단위인구 2026년 2분기, 상권 영역 (서울 열린데이터광장)",
       "서울시 종로구 일반·휴게음식점 인허가 정보 (서울 열린데이터광장)",
+      "서울시 실시간 도시데이터 · 문화행사 정보 · 야경명소 정보 · 서울교통공사 막차 시각 (서울 열린데이터광장)",
       "도로: © OpenStreetMap contributors (ODbL)",
     ],
   },
@@ -122,11 +135,10 @@ const out = {
     // 가정 — 화면에 그대로 밝힌다
     foodCostRate: 0.35, // 외식업 식재료 원가율
     wage: 10320, // 2026년 최저시급(원)
-    nightPremiumFrom: 22, // 22시 이후 야간근로 1.5배 (상시 5인 이상 사업장 기준)
     utilityPerHour: 6000, // 연장 1시간 전기·가스 등 (원)
     convAlone: +alley.conv.toFixed(4), // 지금 삼청동 밤 전환 비율 — 혼자 열 때
-    convTogether: +s["밤 전환 비율 (저녁 외식 상권 중앙값)"].toFixed(4), // 함께 열면 서울 저녁 외식 상권 중앙값까지 오른다고 가정
-    togetherAt: 8, // 8곳 이상 함께 열면 convTogether에 도달 (선형)
+    convTogether: +s["밤 전환 비율 (저녁 외식 상권 중앙값)"].toFixed(4), // 같이 열면 오르는 비율의 상한 (lib/model.ts conv — 혼자 × n^0.5, 이 값에서 멈춤)
+    togetherAt: 8, // 화면 비교용 "8곳이 함께 열면" 가게 수
     popRet: +alley.pop_ret.toFixed(4),
   },
   alley: {
