@@ -5,10 +5,13 @@
 //   행사 지역 — 오늘 근처(1.5km)에 서울시·자치구 행사가 있으면 조건 없이 '나도 동참', 누르면 바로 켜짐
 // 삼청동 밖 상권도 같은 화면이다(lib/place.ts) — 그 상권의 업종 평균으로 손익을 계산하고, 약속은 이 기기에만 둔다. 지도·가게 고르기·팝업 공고는 삼청동만.
 // 화면 설계: docs/design-system.md §8.3 · 기능 탭(주소 ?tab=, 탭 줄은 Shell): 약속하기 · 근처 행사(near) · 우리 골목(alley) · 계산 근거(why)
-import { ArrowRight, BadgeCheck, Check, ChevronRight, Lock, Map as MapIcon, MapPin, Megaphone, MoonStar, PartyPopper, Plus, Store, Users, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check, Lock, Map as MapIcon, MapPin, Megaphone, MoonStar, Plus, Receipt, Store, Users, X } from "lucide-react";
+import { ko } from "react-day-picker/locale";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Chips, Dot, Empty, Field, Money, NaverLink, Page, Panel } from "@/app/bits";
@@ -18,8 +21,11 @@ import { BASE, closeText, offerTonight, standing, tonightOffer, useBoard, withdr
 import { distLabel, isEvening, lateSpot, nearbyEvents, nearbySpots, walkMin, type LatLon, type Near, type NightSpot } from "../lib/nearby";
 import type { CityEvent } from "../lib/events";
 import { groups, JOIN, MIN_TEAMS, openAtLeast, resolve, type Group, type Pledge, type Tier } from "../lib/match";
-import { cleanTheme, groupKey, groupOf, sameGroup, THEME_MAX, THEMES, themeGroups } from "../lib/theme";
-import { AGGLO, conv, convAlone, extension, hourLabel, manwon, pct, total } from "../lib/model";
+import { cleanTheme, dayLabel, groupKey, groupOf, PERIOD_MAX_DAYS, periodDays, periodLabel, sameGroup, THEME_MAX, THEMES, themeGroups } from "../lib/theme";
+import { KIND_MAX, KINDS, saveMates, useMateInfo } from "../lib/mates";
+import { approvalKey, useApprovals } from "../lib/approvals";
+import { kstDate } from "../lib/events";
+import { AGGLO, conv, convAlone, economy, extension, hourLabel, manwon, NIGHT_PREMIUM, pct, perHour, total, wonH } from "../lib/model";
 import { demo, shopById, type Shop } from "../store";
 import { cancel, claim, href, pledge, useSync, type RoomPledge } from "../sync";
 import { useEvents } from "../useCity";
@@ -27,7 +33,7 @@ import { liveTime, useLive } from "../useLive";
 import { AlleyMap } from "../ui/AlleyMap";
 import { MyShop } from "./MyShop";
 import { OwnerChoice, OwnerStart } from "./OwnerStart";
-import { askShop, clearOwner, useAsking, useStart, MATES_MAX, NAME_MAX, regionMateId, regionMates, setRegionPledge, shopsNear, useOwner, useRegionPledges, type Owner } from "../lib/owner";
+import { ADDR_MAX, askShop, clearOwner, setStart, useAsking, useStart, MATES_MAX, NAME_MAX, regionMateId, regionMates, setRegionPledge, shopsNear, useOwner, useRegionPledges, type Owner } from "../lib/owner";
 import { PILOT, placeOf, regionShop, withOwner, type Place } from "../lib/place";
 import { areaCode, ensureMap, useMapJob } from "../lib/regionMap";
 import { useCustomAreas } from "../twin/customAreas";
@@ -51,7 +57,18 @@ type Ctx = {
 };
 type Mode = "lead" | "join" | "event";
 const NO_NAMES: string[] = [];
+/** 약속하기(기본) 말고 다른 기능 탭 */
+const OTHER_TABS = ["near", "alley", "why", "shop"];
 const THEME_ID = "owner-theme";
+const MATE_NAME_ID = "owner-mate-name";
+const MATE_ADDR_ID = "owner-mate-addr";
+/** 마감 시각 — 22시부터 새벽 3시까지 (25 = 새벽 1시). server/room.ts UNTILS와 같아야 한다 */
+const UNTIL_OPTS = [22, 23, 24, 25, 26, 27] as const;
+/** 연장 시간에 더 쓰는 인력 — 5명이면 22시 이후 야간 가산(lib/model.ts NIGHT_PREMIUM) */
+const STAFF_OPTS = [0, 1, 2, 3, 4, 5] as const;
+/** 신청 가게 리스트의 한 줄 — id는 삼청동 골목 가게(지도에 불이 켜질 자리), 그 밖 상권은 적은 내용만 */
+type Mate = { id?: string; name: string; addr: string; kind: string };
+const NO_MATE: Mate = { name: "", addr: "", kind: "" };
 
 export function Merchant({ tab }: { tab: string | null }) {
   const sync = useSync();
@@ -65,7 +82,8 @@ export function Merchant({ tab }: { tab: string | null }) {
   // 처음 온 사장님(로컬 모드)에게 가게부터 묻지 않는다 — '함께하기 / 테마 만들기'만 고르면 삼청동 예시 가게로 바로 신청 화면이 열린다.
   // 지역·상호는 '내 가게 정하기'를 눌렀을 때만 묻는다. 방 모드는 서버가 가게를 배정한다
   if (!sync.room && asking) return <OwnerStart />;
-  if (!sync.room && !owner && !start) return <OwnerChoice />;
+  // 첫 페이지는 기본 탭에서만 — 다른 화면이 건 탭 링크(우리 골목·내 가게 등)는 그대로 연다
+  if (!sync.room && !start && !OTHER_TABS.includes(tab ?? "")) return <OwnerChoice />;
   if (!sync.room && owner?.region) return <RegionMerchant owner={owner} tab={tab} />;
   const base = sync.you ? shopById.get(sync.you) : undefined;
   if (!base) return <Waiting />;
@@ -94,7 +112,7 @@ function RegionMerchant({ owner, tab }: { owner: Owner; tab: string | null }) {
     mateNames: regionMates(cd),
     // 첫 신청이면 이 상권의 3D 지도도 같이 만든다 — 실패해도 신청은 남는다
     pledge: (t, g, m) => {
-      setRegionPledge(cd, t, g?.theme, m);
+      setRegionPledge(cd, t, g?.theme, m, g?.to);
       void ensureMap(place);
     },
     cancel: () => setRegionPledge(cd, null),
@@ -162,8 +180,19 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
   const [theme, setTheme] = useState(iLead ? (myGroup?.theme ?? "") : "");
   const [themeMiss, setThemeMiss] = useState(false);
   // 함께하는 가게 — 삼청동은 가게 ID, 그 밖 상권은 적은 상호
-  const [mates, setMates] = useState<string[]>(() => (sync.mates === "type" ? sync.mateNames : ledIds));
-  const [mateDraft, setMateDraft] = useState("");
+  const info = useMateInfo();
+  const [mates, setMates] = useState<Mate[]>(() =>
+    sync.mates === "type"
+      ? sync.mateNames.map((name, i) => ({ name, addr: info[regionMateId(place.cd, i)]?.addr ?? "", kind: info[regionMateId(place.cd, i)]?.kind ?? "" }))
+      : ledIds.map((id) => ({ id, name: info[id]?.name ?? "", addr: shopById.get(id)?.addr ?? "", kind: info[id]?.kind || (shopById.get(id)?.kind ?? "") })),
+  );
+  // 리스트에 넣을 가게 한 곳 — 가게명 · 주소 · 파는 것
+  const [draft, setDraft] = useState<Mate>(NO_MATE);
+  const [kindCustom, setKindCustom] = useState(false);
+  const [mateMiss, setMateMiss] = useState<string | null>(null);
+  // 기간 — 오늘 밤부터 고른 날까지 매일 밤 (없으면 오늘 하루)
+  const today = kstDate(Date.now());
+  const [toPick, setTo] = useState(() => (iLead && myGroup?.to && myGroup.to > today ? myGroup.to : today));
   // 함께할 수 있는 테마 — 다른 대표가 연 묶음
   const open = themeGroups(pledges.filter((p) => p.shop !== me.id), now).filter((g) => g.lead !== me.id);
   const [joinKey, setJoinKey] = useState<string | null>(myGroup && !iLead ? groupKey(myGroup) : null);
@@ -175,9 +204,15 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
   const sum = nightSummary(live, m.popRet, CLOSE, until);
   const k = join ? JOIN : MIN_TEAMS;
   const themeText = cleanTheme(theme);
-  const group: Group | undefined = mode === "lead" ? (themeText ? { lead: me.id, theme: themeText } : undefined) : mode === "join" && sel ? { lead: sel.lead, theme: sel.theme } : undefined;
+  // 함께하기는 기간도 대표가 정한 대로, 행사 지역 동참은 오늘 하루
+  const to = mode === "lead" ? toPick : mode === "join" && sel?.to && sel.to > today ? sel.to : today;
+  const days = periodDays(to, today);
+  const period = days > 1 ? { to } : {};
+  const group: Group | undefined = mode === "lead" ? (themeText ? { lead: me.id, theme: themeText, ...period } : undefined) : mode === "join" && sel ? { lead: sel.lead, theme: sel.theme, ...period } : undefined;
   const tiers: Tier[] = [{ until, minShops: k }];
-  const mateIds = mode !== "lead" ? [] : sync.mates === "pick" ? mates : sync.mates === "type" ? mates.map((_, i) => regionMateId(place.cd, i)) : [];
+  // 약속에 올라갈 이름표 — 삼청동은 가게 ID, 그 밖 상권은 적은 가게명
+  const mateKeys = sync.mates === "pick" ? mates.map((x) => x.id!) : mates.map((x) => x.name);
+  const mateIds = mode !== "lead" ? [] : sync.mates === "pick" ? mateKeys : sync.mates === "type" ? mates.map((_, i) => regionMateId(place.cd, i)) : [];
   // 지금 신청하면 올라갈 약속 — 나 + (대표면) 합의한 가게
   const drafts: Pledge[] = [me.id, ...mateIds].map((shop) => ({ shop, tiers, ...(group ? { group } : {}) }));
   const taken = new Set([me.id, ...ledIds, ...mateIds]);
@@ -201,11 +236,16 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
   const hours = Math.max(1, until - CLOSE);
   const hAlone = perHour(tAlone, hours), hTogether = perHour(tTogether, hours), hFull = perHour(tFull, hours);
   const vsWage = hTogether - m.wage;
+  // 서울시 승인 — 켜진 내 신청(테마 묶음)을 서울시가 확인하면 세금 혜택 대상이 된다 (lib/approvals.ts, 이 기기에만)
+  const approvals = useApprovals();
+  const approval = myGroup ? approvals[approvalKey(place.cd, myGroup)]?.state : undefined;
+  // 세금 혜택의 상한 — 더 열어 생긴 하룻밤 매출에 붙는 부가세 (세목·폭은 정해지지 않았다)
+  const taxMax = Math.round(economy(together.reduce((a, r) => a + r.sales, 0), m.foodCostRate).vat / 100) * 100;
 
   // 이 시각 이후까지 약속·동참한 가게 (켜진 가게 먼저, 늦게 닫는 순)
   const sameHour = pledges.filter((p) => p.tiers.some((t) => t.until >= until)).sort((a, b) => (now.get(b.shop) ?? 0) - (now.get(a.shop) ?? 0));
   const curMates = sync.mates === "type" ? sync.mateNames : ledIds;
-  const sameMates = mode !== "lead" || sync.mates === "room" || (curMates.length === mates.length && mates.every((x) => curMates.includes(x)));
+  const sameMates = mode !== "lead" || sync.mates === "room" || (curMates.length === mateKeys.length && mateKeys.every((x) => curMates.includes(x)));
   const pledgedSame = !!mine && mine.tiers[0].until === until && mine.tiers[0].minShops === k && sameGroup(myGroup, group) && sameMates;
   const myState = mine ? now.get(me.id) : undefined;
   const myJoin = mine?.tiers[0].minShops === JOIN;
@@ -215,18 +255,46 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
 
   // 가게 이름 — 삼청동은 도로명 주소, 내 가게는 적은 상호, 그 밖 상권에서 함께 적은 가게는 그 상호
   const mateName = (id: string) => (id.startsWith(`${me.id}-m`) ? sync.mateNames[Number(id.slice(me.id.length + 2))] : undefined);
-  const nameOf = (id: string) => (id === me.id ? (named?.name ?? me.addr) : (shopById.get(id)?.addr ?? mateName(id) ?? "함께하는 가게"));
-  // 대표가 고를 수 있는 가게 — 가까운 순, 아직 다른 약속이 없는 가게 (삼청동)
+  const nameOf = (id: string) => (id === me.id ? (named?.name ?? me.addr) : info[id]?.name || (shopById.get(id)?.addr ?? mateName(id) ?? "함께하는 가게"));
+  // 주소로 고를 수 있는 골목 가게 — 가까운 순, 아직 다른 약속이 없고 리스트에 없는 가게 (삼청동)
   const cands = useMemo(() => {
     if (sync.mates !== "pick") return [];
     const busy = new Set(pledges.filter((p) => !ledIds.includes(p.shop)).map((p) => p.shop));
-    return shopsNear(me).filter(({ s }) => s.id !== me.id && !busy.has(s.id)).slice(0, 8);
+    return shopsNear(me).filter(({ s }) => s.id !== me.id && !busy.has(s.id));
   }, [sync.mates, pledges, ledIds, me]);
-  const toggleMate = (id: string) => setMates((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < MATES_MAX ? [...cur, id] : cur));
+  const q = draft.addr.trim();
+  const sugg = cands.filter(({ s }) => !mates.some((x) => x.id === s.id) && (!q || s.id === draft.id || s.addr.includes(q))).slice(0, 4);
+  const pickAddr = (shop: Shop) => {
+    const known = (KINDS as readonly string[]).includes(shop.kind);
+    setDraft((d) => ({ ...d, id: shop.id, addr: shop.addr, kind: d.kind || shop.kind }));
+    if (!draft.kind) setKindCustom(!known);
+    setMateMiss(null);
+  };
   const addMate = () => {
-    const n = mateDraft.trim().slice(0, NAME_MAX);
-    if (n && !mates.includes(n) && mates.length < MATES_MAX) setMates([...mates, n]);
-    setMateDraft("");
+    const name = draft.name.trim().slice(0, NAME_MAX), addr = draft.addr.trim().slice(0, ADDR_MAX), kind = draft.kind.trim().slice(0, KIND_MAX);
+    if (mates.length >= MATES_MAX) return setMateMiss(`함께하는 가게는 ${MATES_MAX}곳까지 넣을 수 있어요.`);
+    if (sync.mates === "pick") {
+      // 삼청동은 지도에 불이 켜질 자리가 있어야 하므로 주소를 골목 가게에서 고른다
+      const hit = (draft.id ? shopById.get(draft.id) : undefined) ?? cands.find(({ s }) => s.addr === addr)?.s;
+      if (!hit) {
+        setMateMiss("주소는 아래 가까운 가게에서 골라 주세요. 지도에서 불이 켜질 자리예요.");
+        document.getElementById(MATE_ADDR_ID)?.focus();
+        return;
+      }
+      if (mates.some((x) => x.id === hit.id)) return setMateMiss("이미 리스트에 있는 가게예요.");
+      setMates([...mates, { id: hit.id, name, addr: hit.addr, kind: kind || hit.kind }]);
+    } else {
+      if (!name) {
+        setMateMiss("가게명을 적어 주세요.");
+        document.getElementById(MATE_NAME_ID)?.focus();
+        return;
+      }
+      if (mates.some((x) => x.name === name)) return setMateMiss("이미 리스트에 있는 가게예요.");
+      setMates([...mates, { name, addr, kind }]);
+    }
+    setDraft(NO_MATE);
+    setKindCustom(false);
+    setMateMiss(null);
   };
 
   // 상태 한 줄
@@ -246,7 +314,9 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
       document.getElementById(THEME_ID)?.focus();
       return;
     }
-    sync.pledge(tiers, group, mode === "lead" ? mates : []);
+    // 리스트에 적은 가게명·주소·파는 것은 이 기기에만 둔다
+    if (mode === "lead") saveMates(mates.map((x, n) => [mateIds[n], x]));
+    sync.pledge(tiers, group, mode === "lead" ? mateKeys : []);
   };
   const action = sync.locked ? (
     <Button size="lg" disabled className="w-full">
@@ -349,7 +419,7 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
             <ul className="mt-3 divide-y divide-border" aria-label={`${hourLabel(until)}까지 약속·동참한 가게`}>
               {sameHour.map((p) => {
                 const g = groupOf(p);
-                const kind = p.shop === me.id ? me.kind : (shopById.get(p.shop)?.kind ?? "함께 신청");
+                const kind = p.shop === me.id ? me.kind : info[p.shop]?.kind || (shopById.get(p.shop)?.kind ?? "함께 신청");
                 const on = (now.get(p.shop) ?? -1) >= until;
                 return (
                   <li key={p.shop} className="flex min-h-12 items-center gap-3 py-2">
@@ -405,7 +475,8 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
               <Kv k="남은 사람이 쓰는 비율 · 혼자" v={convAlone(m, store).toFixed(2)} />
               <Kv k={`남은 사람이 쓰는 비율 · ${nTogether}곳`} v={conv(m, nTogether, convAlone(m, store)).toFixed(2)} />
               <Kv k="원가율 · 전기·가스" v={`${pct(m.foodCostRate)} · ${m.utilityPerHour.toLocaleString("ko-KR")}원/시간`} />
-              <Kv k="인건비 (최저시급, 5인 미만 — 야간 가산 없음)" v={`${m.wage.toLocaleString("ko-KR")}원 × ${staff}명`} />
+              <Kv k={staff >= NIGHT_PREMIUM.minStaff ? `인건비 (최저시급, 5인 이상 — ${NIGHT_PREMIUM.from}시 뒤 ${NIGHT_PREMIUM.rate}배)` : "인건비 (최저시급, 5인 미만 — 야간 가산 없음)"} v={`${m.wage.toLocaleString("ko-KR")}원 × ${staff}명`} />
+              {until > 24 && <Kv k="자정 뒤 남는 사람" v={live && sum.fromLive > 0 ? "오늘 예보" : "21~24시 평균으로 잡음"} />}
             </dl>
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
               {place.name} {me.kind} {store.stores || "전체"}곳 평균(밤에 닫는 가게까지 넣은 보수적 값) · 상권분석서비스 {demo.meta.quarter}. 같이 여는 가게가 n곳이면 남은 손님이 쓰는 비율이 혼자 × n^{AGGLO.elasticity} (집적 탄력성, {AGGLO.source} — 실증에서 확인할 값), 서울 저녁 외식 상권 중앙값이 상한.
@@ -415,90 +486,87 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
-        <section aria-labelledby="h-decide" className="rounded-3xl border border-border bg-card p-5 md:p-6 lg:col-span-7">
-          <h2 id="h-decide" className="sr-only">
-            오늘 밤 결정
-          </h2>
-          {/* 신청하기 전에 맨 위에서 — 지원 지역이면 그 사실만, 아니면 동네 사장님끼리 여는 길을 알린다 */}
-          <p className="mb-3 flex items-start gap-2 rounded-2xl border border-border px-3.5 py-3">
-            {supported ? <BadgeCheck className="mt-0.5 size-5 shrink-0" aria-hidden /> : <Users className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />}
+        <PledgeTab>
+          {/* 맨 위 한 줄 — 지원 지역이면 그 사실만, 아니면 동네 사장님끼리 여는 길을 알린다 */}
+          <p className="flex items-start gap-2 wrap-text text-sm text-muted-foreground lg:col-span-12">
+            {supported ? <BadgeCheck className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden /> : <Users className="mt-0.5 size-4 shrink-0" aria-hidden />}
             <span className="min-w-0">
-              <b className="block wrap-text">{supported ? "지원 중인 지역이에요!" : "동네 사장님들과 연장 영업하기"}</b>
-              <span className="block wrap-text text-sm text-muted-foreground">
-                {supported
-                  ? `${place.name}은 서울시·자치구가 고른 골목이에요 (데모).`
-                  : `${place.name}은 아직 지원 지역이 아니에요. 그래도 대표 포함 ${MIN_TEAMS}곳이 테마로 모이면 똑같이 켜져요. 골목이 붐비면 서울시가 지원 지역으로 선정해 빈 점포에 기업 팝업을 공모하고, 함께 연 가게에는 세금 혜택을 주자고 제안하고 있어요 (제안).`}
-              </span>
+              <b className="text-foreground">{supported ? "지원 중인 지역이에요!" : "동네 사장님들과 연장 영업하기"}</b>{" "}
+              {supported
+                ? `${place.name}은 서울시·자치구가 고른 골목이에요 (데모).`
+                : `${place.name}은 아직 지원 지역이 아니에요. 그래도 대표 포함 ${MIN_TEAMS}곳이 테마로 모이면 똑같이 켜지고, 골목이 붐비면 서울시가 지원 지역으로 선정해 빈 점포에 기업 팝업을 공모해요.`}
             </span>
           </p>
-          {/* 화면의 한 숫자 — 사장님 시급(남는 돈 ÷ 더 여는 시간). 상인끼리는 성립했을 때, 동참은 켜진 가게 + 나 기준. 아래는 최저시급 · 혼자 · 8곳 비교 */}
-          <div className="rounded-2xl bg-lit-soft/60 p-4 md:p-5">
-            <p className="text-[15px] font-semibold">오늘 {hourLabel(until)}까지 열면</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-medium text-muted-foreground">
-              <b className="font-semibold text-foreground">사장님 시급</b>
-              <span className="tabular-nums">({staff > 0 ? `알바 ${staff}명 주고 ` : ""}남는 돈 ÷ {hours}시간 · {join ? `골목 ${nTogether}곳 함께` : `성립하면 ${nTogether}곳 함께`})</span>
+
+          {/* 1. 얼마 남나 — 한 숫자. 비교와 계산식은 접어 둔다 */}
+          <section aria-labelledby="h-earn" className="px-1 pt-1 lg:col-span-5 lg:col-start-8 lg:row-start-2 lg:px-3 lg:pt-6">
+            <h2 id="h-earn" className="wrap-text text-[15px] font-semibold">
+              {days > 1 ? `${dayLabel(to)}까지 매일 ` : "오늘 "}
+              {hourLabel(until)}까지 열면
+            </h2>
+            <p className="wrap-text text-[13px] font-medium text-muted-foreground">
+              사장님 시급 · {join ? `골목 ${nTogether}곳 함께` : `성립하면 ${nTogether}곳 함께`}
+              {staff > 0 ? ` · 알바 ${staff}명 주고` : ""}
             </p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
               <span className="text-lg font-semibold text-muted-foreground">시간당</span>
-              <Money value={hTogether} text={wonH(hTogether)} size="xl" label={`오늘 ${hourLabel(until)}까지 열 때 사장님 시급, 시간당`} />
+              <Money value={hTogether} text={wonH(hTogether)} size="xl" label={`${hourLabel(until)}까지 열 때 사장님 시급, 시간당`} />
             </div>
             <p className="mt-1 wrap-text text-sm font-medium tabular-nums">
               {vsWage >= 0 ? `최저시급 ${m.wage.toLocaleString("ko-KR")}원보다 ${vsWage.toLocaleString("ko-KR")}원 많아요` : hTogether > 0 ? `최저시급 ${m.wage.toLocaleString("ko-KR")}원보다 적어요` : "열면 손해예요"}
-              <span className="text-muted-foreground"> · {hours}시간 합계 {manwon(tTogether)}</span>
+              <span className="text-muted-foreground"> · 하룻밤 {hours}시간 합계 {manwon(tTogether)}</span>
             </p>
-            <div className="mt-3 grid gap-1.5 border-t border-foreground/10 pt-3 text-[13px] font-medium text-muted-foreground">
-              {nTogether > 1 && (
+            <div className="mt-5 grid gap-2">
+              <Field label="추가 인력 · 손익 계산에만 써요">
+                <Chips value={staff} options={STAFF_OPTS} format={(v) => `${v}명`} onChange={setStaff} label="연장 시간 추가 인력" />
+              </Field>
+              {staff >= NIGHT_PREMIUM.minStaff && <p className="wrap-text text-xs leading-5 text-muted-foreground">5명부터는 상시 5인 이상 사업장으로 보고 {NIGHT_PREMIUM.from}시 뒤 인건비를 {NIGHT_PREMIUM.rate}배로 계산해요.</p>}
+            </div>
+            <details className="mt-1">
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline-offset-4 hover:underline">혼자 열 때 · {nFull}곳일 때와 비교</summary>
+              <div className="grid gap-1.5 pb-1 text-[13px] font-medium text-muted-foreground">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="flex items-center gap-1.5"><Dot className="bg-[var(--alone)]" /> 나 혼자 열면 시간당</span>
                   <Money value={hAlone} text={wonH(hAlone)} size="md" label="혼자 열 때 사장님 시급" />
                 </p>
-              )}
-              {nTogether < nFull && (
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="flex items-center gap-1.5"><Dot className="bg-lit" /> {nFull}곳이 함께 열면 시간당</span>
-                  <Money value={hFull} text={wonH(hFull)} size="md" label={`${nFull}곳이 함께 열 때 사장님 시급`} />
+                {nTogether < nFull && (
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="flex items-center gap-1.5"><Dot className="bg-lit" /> {nFull}곳이 함께 열면 시간당</span>
+                    <Money value={hFull} text={wonH(hFull)} size="md" label={`${nFull}곳이 함께 열 때 사장님 시급`} />
+                  </p>
+                )}
+                <p className="mt-1 wrap-text text-xs leading-5">
+                  사장님 시급 = (매출 − 재료비 − 추가 인력 인건비 − 전기·가스) ÷ {hours}시간. 평소 마감 {hourLabel(CLOSE)} 뒤 더 여는 시간만 계산해요.{" "}
+                  <a className="font-semibold text-foreground underline underline-offset-4" href={href("/owner", sync.room, "why")}>계산 근거 보기</a>
                 </p>
-              )}
-            </div>
-          </div>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            오늘 밤 하루, 평소 마감 {hourLabel(CLOSE)} 뒤 {hourLabel(until)}까지 더 열 때 · 사장님 시급 = (매출 − 재료비 − 추가 인력 인건비 − 전기·가스) ÷ {hours}시간 — 사장님이 더 일한 한 시간에 손에 남는 돈
-          </p>
-
-          {near.events.length + near.spots.length > 0 && (
-            <a
-              href={href("/owner", sync.room, "near")}
-              className="press mt-3 flex min-h-11 w-full items-center gap-2 rounded-2xl border border-border px-3 py-2 text-left text-sm hover:border-foreground/40"
-            >
-              <PartyPopper className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1">
-                오늘 근처 행사 <b className="tabular-nums">{near.events.length}개</b>
-                {near.spots.length > 0 && <> · 밤 야경명소 <b className="tabular-nums">{near.spots.length}곳</b></>} — 늦게 열 이유
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            </a>
-          )}
-
-          <div className="mt-5 grid gap-4">
-            <Field label="여는 방식">
-              <div role="group" aria-label="여는 방식" className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:grid-cols-3">
-                <ModeButton on={mode === "lead"} onClick={() => setPick("lead")} disabled={sync.locked} title="테마로 대표 신청" sub="합의한 가게를 묶어 한 번에" />
-                <ModeButton on={mode === "join"} onClick={() => setPick("join")} disabled={sync.locked || !sel} title="열린 테마에 함께하기" sub={sel ? `동네 테마 ${open.length}개` : "아직 열린 테마 없음"} />
-                <ModeButton on={join} onClick={() => setPick("event")} disabled={sync.locked || !eventNear} title="행사 지역 · 나도 동참" sub={eventNear ? `근처 서울시 행사 ${near.events.length}개 · 바로 켜짐` : "오늘 근처 행사 없음"} />
               </div>
-              <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+            </details>
+          </section>
+
+          {/* 2. 신청 양식 — 번호 순서대로 */}
+          <section aria-labelledby="h-decide" className="grid gap-7 rounded-3xl border border-border bg-card p-5 md:p-7 lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:row-start-2">
+            <h2 id="h-decide" className="-mb-2 text-xl font-bold tracking-tight">연장영업 신청</h2>
+
+            <Step n={1} title="여는 방식">
+              <div role="group" aria-label="여는 방식" className={`grid grid-cols-1 gap-2 ${eventNear ? "sm:grid-cols-3" : "min-[400px]:grid-cols-2"}`}>
+                <ModeButton on={mode === "lead"} onClick={() => setPick("lead")} disabled={sync.locked} title="테마로 대표 신청" />
+                <ModeButton on={mode === "join"} onClick={() => setPick("join")} disabled={sync.locked || !sel} title="열린 테마에 함께하기" />
+                {eventNear && <ModeButton on={join} onClick={() => setPick("event")} disabled={sync.locked} title="행사 지역 · 나도 동참" />}
+              </div>
+              <p className="wrap-text text-xs leading-5 text-muted-foreground">
                 {join
-                  ? "서울시·자치구가 연 행사 근처라 손님이 모여요. 몇 곳을 기다리지 않고 누르면 바로 '연장영업'으로 켜져요."
+                  ? `근처에 서울시 행사 ${near.events.length}개가 있어요. 몇 곳을 기다리지 않고 누르면 바로 켜져요.`
                   : mode === "join"
-                    ? `다른 대표 사장님이 연 테마에 우리 가게도 함께해요. 대표 포함 ${MIN_TEAMS}곳이 모이면 그 테마로 같이 켜져요.`
-                    : `근처 사장님들과 미리 합의한 뒤, 대표 한 분이 테마를 적어 한 번에 신청해요. 행사가 없는 날에도 되고, 대표 포함 ${MIN_TEAMS}곳이면 바로 켜져요.`}
+                    ? `먼저 시작한 사장님들의 테마에 우리 가게도 추가로 신청해요. 이미 켜진 테마면 바로 함께 켜지고, 모집 중이면 대표 포함 ${MIN_TEAMS}곳이 모일 때 켜져요.`
+                    : sel
+                      ? `미리 합의한 가게를 테마로 묶어 한 번에 신청해요. 대표 포함 ${MIN_TEAMS}곳이면 바로 켜져요.`
+                      : `미리 합의한 가게를 테마로 묶어 한 번에 신청해요. 대표 포함 ${MIN_TEAMS}곳이면 바로 켜져요. 동네에 열린 테마는 아직 없어요.`}
               </p>
-            </Field>
+            </Step>
 
             {mode === "lead" && (
-              <Field label="테마 · 혜택">
-                <div id={`${THEME_ID}-box`} className="scroll-mt-24">
+              <Step n={2} title="테마 · 혜택" meta="손님 화면에 이 한 줄로 보여요">
+                <div id={`${THEME_ID}-box`} className="grid scroll-mt-24 gap-2">
                   {sync.mates !== "room" && (
                     <Input
                       id={THEME_ID}
@@ -509,7 +577,7 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
                       aria-label="테마 또는 혜택 한 줄"
                       aria-invalid={themeMiss && !themeText}
                       disabled={sync.locked}
-                      className="mb-2 h-12 rounded-2xl text-base"
+                      className="h-12 rounded-2xl text-base"
                     />
                   )}
                   <div role="group" aria-label={sync.mates === "room" ? "테마 고르기" : "테마 예시"} className="flex flex-wrap gap-1.5">
@@ -527,87 +595,153 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
                     ))}
                   </div>
                   {themeMiss && !themeText && (
-                    <p role="alert" className="mt-1.5 wrap-text text-sm font-medium text-negative">
+                    <p role="alert" className="wrap-text text-sm font-medium text-negative">
                       {sync.mates === "room" ? "테마를 하나 골라 주세요." : "테마나 혜택을 한 줄 적어 주세요."}
                     </p>
                   )}
-                  <p className="mt-1.5 wrap-text text-xs leading-5 text-muted-foreground">
-                    손님 화면에 이 한 줄로 보여요. 골목 테마(맥주의 거리)도, 같이 드리는 혜택(사이드 안주 서비스 · 모든 클럽 동시 입장)도 좋아요.
-                  </p>
                 </div>
-              </Field>
+              </Step>
             )}
 
             {mode === "lead" && (
-              <Field label={`함께하는 가게 · 대표 포함 ${drafts.length}곳`}>
-                {sync.mates === "pick" ? (
-                  <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" aria-label="함께 열기로 합의한 가게 고르기">
-                    {cands.map(({ s, m: dist }) => {
-                      const on = mates.includes(s.id);
-                      return (
-                        <li key={s.id}>
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            disabled={sync.locked || (!on && mates.length >= MATES_MAX)}
-                            onClick={() => toggleMate(s.id)}
-                            className={`press flex min-h-12 w-full items-center gap-2 rounded-2xl border px-3 py-2 text-left disabled:opacity-50 ${on ? "border-foreground/50 bg-secondary" : "border-border hover:border-foreground/40"}`}
-                          >
-                            {on ? <Check className="size-4 shrink-0" aria-hidden /> : <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
-                            <span className="min-w-0">
-                              <span className="block line-clamp-2 wrap-text text-sm font-semibold">{s.addr}</span>
-                              <span className="block text-xs text-muted-foreground">
-                                {s.kind} · {distLabel(dist)}
-                              </span>
-                            </span>
+              <Step n={3} title="신청 가게 리스트" meta={`대표 포함 ${drafts.length}곳 · ${MIN_TEAMS}곳이면 켜져요`}>
+                {sync.mates === "room" ? (
+                  <p className="wrap-text rounded-2xl border border-border px-3.5 py-3 text-sm">방에 들어온 다른 사장님들이 &lsquo;열린 테마에 함께하기&rsquo;로 합류해요.</p>
+                ) : (
+                  <>
+                    <ul className="divide-y divide-border border-y border-border" aria-label="신청 가게 리스트">
+                      <li className="flex min-h-14 items-center gap-3 py-2">
+                        <span className="w-9 shrink-0 text-center text-xs font-bold">대표</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block line-clamp-2 wrap-text text-sm font-semibold">{named?.name ?? me.addr}</span>
+                          <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{[named ? me.addr : "", me.kind].filter(Boolean).join(" · ")}</span>
+                        </span>
+                      </li>
+                      {mates.map((x, n) => (
+                        <li key={x.id ?? x.name} className="flex min-h-14 items-center gap-3 py-1">
+                          <span className="w-9 shrink-0 text-center text-sm font-semibold text-muted-foreground tabular-nums" aria-hidden>{n + 2}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block line-clamp-2 wrap-text text-sm font-semibold">{x.name || x.addr}</span>
+                            <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{[x.name ? x.addr : "", x.kind].filter(Boolean).join(" · ") || "주소·파는 것 안 적음"}</span>
+                          </span>
+                          <button type="button" disabled={sync.locked} onClick={() => setMates(mates.filter((_, k2) => k2 !== n))} className="press flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50">
+                            <X className="size-4" aria-hidden />
+                            <span className="sr-only">{x.name || x.addr} 빼기</span>
                           </button>
                         </li>
-                      );
-                    })}
-                  </ul>
-                ) : sync.mates === "type" ? (
-                  <>
-                    <form
-                      className="flex gap-2"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        addMate();
-                      }}
-                    >
-                      <Input value={mateDraft} onChange={(e) => setMateDraft(e.target.value)} maxLength={NAME_MAX} placeholder="함께 여는 가게 상호" aria-label="함께 여는 가게 상호" className="h-12 min-w-0 flex-1 rounded-2xl text-base" />
-                      <Button type="submit" variant="outline" className="h-12 shrink-0 rounded-2xl" disabled={mates.length >= MATES_MAX}>
-                        <Plus className="size-4" aria-hidden /> 추가
-                      </Button>
-                    </form>
-                    {mates.length > 0 && (
-                      <ul className="flex flex-wrap gap-1.5" aria-label="함께하는 가게">
-                        {mates.map((n) => (
-                          <li key={n}>
-                            <button type="button" onClick={() => setMates(mates.filter((x) => x !== n))} className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3.5 text-left text-sm font-semibold hover:border-foreground/40">
-                              <span className="wrap-text">{n}</span>
-                              <X className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                              <span className="sr-only">빼기</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                      ))}
+                    </ul>
+
+                    {mates.length < MATES_MAX && (
+                      <form
+                        className="grid gap-2 pt-1"
+                        aria-label="가게 추가"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          addMate();
+                        }}
+                      >
+                        <p className="text-[13px] font-medium text-muted-foreground">가게 추가 · 가게명, 주소, 파는 것</p>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <Input
+                            id={MATE_NAME_ID}
+                            value={draft.name}
+                            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                            maxLength={NAME_MAX}
+                            placeholder={sync.mates === "pick" ? "가게명 (비우면 주소로 보여요)" : "가게명"}
+                            aria-label="가게명"
+                            disabled={sync.locked}
+                            className="h-12 rounded-2xl text-base"
+                          />
+                          <Input
+                            id={MATE_ADDR_ID}
+                            value={draft.addr}
+                            onChange={(e) => setDraft({ ...draft, addr: e.target.value, id: undefined })}
+                            maxLength={ADDR_MAX}
+                            placeholder={sync.mates === "pick" ? "주소 (예: 삼청로 14)" : "주소 (선택)"}
+                            aria-label="주소"
+                            disabled={sync.locked}
+                            className="h-12 rounded-2xl text-base"
+                          />
+                        </div>
+                        {sync.mates === "pick" &&
+                          (sugg.length > 0 ? (
+                            <ul className="grid grid-cols-1 gap-1.5 min-[400px]:grid-cols-2" aria-label="주소 고르기 — 가까운 골목 가게">
+                              {sugg.map(({ s: shop, m: dist }) => (
+                                <li key={shop.id}>
+                                  <button
+                                    type="button"
+                                    aria-pressed={draft.id === shop.id}
+                                    disabled={sync.locked}
+                                    onClick={() => pickAddr(shop)}
+                                    className={`press flex min-h-11 w-full flex-wrap items-baseline gap-x-2 rounded-xl border px-3 py-1.5 text-left disabled:opacity-50 ${draft.id === shop.id ? "border-foreground/50 bg-secondary" : "border-border hover:border-foreground/40"}`}
+                                  >
+                                    <span className="wrap-text text-sm font-semibold">{shop.addr}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                      {shop.kind} · {distLabel(dist)}
+                                    </span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="wrap-text px-1 text-sm text-muted-foreground">그 주소의 골목 가게가 없어요. 도로명(예: 삼청로)으로 찾아 주세요.</p>
+                          ))}
+                        <div role="group" aria-label="파는 것" className="flex flex-wrap gap-1.5">
+                          {KINDS.map((kd) => {
+                            const on = !kindCustom && draft.kind === kd;
+                            return (
+                              <button
+                                key={kd}
+                                type="button"
+                                aria-pressed={on}
+                                disabled={sync.locked}
+                                onClick={() => {
+                                  setKindCustom(false);
+                                  setDraft({ ...draft, kind: on ? "" : kd });
+                                }}
+                                className={`press min-h-11 rounded-full border px-3.5 text-sm font-semibold disabled:opacity-50 ${on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground"}`}
+                              >
+                                {kd}
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            aria-pressed={kindCustom}
+                            disabled={sync.locked}
+                            onClick={() => {
+                              setKindCustom(!kindCustom);
+                              if (!kindCustom && (KINDS as readonly string[]).includes(draft.kind)) setDraft({ ...draft, kind: "" });
+                            }}
+                            className={`press min-h-11 rounded-full border px-3.5 text-sm font-semibold disabled:opacity-50 ${kindCustom ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground"}`}
+                          >
+                            직접 입력
+                          </button>
+                        </div>
+                        {kindCustom && (
+                          <Input value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })} maxLength={KIND_MAX} placeholder="파는 것 (예: 수제버거)" aria-label="파는 것 직접 입력" disabled={sync.locked} className="h-12 rounded-2xl text-base" />
+                        )}
+                        {mateMiss && (
+                          <p role="alert" className="wrap-text text-sm font-medium text-negative">
+                            {mateMiss}
+                          </p>
+                        )}
+                        <Button type="submit" variant="outline" disabled={sync.locked} className="h-12 rounded-2xl">
+                          <Plus className="size-4" aria-hidden /> 리스트에 추가
+                        </Button>
+                      </form>
                     )}
+                    <p className="wrap-text text-xs leading-5 text-muted-foreground">
+                      {holds ? "함께 열기로 미리 합의한 가게만 넣어 주세요. 지금 신청하면 바로 켜져요." : `함께 열기로 미리 합의한 가게만 넣어 주세요. ${missing}곳 더 넣으면 바로 켜지고, 모자라면 동네 사장님이 '함께하기'로 채울 수 있어요.`}
+                    </p>
                   </>
-                ) : (
-                  <p className="wrap-text rounded-2xl border border-border px-3.5 py-3 text-sm">방에 들어온 다른 사장님들이 &lsquo;열린 테마에 함께하기&rsquo;로 합류해요.</p>
                 )}
-                <p className="wrap-text text-xs leading-5 text-muted-foreground">
-                  {sync.mates === "room"
-                    ? `대표 포함 ${MIN_TEAMS}곳이 모이면 켜져요.`
-                    : holds
-                      ? "함께 열기로 미리 합의한 가게만 넣어 주세요. 지금 신청하면 바로 켜져요."
-                      : `함께 열기로 미리 합의한 가게만 넣어 주세요. ${missing}곳 더 넣으면 바로 켜지고, 모자라면 동네 사장님이 '함께하기'로 채울 수 있어요.`}
-                </p>
-              </Field>
+              </Step>
             )}
 
             {mode === "join" && sel && (
-              <Field label="함께할 테마">
+              <Step n={2} title="함께할 테마">
                 <ul className="grid gap-1.5" aria-label="동네에 열린 테마">
                   {open.map((g) => (
                     <li key={g.key}>
@@ -622,7 +756,7 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
                         <span className="min-w-0 flex-1">
                           <span className="block wrap-text font-semibold">{g.theme}</span>
                           <span className="block wrap-text text-xs text-muted-foreground">
-                            대표 {nameOf(g.lead)} · {hourLabel(g.until)}까지 · {g.shops.length}곳 신청 · {g.lit > 0 ? "켜짐" : "모집 중"}
+                            대표 {nameOf(g.lead)} · {hourLabel(g.until)}까지 · {periodLabel(g.to, today)} · {g.shops.length}곳 신청 · {g.lit > 0 ? "켜짐" : "모집 중"}
                           </span>
                         </span>
                         {sel.key === g.key && <Check className="size-4 shrink-0" aria-hidden />}
@@ -630,19 +764,22 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
                     </li>
                   ))}
                 </ul>
-              </Field>
+              </Step>
             )}
 
-            <Field label={mode === "join" ? "마감 · 대표가 정한 시각" : "마감"}>
-              <Chips value={until} options={[22, 23, 24] as const} format={hourLabel} onChange={setUntil} label="연장 마감 시각" disabled={sync.locked || mode === "join"} />
-            </Field>
-            <Field label="추가 인력">
-              <Chips value={staff} options={[0, 1, 2] as const} format={(v) => `${v}명`} onChange={setStaff} label="연장 시간 추가 인력" />
-              <p className="mt-1.5 text-xs text-muted-foreground">0명 = 사장님 혼자 · 1명 = 알바 1명 더</p>
-            </Field>
-          </div>
+            <Step n={mode === "lead" ? 4 : mode === "join" ? 3 : 2} title={mode === "event" ? "마감" : "기간 · 마감"} meta={mode === "join" ? "대표가 정한 대로" : undefined}>
+              {mode === "lead" && <PeriodPicker to={to} today={today} onChange={setTo} disabled={sync.locked} />}
+              {mode === "join" && (
+                <p className="flex items-center gap-2 wrap-text text-sm font-medium">
+                  <CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden /> {days > 1 ? `오늘 밤 ~ ${dayLabel(to)} · ${days}일 동안 매일 밤` : "오늘 하루"}
+                </p>
+              )}
+              <Chips value={until} options={UNTIL_OPTS} format={hourLabel} onChange={setUntil} label="연장 마감 시각" disabled={sync.locked || mode === "join"} />
+            </Step>
+          </section>
 
-          <div className="mt-5" aria-live="polite">
+          {/* 3. 상태와 신청 버튼 */}
+          <section aria-label="신청 상태" className="rounded-3xl border border-border bg-card p-5 lg:col-span-5 lg:col-start-8 lg:row-start-3" aria-live="polite">
             <div className="mb-2 flex items-center justify-between gap-2">
               <Badge
                 className={
@@ -658,87 +795,79 @@ function MerchantFor({ me, tab, place, ctx: sync }: { me: Shop; tab: string | nu
               {status.tone === "wait" && mine && <Mascot pose="think" className="-my-2 ml-auto w-10 shrink-0" />}
             </div>
             <Progress value={progress} aria-label={join ? `손님이 가장 많이 남는 ${nFull}곳 중 ${Math.min(nTogether, nFull)}곳` : `성립까지 ${k}곳 중 ${k - missing}곳`} className="h-2 [&>[data-slot=progress-indicator]]:bg-lit" />
-            {join && <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">{Math.min(nTogether, nFull)} / {nFull}곳 — 많이 켜질수록 남은 손님이 쓰는 비율이 올라요 (4곳이면 혼자의 2배)</p>}
-          </div>
-
-          {place.pilot && mine && myState !== undefined && (
-            <a
-              href={href("/tonight", sync.room)}
-              className="press enter mt-4 flex min-h-14 items-center gap-3 rounded-2xl border border-lit/50 bg-lit-soft/50 px-4 py-3"
-            >
-              <MoonStar className="size-5 shrink-0 text-lit" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">우리 가게 불이 켜졌어요</span>
-                <span className="block text-sm text-muted-foreground">일반 사용자 화면에서 우리 가게가 이렇게 보여요</span>
+            {join && <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">{Math.min(nTogether, nFull)} / {nFull}곳 — 많이 켜질수록 남은 손님이 쓰는 비율이 올라요</p>}
+            {/* 제도 제안이 확정됐다고 보고 사장님 화면에는 받는 것으로 보여 준다(2026-12-18 요청). 금액은 정해진 것이 없어 적지 않는다 */}
+            <p className="mt-3 flex items-start gap-2 wrap-text text-sm">
+              <Receipt className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0">
+                <b>연장영업하고 세금 혜택 받기</b> <span className="font-semibold tabular-nums">· 하룻밤 최대 약 {taxMax.toLocaleString("ko-KR")}원</span>{" "}
+                <span className="text-muted-foreground">
+                  {approval === "ok"
+                    ? "서울시 승인 완료 — 세금 혜택 대상이에요."
+                    : approval === "no"
+                      ? "서울시가 이 신청을 반려했어요. 테마나 가게를 고쳐 다시 신청해 주세요."
+                      : mine && myState !== undefined && !myJoin
+                        ? `${openAtLeast(now, myState)}곳이 함께 켜졌어요. 서울시 승인 대기 중이고, 승인되면 대상이 돼요.`
+                        : `${MIN_TEAMS}곳 이상이 함께 연 골목의 가게가 대상이에요.`}{" "}
+                  더 열어 생긴 매출의 부가세 범위 안에서 깎아 드리고, 세목과 폭은 실증 뒤에 서울시·자치구와 정해요.
+                </span>
               </span>
-              <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-                일반 사용자 화면 <ArrowRight className="size-4" aria-hidden />
-              </span>
-            </a>
-          )}
+            </p>
 
-          {place.pilot && mine && myState !== undefined && <FrontOffer me={me} />}
-
-          {/* 삼청동 밖 상권 — 켜졌을 때 지도가 있으면 바로 가기, 아직 없으면 만드는 중이라고 알린다 */}
-          {!place.pilot && mine && myState !== undefined && (
-            hasAreaMap ? (
-              <a href={href("/twin", null, null, { area: areaCode(place.cd) })} className="press enter mt-4 flex min-h-14 items-center gap-3 rounded-2xl border border-lit/50 bg-lit-soft/50 px-4 py-3">
+            {place.pilot && mine && myState !== undefined && (
+              <a href={href("/tonight", sync.room)} className="press enter mt-4 flex min-h-14 items-center gap-3 rounded-2xl border border-lit/50 bg-lit-soft/50 px-4 py-3">
                 <MoonStar className="size-5 shrink-0 text-lit" aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">우리 가게 불이 켜졌어요</span>
-                  <span className="block wrap-text text-sm text-muted-foreground">{place.name} 상권 3D 지도에서 보기</span>
+                  <span className="block wrap-text font-semibold">우리 가게 불이 켜졌어요</span>
+                  <span className="block wrap-text text-sm text-muted-foreground">일반 사용자 화면에서 보기</span>
                 </span>
                 <ArrowRight className="size-4 shrink-0" aria-hidden />
               </a>
-            ) : (
-              <div className="mt-4 rounded-2xl border border-border px-4 py-3" role="status">
-                <p className="wrap-text font-semibold">{mapJob === "failed" ? "지도를 아직 만들지 못했어요" : "지도를 생성 중이에요"}</p>
-                <p className="wrap-text text-sm text-muted-foreground">
-                  {mapJob === "failed" ? "지도 서버가 붐벼요. 연장영업은 그대로 켜져 있어요." : "잠시 후(약 1분 뒤) 다시 시도해 주세요. 연장영업은 그대로 켜져 있어요."}
-                </p>
-                {mapJob === "failed" && (
-                  <Button variant="outline" className="mt-2 min-h-11" onClick={() => void ensureMap(place)}>
-                    지도 다시 만들기
-                  </Button>
-                )}
-              </div>
-            )
-          )}
+            )}
 
-          <div className="mt-5 hidden md:block">{action}</div>
-          {sync.error && (
-            <p className="mt-3 text-sm text-negative" role="alert">
-              {sync.error}
+            {place.pilot && mine && myState !== undefined && <FrontOffer me={me} />}
+
+            {/* 삼청동 밖 상권 — 켜졌을 때 지도가 있으면 바로 가기, 아직 없으면 만드는 중이라고 알린다 */}
+            {!place.pilot && mine && myState !== undefined && (
+              hasAreaMap ? (
+                <a href={href("/twin", null, null, { area: areaCode(place.cd) })} className="press enter mt-4 flex min-h-14 items-center gap-3 rounded-2xl border border-lit/50 bg-lit-soft/50 px-4 py-3">
+                  <MoonStar className="size-5 shrink-0 text-lit" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">우리 가게 불이 켜졌어요</span>
+                    <span className="block wrap-text text-sm text-muted-foreground">{place.name} 상권 3D 지도에서 보기</span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0" aria-hidden />
+                </a>
+              ) : (
+                <div className="mt-4 rounded-2xl border border-border px-4 py-3" role="status">
+                  <p className="wrap-text font-semibold">{mapJob === "failed" ? "지도를 아직 만들지 못했어요" : "지도를 생성 중이에요"}</p>
+                  <p className="wrap-text text-sm text-muted-foreground">
+                    {mapJob === "failed" ? "지도 서버가 붐벼요. 연장영업은 그대로 켜져 있어요." : "잠시 후(약 1분 뒤) 다시 시도해 주세요. 연장영업은 그대로 켜져 있어요."}
+                  </p>
+                  {mapJob === "failed" && (
+                    <Button variant="outline" className="mt-2 min-h-11" onClick={() => void ensureMap(place)}>
+                      지도 다시 만들기
+                    </Button>
+                  )}
+                </div>
+              )
+            )}
+
+            <div className="mt-4 hidden md:block">{action}</div>
+            {sync.error && (
+              <p className="mt-3 text-sm text-negative" role="alert">
+                {sync.error}
+              </p>
+            )}
+          </section>
+          {!sync.room && (
+            <p className="lg:col-span-12">
+              <button type="button" onClick={() => setStart(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+                <ArrowLeft className="size-4" aria-hidden /> 사장님 첫 페이지로
+              </button>
             </p>
           )}
-        </section>
-
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-5">
-          <Panel
-            title={`${hourLabel(until)}까지 시간대별`}
-            id="h-profit"
-            meta={
-              <span className="flex items-center gap-3">
-                <span className="flex items-center gap-1.5"><Dot className="bg-[var(--alone)]" />혼자</span>
-                <span className="flex items-center gap-1.5"><Dot className="bg-lit" />{nTogether}곳</span>
-              </span>
-            }
-          >
-            <div ref={chartRef}>
-              <ProfitBars alone={alone} together={together} width={chartW} height={chartW < 420 ? 200 : 230} />
-            </div>
-          </Panel>
-
-            <a href={href("/owner", sync.room, "alley")} className="lift press flex min-h-16 items-center gap-4 rounded-3xl border border-border bg-card px-5 py-4 hover:border-foreground/30">
-              <MapIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{place.street} {hourLabel(until)} 약속·동참 {sameHour.length}곳 · 켜짐 {openAtLeast(now, until)}곳</span>
-                <span className="block text-sm text-muted-foreground">{place.pilot ? "어느 가게가 늦게까지 여는지 지도로 보기" : "동네에서 누가 신청했는지 보기"}</span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            </a>
-          </div>
-        </div>
+        </PledgeTab>
       )}
 
       {/* 모바일: 약속·동참 버튼은 화면 아래에 고정 */}
@@ -844,10 +973,6 @@ function NearbyPanel({ near, until, full = false }: { near: Nearby; until: numbe
   );
 }
 
-/** 사장님 시급 — 시간당, 100원 단위 */
-const perHour = (sum: number, hours: number) => Math.round(sum / hours / 100) * 100;
-const wonH = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v).toLocaleString("ko-KR")}원`;
-
 /** 내 약속이 성립하려면 같은 시각 이후까지 여는 가게가 몇 곳 더 필요한가 */
 function needMore(others: Pledge[], until: number, k: number): number {
   for (let extra = 1; extra <= 20; extra++) {
@@ -859,18 +984,76 @@ function needMore(others: Pledge[], until: number, k: number): number {
 }
 
 /** 여는 방식 고르기 — 44px 이상, 고른 쪽은 글자색 반전 */
-function ModeButton({ on, onClick, disabled, title, sub }: { on: boolean; onClick: () => void; disabled?: boolean; title: string; sub: string }) {
+function ModeButton({ on, onClick, disabled, title }: { on: boolean; onClick: () => void; disabled?: boolean; title: string }) {
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={onClick}
       disabled={disabled}
-      className={`press min-h-14 rounded-2xl border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-foreground/40"}`}
+      className={`press min-h-12 rounded-2xl border px-3 py-2 text-left wrap-text text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-foreground/40"}`}
     >
-      <span className="block wrap-text text-sm font-semibold">{title}</span>
-      <span className={`block wrap-text text-xs ${on ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{sub}</span>
+      {title}
     </button>
+  );
+}
+
+/** 약속하기 탭 틀 — 폰은 한 줄(손익 → 양식 → 상태), 넓은 화면은 왼쪽 양식 · 오른쪽 손익과 상태 */
+function PledgeTab({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">{children}</div>;
+}
+
+/** 양식의 한 단계 — 번호 · 제목 · 한 줄 설명 */
+function Step({ n, title, meta, children }: { n: number; title: string; meta?: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-2.5">
+      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold tabular-nums" aria-hidden>
+          {n}
+        </span>
+        <span className="text-base font-semibold">{title}</span>
+        {meta && <span className="wrap-text text-[13px] text-muted-foreground">{meta}</span>}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+const toDate = (d: string) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+const toStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** 기간 고르기 — 오늘 밤부터 고른 날까지 매일 밤. 시작은 늘 오늘이고 끝나는 날만 누른다 (shadcn Calendar · Popover) */
+function PeriodPicker({ to, today, onChange, disabled }: { to: string; today: string; onChange(v: string): void; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const from = toDate(today);
+  const max = new Date(from);
+  max.setDate(max.getDate() + PERIOD_MAX_DAYS - 1);
+  const days = periodDays(to, today);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" disabled={disabled} aria-label={`기간 고르기 — 지금 ${days > 1 ? `${dayLabel(to)}까지 ${days}일` : "오늘 하루"}`} className="h-auto min-h-12 w-full justify-start gap-2 rounded-2xl px-3.5 py-2 text-left text-[15px] font-semibold whitespace-normal">
+          <CalendarDays className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 wrap-text">{days > 1 ? `오늘 밤 ~ ${dayLabel(to)} · ${days}일 동안 매일 밤` : "오늘 하루만 · 눌러서 기간 정하기"}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={6} className="w-auto p-0">
+        <Calendar
+          mode="range"
+          locale={ko}
+          defaultMonth={from}
+          selected={{ from, to: toDate(to) }}
+          onSelect={(_, day) => onChange(toStr(day))}
+          disabled={[{ before: from }, { after: max }]}
+          className="p-2 [--cell-size:--spacing(11)]"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2">
+          <p className="min-w-0 flex-1 basis-40 wrap-text text-xs text-muted-foreground">오늘 밤부터 누른 날까지 매일 밤 열어요.</p>
+          <Button size="sm" className="min-h-11 rounded-full px-4" onClick={() => setOpen(false)}>
+            {days > 1 ? `${days}일로 정하기` : "오늘 하루로"}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

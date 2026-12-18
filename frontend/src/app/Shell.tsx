@@ -32,7 +32,7 @@ export function Shell({ path, tab, room, children, bare = false }: { path: strin
   const owner = useOwner();
   const start = useStart();
   const asking = useAsking();
-  const setup = role?.key === "owner" && !room && (asking || (!owner && !start));
+  const setup = role?.key === "owner" && !room && (asking || (!start && !["near", "alley", "why", "shop"].includes(cur ?? "")));
   const actionBar = role?.key === "owner" && cur !== "shop" && !setup;
   return (
     <div className="relative flex min-h-dvh flex-col">

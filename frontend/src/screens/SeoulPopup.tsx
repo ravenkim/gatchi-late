@@ -12,7 +12,8 @@ import { MIN_TEAMS, resolve } from "../lib/match";
 import { hourLabel, pct } from "../lib/model";
 import { useOwner, useRegionPledges } from "../lib/owner";
 import { areaCode } from "../lib/regionMap";
-import { themeGroups } from "../lib/theme";
+import { dayLabel, periodDays, themeGroups, type ThemeGroup } from "../lib/theme";
+import { kstDate } from "../lib/events";
 import { DEMO_AREA, DEMO_LIT_SHOPS, DEMO_THEMES, demoUntil } from "../lib/tonightDemo";
 import { closeText, isOpen, periodText, removeNotice, standing, wonText, type Notice } from "../lib/notices";
 import { LOCAL_SHARE, allocate, type Applicant, type Rules, type Tier } from "../lib/popup";
@@ -261,6 +262,8 @@ export function SeoulPopup() {
 
 // ── 사장님들이 켠 상권에서 고르기 — ① 활성화된 상권 보기 ② 골목 고르기 ③ 빈 점포 기업 공모 ─────────────
 // 활성화된 상권 = 오늘 사장님들이 테마로 묶어 신청해 켜진 상권: 삼청동(실제 약속) · 이 기기 사장님이 연 상권 · 성수 예시(lib/tonightDemo.ts)
+/** 테마 한 줄 — 기간을 정했으면 끝나는 날까지 */
+const themeText = (g: ThemeGroup) => (periodDays(g.to, kstDate(Date.now())) > 1 ? `${g.theme} (${dayLabel(g.to!)}까지)` : g.theme);
 type Hot = { cd: string; name: string; gu: string; themes: string[]; shops: number; until: number; area: string; twin: string; demo?: true };
 const STEPS = ["활성화된 상권 보기", "골목 고르기", "빈 점포 기업 공모"];
 const rowOf = (cd: string) => demo.seoul.rows.find((r) => r.cd === cd);
@@ -275,12 +278,12 @@ function CityFlow({ terms, bids }: { terms: Notice[]; bids: Record<string, { amo
     const out: Hot[] = [];
     const lit = resolve(sync.pledges);
     if (lit.size > 0) {
-      out.push({ cd: A.cd, name: A.name, gu: GU, themes: themeGroups(sync.pledges, lit).filter((g) => g.lit > 0).map((g) => g.theme), shops: lit.size, until: Math.max(...lit.values()), area: "samcheong", twin: href("/twin", sync.room) });
+      out.push({ cd: A.cd, name: A.name, gu: GU, themes: themeGroups(sync.pledges, lit).filter((g) => g.lit > 0).map(themeText), shops: lit.size, until: Math.max(...lit.values()), area: "samcheong", twin: href("/twin", sync.room) });
     }
     const mine = resolve(regionPledges);
     const row = rowOf(myCd);
     if (mine.size > 0 && row) {
-      out.push({ cd: myCd, name: short(row.name), gu: row.gu, themes: themeGroups(regionPledges, mine).map((g) => g.theme), shops: mine.size, until: Math.max(...mine.values()), area: areaCode(myCd), twin: href("/twin", sync.room, null, { area: areaCode(myCd) }) });
+      out.push({ cd: myCd, name: short(row.name), gu: row.gu, themes: themeGroups(regionPledges, mine).map(themeText), shops: mine.size, until: Math.max(...mine.values()), area: areaCode(myCd), twin: href("/twin", sync.room, null, { area: areaCode(myCd) }) });
     }
     for (const [cd, n] of DEMO_LIT_SHOPS) {
       const r = rowOf(cd);

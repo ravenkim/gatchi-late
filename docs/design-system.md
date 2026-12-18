@@ -186,7 +186,7 @@ PC ≥768                                                  모바일 <768
 |---|---|
 | 사장님 `/owner` | 약속하기(기본) · 근처 행사 `?tab=near` · 우리 골목 `?tab=alley` · 계산 근거 `?tab=why` · 내 가게 `?tab=shop` |
 | 일반 사용자 `/tonight` | 오늘 밤(기본, 3D) · 막차 `?tab=train` · 핫플 `?tab=hot` · 축제 `?tab=fest` · 야경 `?tab=night` |
-| 서울시 `/twin` | 3D 관제(기본) · 닫히는 골목 `/seoul` · 팝업 공고 `/seoul?tab=popup`. 골목 추가 `?tab=add`는 탭 줄·대문 칩에 없는 숨은 탭(`hidden`) — 팝업 공고·3D 관제 [＋]에서 따로 페이지로 연다(위 메뉴 보임) |
+| 서울시 `/twin` | 3D 관제(기본) · 닫히는 골목 `/seoul` · 신청 승인 `/seoul?tab=approve`(2026-12-18 저녁) · 팝업 공고 `/seoul?tab=popup`. 골목 추가 `?tab=add`는 탭 줄·대문 칩에 없는 숨은 탭(`hidden`) — 팝업 공고·3D 관제 [＋]에서 따로 페이지로 연다(위 메뉴 보임) |
 | 기업 `/biz` | 열린 공고(기본) · 내 입찰 `?tab=mine` |
 
 예전 주소 `#/tonight?tab=late`는 핫플로 보낸다. '늦게까지 붐비는 상권'은 핫플 탭 아래 두 번째 묶음이 됐다.

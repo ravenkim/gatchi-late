@@ -13,7 +13,8 @@ import { Dot, Empty, NaverLink, OutLink, Page, Panel } from "@/app/bits";
 import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
 import { cn } from "@/lib/utils";
 import { groups, MIN_TEAMS, openAtLeast, resolve, waiting } from "../lib/match";
-import { groupOf, themeGroups } from "../lib/theme";
+import { dayLabel, groupOf, periodDays, themeGroups } from "../lib/theme";
+import { kstDate } from "../lib/events";
 import { forget, howFar, locate, myCenter, useGeo, type Geo } from "../lib/geo";
 import { payLevel } from "../lib/live";
 import { hourLabel, pct } from "../lib/model";
@@ -248,6 +249,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
                     <span className="block wrap-text font-semibold">{t.theme}</span>
                     <span className="block wrap-text text-xs text-muted-foreground">
                       {t.lit > 0 ? `${t.lit}곳이 ${hourLabel(t.until)}까지 함께 열어요` : `${t.shops.length}곳이 모으는 중 · ${MIN_TEAMS}곳이면 켜져요`}
+                      {periodDays(t.to, kstDate(Date.now())) > 1 && ` · ${dayLabel(t.to!)}까지 매일 밤`}
                     </span>
                   </span>
                 </li>

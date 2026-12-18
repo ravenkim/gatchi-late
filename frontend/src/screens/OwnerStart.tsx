@@ -1,9 +1,10 @@
-// 사장님 첫 방문(2026-12-18 저녁) — 가게부터 묻지 않는다. 반디가 '함께하기 / 테마 만들기' 둘 중에서만 묻고(OwnerChoice) 바로 신청 화면으로 간다.
+// 사장님 첫 페이지(2026-12-18 저녁) — 가게부터 묻지 않는다. 할 일 셋(이벤트 참여 · 주변 사장님들과 시작 · 행사 일정 둘러보기)과
+// 연장영업 효과 · 세금 혜택을 보여 주고(OwnerChoice), 고르면 바로 그 화면으로 간다.
 // 가게 정하기(OwnerStart)는 신청 화면의 '내 가게 정하기'를 눌렀을 때만: 1. 가게 지역(주소 검색 또는 내 위치) → 2. 상호와 주소.
 // 삼청동 밖 지역을 고르면 막지 않고 가장 가까운 상권으로 바로 연다 — 가게 목록이 없으니 2단계는 상호와 업종만 묻는다(lib/place.ts).
 // 위치(GPS)는 누른 뒤에만 묻고 서버로 보내지 않는다(lib/geo.ts). 상호·가게는 이 기기에만 둔다(lib/owner.ts).
 // 화면 정의: docs/screens.md §4.0
-import { ArrowLeft, Check, ChevronRight, Flag, LocateFixed, MapPin, Search, Store, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Flag, LocateFixed, MapPin, Search, Store, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,10 +15,16 @@ import { locate, useGeo } from "../lib/geo";
 import { distLabel, type LatLon } from "../lib/nearby";
 import { ADDR_MAX, askShop, inPilot, NAME_MAX, nearestRow, PUB_CAT, regions, setOwner, setOwnerRegion, setStart, shopsNear, type Start } from "../lib/owner";
 import { MIN_TEAMS } from "../lib/match";
+import { economy, extension, hourLabel, manwon, perHour, total, wonH } from "../lib/model";
+import { popRetAt } from "../lib/live";
+import { PILOT } from "../lib/place";
+import { Dot, Money } from "@/app/bits";
+import { shopById } from "../store";
+import { useLive } from "../useLive";
 import { catsOf, KIND, placeOf } from "../lib/place";
 import { search } from "../lib/search";
 import { demo } from "../store";
-import { setMyShop } from "../sync";
+import { href, setMyShop } from "../sync";
 
 type Picked = LatLon & { name: string; gps?: boolean };
 
@@ -27,35 +34,98 @@ export function OwnerStart() {
   return <Page>{!region ? <RegionStep onPick={setRegion} /> : inPilot(region) ? <ShopStep region={region} back={back} /> : <RegionShopStep region={region} back={back} />}</Page>;
 }
 
-/** 맨 처음 — 가게는 묻지 않고, 오늘 밤 어떻게 열지만 고른다. 고르면 그 방식이 골라진 신청 화면으로 바로 간다 */
+/** 사장님 첫 페이지 — 가게는 묻지 않는다. 할 일 셋 중에서 고르고, 아래에서 연장영업 효과와 세금 혜택을 먼저 본다 (2026-12-18 저녁) */
 const CHOICES: { key: Start; icon: typeof Users; title: string; body: string }[] = [
-  { key: "join", icon: Users, title: "우리 동네 연장영업에 함께하기", body: "동네 사장님이 이미 연 테마를 골라, 우리 가게도 같은 시각까지 열어요." },
-  { key: "lead", icon: Flag, title: "연장영업 테마 만들기", body: `근처 사장님들과 합의한 가게를 테마 하나로 묶어, 대표로 한 번에 신청해요. 대표 포함 ${MIN_TEAMS}곳이면 켜져요.` },
+  { key: "lead", icon: Flag, title: "주변 사장님들과 시작하기", body: `합의한 가게를 테마 하나로 묶어 대표로 한 번에 신청해요. 대표 포함 ${MIN_TEAMS}곳이면 켜져요.` },
+  { key: "join", icon: Users, title: "우리 동네 이벤트 참여하기", body: "먼저 시작한 사장님들의 테마에 우리 가게도 추가로 신청해요. 이미 켜진 테마면 바로 함께 켜져요." },
+  { key: "look", icon: CalendarDays, title: "주변 행사 일정 둘러보기", body: "오늘 근처에서 열리는 서울시 행사와 밤 야경명소를 봐요. 늦게 열 이유가 되는 날을 찾아요." },
 ];
+/** 첫 페이지의 예시 숫자 — 삼청동 예시 가게가 평소 마감(21시) 뒤 24시까지 열 때. 신청 화면과 같은 계산(lib/model.ts) */
+const EX = { close: 21, until: 24 };
+const r100 = (v: number) => Math.round(v / 100) * 100;
 export function OwnerChoice() {
+  const live = useLive();
+  const m = PILOT.model;
+  const shop = shopById.get(demo.me);
+  const store = PILOT.perStore[shop?.cat ?? "기타"] ?? PILOT.perStore["기타"];
+  const at = popRetAt(live, m.popRet);
+  const hours = EX.until - EX.close;
+  const rows = (n: number) => extension(m, store, EX.close, EX.until, n, 0, at);
+  const alone = perHour(total(rows(1)), hours);
+  const tog = rows(MIN_TEAMS);
+  const together = perHour(total(tog), hours);
+  // 세금 혜택 — 더 열어 생긴 매출에 붙는 부가세(매출세액 − 의제매입세액)가 상한이다. 세목·폭은 정해지지 않았다
+  const sales = tog.reduce((a, r) => a + r.sales, 0);
+  const tax = r100(economy(sales, m.foodCostRate).vat);
+  const go = (k: Start) => {
+    setStart(k);
+    if (k === "look") location.hash = href("/owner", null, "near");
+  };
+  const [main, ...rest] = CHOICES;
   return (
     <Page>
       <div className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-3">
-        <Ask pose="wave" title="사장님, 오늘 밤 어떻게 여실래요?">
+        <Ask pose="wave" title="사장님, 오늘 밤 무엇부터 할까요?">
           <p className="mt-1 wrap-text text-[15px] text-muted-foreground">혼자 늦게 열면 손님이 적어요. 동네 가게가 같이 열어야 골목이 켜져요.</p>
         </Ask>
-        <ul className="grid gap-2" aria-label="여는 방식 고르기">
-          {CHOICES.map((c) => (
-            <li key={c.key}>
-              <button type="button" onClick={() => setStart(c.key)} className="press flex min-h-16 w-full items-center gap-3 rounded-3xl border border-border bg-card px-4 py-4 text-left hover:border-foreground/40">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-secondary" aria-hidden>
-                  <c.icon className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <b className="block wrap-text text-[17px]">{c.title}</b>
-                  <span className="mt-0.5 block wrap-text text-sm text-muted-foreground">{c.body}</span>
-                </span>
-                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-              </button>
-            </li>
-          ))}
+
+        {/* 할 일 — 맨 위 하나만 크게(시작하기), 나머지 둘은 한 묶음 목록 */}
+        <ul className="grid gap-2" aria-label="할 일 고르기">
+          <li>
+            <button type="button" onClick={() => go(main.key)} className="press flex min-h-20 w-full items-center gap-4 rounded-3xl bg-primary px-5 py-4 text-left text-primary-foreground hover:bg-primary/90">
+              <main.icon className="size-6 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <b className="block wrap-text text-xl tracking-tight">{main.title}</b>
+                <span className="mt-0.5 block wrap-text text-sm text-primary-foreground/80">{main.body}</span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <ul className="divide-y divide-border rounded-3xl border border-border bg-card">
+              {rest.map((c) => (
+                <li key={c.key}>
+                  <button type="button" onClick={() => go(c.key)} className="press flex min-h-16 w-full items-center gap-4 px-5 py-3.5 text-left first:rounded-t-3xl last:rounded-b-3xl hover:bg-secondary/60">
+                    <c.icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <b className="block wrap-text text-base">{c.title}</b>
+                      <span className="block wrap-text text-sm text-muted-foreground">{c.body}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
         </ul>
-        <p className="px-1 wrap-text text-sm text-muted-foreground">로그인이나 가게 등록 없이 삼청동 예시 가게로 바로 해 볼 수 있어요. 내 동네와 가게는 다음 화면의 '내 가게 정하기'에서 정해요.</p>
+
+        {/* 연장영업 효과 — 사장님 시급 = 남는 돈 ÷ 더 여는 시간. 이 페이지에서 가장 큰 숫자 */}
+        <section aria-labelledby="h-earn-first" className="mt-5 px-1">
+          <h3 id="h-earn-first" className="wrap-text text-lg font-bold tracking-tight">연장영업하면 이만큼 효과가 있어요</h3>
+          <p className="mt-3 wrap-text text-sm font-medium text-muted-foreground">
+            {MIN_TEAMS}곳이 같이 {hourLabel(EX.until)}까지 열면, 사장님 시급 시간당
+          </p>
+          <Money value={together} text={wonH(together)} size="xl" label={`${MIN_TEAMS}곳이 같이 열 때 사장님 시급, 시간당`} />
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <Dot className="bg-[var(--alone)]" /> 혼자 열면 시간당
+            </span>
+            <Money value={alone} text={wonH(alone)} size="md" label="혼자 열 때 사장님 시급" />
+          </p>
+          <p className="mt-2 wrap-text text-xs leading-5 text-muted-foreground">
+            삼청동 {shop?.kind ?? "외식"} 가게 평균으로, 알바 없이 {hours}시간 더 열 때 남는 돈 ÷ {hours}시간이에요. 최저시급은 {m.wage.toLocaleString("ko-KR")}원. 내 동네·업종으로는 신청 화면에서 다시 계산해요.
+          </p>
+
+          {/* 세금 혜택 — 카드 없이 한 문단. 제도 제안이 확정됐다고 보고 받는 것으로 보여 준다(요청).
+              숫자는 늘어난 부가세(상한)이고, 폭은 정해지지 않았다고 문장으로 밝힌다 */}
+          <h3 id="h-tax-first" className="mt-7 wrap-text text-lg font-bold tracking-tight">세금 혜택은 이만큼 드려요!</h3>
+          <p className="mt-1 wrap-text text-[15px] leading-7" aria-labelledby="h-tax-first">
+            연장영업한 하룻밤에 최대 <b className="text-xl tabular-nums">약 {tax.toLocaleString("ko-KR")}원</b>. <span className="text-muted-foreground">{MIN_TEAMS}곳 이상이 함께 연 골목의 가게가 대상이에요.</span>
+          </p>
+          <p className="mt-1 wrap-text text-xs leading-5 text-muted-foreground">
+            더 열어서 생긴 매출 {manwon(sales, false)}에 붙는 부가세만큼이에요. 이 범위 안에서 깎아 드리고, 세목과 폭은 실증 뒤에 서울시·자치구와 정해요.
+          </p>
+        </section>
+
+        <p className="mt-4 px-1 wrap-text text-sm text-muted-foreground">로그인이나 가게 등록 없이 삼청동 예시 가게로 바로 해 볼 수 있어요. 내 동네와 가게는 다음 화면의 '내 가게 정하기'에서 정해요.</p>
       </div>
     </Page>
   );

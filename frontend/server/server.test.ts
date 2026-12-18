@@ -213,6 +213,12 @@ describe("테마 신청 (대표·테마 묶음)", () => {
     const tiers = [{ until: 24, minShops: 4 }];
     const ok = (await (await post(kv, { op: "pledge", id, client: C(1), tiers, group: { lead: me, theme: THEMES[0] } })).json()) as RoomState;
     expect(ok.pledges.find((p) => p.shop === me)!.group).toEqual({ lead: me, theme: THEMES[0] });
+    // 기간(to)은 날짜 꼴일 때만 남긴다. 마감은 새벽 3시(27)까지
+    const ranged = (await (await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 27, minShops: 4 }], group: { lead: me, theme: THEMES[0], to: "2026-12-24" } })).json()) as RoomState;
+    expect(ranged.pledges.find((p) => p.shop === me)).toMatchObject({ tiers: [{ until: 27, minShops: 4 }], group: { lead: me, theme: THEMES[0], to: "2026-12-24" } });
+    expect((await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 28, minShops: 4 }] })).status).toBe(400);
+    const bad = (await (await post(kv, { op: "pledge", id, client: C(1), tiers, group: { lead: me, theme: THEMES[0], to: "내일" } })).json()) as RoomState;
+    expect(bad.pledges.find((p) => p.shop === me)!.group).toEqual({ lead: me, theme: THEMES[0] });
     // 다른 참가자가 그 테마에 함께한다
     const other = ((await (await post(kv, { op: "claim", id, client: C(2) })).json()) as RoomState).you!.shop;
     const joined = (await (await post(kv, { op: "pledge", id, client: C(2), tiers, group: { lead: me, theme: THEMES[0] } })).json()) as RoomState;

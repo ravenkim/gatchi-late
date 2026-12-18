@@ -5,7 +5,8 @@ import { hashOf, type Cmd, type Kv } from "./store.js";
 
 export type Tier = { until: number; minShops: number };
 /** 테마 신청 — 대표 가게(lead)와 테마·혜택 한 줄(theme). 발표 화면에 다 같이 보이므로 테마는 THEMES 가운데서만 받는다 */
-export type Group = { lead: string; theme: string };
+/** to: 그 테마로 여는 마지막 날(YYYY-MM-DD). 없으면 오늘 하루 */
+export type Group = { lead: string; theme: string; to?: string };
 export type RoomPledge = { shop: string; tiers: Tier[]; by: "seed" | "guest" | "bot"; at: number; group?: Group };
 /** src/lib/theme.ts THEMES와 같아야 한다 (server.test.ts가 확인) */
 export const THEMES = ["맥주의 거리", "사이드 안주 서비스", "모든 클럽 동시 입장", "하이볼 첫 잔 서비스", "심야 해장 골목"];
@@ -23,7 +24,7 @@ export const TTL_S = 72 * 3600;
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ID_RE = /^[A-HJ-NP-Z2-9]{4}$/;
 const CLIENT_RE = /^[A-Za-z0-9_-]{16,40}$/;
-export const UNTILS = [22, 23, 24, 25, 26];
+export const UNTILS = [22, 23, 24, 25, 26, 27];
 const MAX_BODY = 2048;
 
 const k = (room: string, part: "meta" | "pledges" | "claims" | "ver") => `gl:${room}:${part}`;
@@ -107,7 +108,7 @@ export function tiers(v: unknown): Tier[] {
   if (!Array.isArray(v) || v.length < 1 || v.length > 3) throw new HttpError(400, "tiers", "약속 단계는 1~3개예요");
   const out = v.map((t) => {
     const until = (t as Tier)?.until, minShops = (t as Tier)?.minShops;
-    if (!UNTILS.includes(until)) throw new HttpError(400, "until", "마감 시각은 22~26시(새벽 2시) 중 하나예요");
+    if (!UNTILS.includes(until)) throw new HttpError(400, "until", "마감 시각은 22~27시(새벽 3시) 중 하나예요");
     if (!Number.isInteger(minShops) || minShops < 1 || minShops > 20) throw new HttpError(400, "minShops", "함께 열 가게 수는 1~20곳이에요");
     return { until, minShops };
   });
@@ -122,7 +123,9 @@ export function group(v: unknown): Group | undefined {
   const lead = (v as Group)?.lead, theme = (v as Group)?.theme;
   if (typeof lead !== "string" || !SHOPS.has(lead)) throw new HttpError(400, "lead", "대표 가게가 이 골목 가게가 아니에요");
   if (typeof theme !== "string" || !THEMES.includes(theme)) throw new HttpError(400, "theme", "테마는 보기 가운데서 골라 주세요");
-  return { lead, theme };
+  // 기간(to) — 그 테마로 여는 마지막 날. 날짜 꼴이 아니면 버린다(오늘 하루)
+  const to = (v as Group)?.to;
+  return { lead, theme, ...(typeof to === "string" && /^\d{4}-\d{2}-\d{2}$/.test(to) ? { to } : {}) };
 }
 
 class Room {

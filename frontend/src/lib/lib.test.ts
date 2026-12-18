@@ -76,6 +76,15 @@ describe("연장 손익", () => {
     expect(rows.map((r) => r.cost)).toEqual(rows.map(() => Math.round(m.wage + m.utilityPerHour)));
   });
 
+  it("추가 인력이 5명이면 상시 5인 이상으로 보고 22시 뒤 인건비 1.5배, 새벽 3시(27)까지 계산", () => {
+    const four = extension(m, { eveHour: 100000, nightHour: 10000 }, 21, 27, 1, 4);
+    expect(four.map((r) => r.from)).toEqual([21, 22, 23, 24, 25, 26]);
+    expect(four.every((r) => r.cost === Math.round(4 * m.wage + m.utilityPerHour))).toBe(true);
+    const five = extension(m, { eveHour: 100000, nightHour: 10000 }, 21, 27, 1, 5);
+    expect(five[0].cost).toBe(Math.round(5 * m.wage + m.utilityPerHour));
+    expect(five.slice(1).every((r) => r.cost === Math.round(5 * m.wage * 1.5 + m.utilityPerHour))).toBe(true);
+  });
+
   it("데모 가게(양식): 혼자면 손해, 다섯 곳 함께면 이익", () => {
     const s = ps["양식음식점"];
     expect(total(extension(m, s, 21, 24, 1, 1))).toBeLessThan(0);

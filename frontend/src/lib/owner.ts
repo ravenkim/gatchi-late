@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { demo } from "../store";
 import type { Pledge, Tier } from "./match";
-import { cleanTheme } from "./theme";
+import { cleanTheme, DATE_RE } from "./theme";
 import { alleyCenter, meters, type LatLon } from "./nearby";
 
 const KEY = "gatchi-late-owner";
@@ -96,12 +96,12 @@ export function clearOwner() {
 
 // ── 첫 방문에 고른 것 — 이 기기에만 ───────────────────────────────────────────
 const START_KEY = "gatchi-late-owner-start";
-/** join: 우리 동네 연장영업에 함께하기 · lead: 연장영업 테마 만들기(대표 신청) */
-export type Start = "join" | "lead";
+/** join: 우리 동네 이벤트 참여하기 · lead: 주변 사장님들과 시작하기(대표 신청) · look: 주변 행사 일정 둘러보기 */
+export type Start = "join" | "lead" | "look";
 const readStart = (): Start | null => {
   try {
     const v = localStorage.getItem(START_KEY);
-    return v === "join" || v === "lead" ? v : null;
+    return v === "join" || v === "lead" || v === "look" ? v : null;
   } catch {
     return null;
   }
@@ -109,10 +109,12 @@ const readStart = (): Start | null => {
 let start: Start | null = typeof localStorage === "undefined" ? null : readStart();
 /** '내 가게 정하기'를 눌러 지역·상호를 묻는 중인가 (저장하지 않는다) */
 let asking = false;
-export function setStart(v: Start) {
+/** 첫 페이지에서 고른 것을 남긴다. null이면 첫 페이지로 돌아간다 */
+export function setStart(v: Start | null) {
   start = v;
   try {
-    localStorage.setItem(START_KEY, v);
+    if (v === null) localStorage.removeItem(START_KEY);
+    else localStorage.setItem(START_KEY, v);
   } catch {
     /* 이번 화면에서만 */
   }
@@ -134,7 +136,7 @@ export const startNow = () => start;
 // ── 삼청동 밖 상권의 약속 — 이 기기에만. 삼청동 약속(sync.ts)과 섞이지 않게 따로 둔다 ──────────────
 const REGION_KEY = "gatchi-late-region-pledge";
 /** theme·mates — 테마 신청: 대표로 적은 테마와, 함께 열기로 합의한 가게 상호 (이 기기에만) */
-type RegionPledge = { cd: string; tiers: Tier[]; theme?: string; mates?: string[] };
+type RegionPledge = { cd: string; tiers: Tier[]; theme?: string; mates?: string[]; to?: string };
 /** 함께하는 가게는 이만큼까지 적는다 */
 export const MATES_MAX = 7;
 /** 삼청동 밖 상권에서 대표가 적은 '함께하는 가게'의 약속 ID */
@@ -145,7 +147,8 @@ const readRegion = (): RegionPledge | null => {
     if (!(v && typeof v.cd === "string" && Array.isArray(v.tiers) && v.tiers.every((t: Tier) => typeof t?.until === "number" && typeof t?.minShops === "number"))) return null;
     const theme = typeof v.theme === "string" ? cleanTheme(v.theme) : "";
     const mates = Array.isArray(v.mates) ? cleanMates(v.mates) : [];
-    return { cd: v.cd, tiers: v.tiers, ...(theme ? { theme } : {}), ...(theme && mates.length ? { mates } : {}) };
+    const to = theme && typeof v.to === "string" && DATE_RE.test(v.to) ? v.to : "";
+    return { cd: v.cd, tiers: v.tiers, ...(theme ? { theme } : {}), ...(theme && mates.length ? { mates } : {}), ...(to ? { to } : {}) };
   } catch {
     return null;
   }
@@ -160,7 +163,7 @@ function regionPledges(cd: string): Pledge[] {
     regionListOf = regionTiers;
     const r = regionTiers;
     const me = r ? regionShopId(r.cd) : "";
-    const group = r?.theme ? { group: { lead: me, theme: r.theme } } : {};
+    const group = r?.theme ? { group: { lead: me, theme: r.theme, ...(r.to ? { to: r.to } : {}) } } : {};
     // 대표로 신청했으면 합의한 가게도 같은 시각·같은 테마로 함께 올라간다
     regionList = r ? [{ shop: me, tiers: r.tiers, ...group }, ...(r.mates ?? []).map((_, i) => ({ shop: regionMateId(r.cd, i), tiers: r.tiers, ...group }))] : [];
   }
@@ -171,10 +174,10 @@ const NONE: Pledge[] = [];
 export const regionMates = (cd: string): string[] => (regionTiers?.cd === cd ? (regionTiers.mates ?? []) : NONE_NAMES);
 const NONE_NAMES: string[] = [];
 /** 그 상권에서 약속·동참한다 (tiers가 null이면 취소). theme을 주면 테마 신청 — mates는 함께 열기로 합의한 가게 상호 */
-export function setRegionPledge(cd: string, tiers: Tier[] | null, theme?: string, mates: string[] = []) {
+export function setRegionPledge(cd: string, tiers: Tier[] | null, theme?: string, mates: string[] = [], to?: string) {
   const t = theme ? cleanTheme(theme) : "";
   const m = t ? cleanMates(mates) : [];
-  regionTiers = tiers ? { cd, tiers, ...(t ? { theme: t } : {}), ...(m.length ? { mates: m } : {}) } : null;
+  regionTiers = tiers ? { cd, tiers, ...(t ? { theme: t } : {}), ...(m.length ? { mates: m } : {}), ...(t && to && DATE_RE.test(to) ? { to } : {}) } : null;
   try {
     if (regionTiers) localStorage.setItem(REGION_KEY, JSON.stringify(regionTiers));
     else localStorage.removeItem(REGION_KEY);

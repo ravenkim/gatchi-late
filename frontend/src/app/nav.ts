@@ -1,7 +1,7 @@
 // 메뉴 지도 — 역할 4개 × 기능 탭. 기능 탭 줄·대문 칩이 모두 여기서 나온다.
 // 대문 역할 카드도 넷이다(사장님·일반 사용자·서울시·기업).
 // 화면 정의: docs/screens.md §2
-import { Building2, Calculator, Flame, Gavel, Handshake, Landmark, Map as MapIcon, MapPin, Megaphone, MoonStar, PartyPopper, Radar, Sparkles, Store, TrainFront, TrendingDown, type LucideIcon } from "lucide-react";
+import { Building2, Calculator, Flame, Gavel, Handshake, Landmark, Map as MapIcon, MapPin, Megaphone, MoonStar, PartyPopper, Radar, Sparkles, Stamp, Store, TrainFront, TrendingDown, type LucideIcon } from "lucide-react";
 
 /** hidden: 탭 줄·대문 칩에는 없지만 주소로 여는 화면 (예: 골목 추가는 팝업 공고·3D 관제 [＋]에서 들어간다) */
 export type NavTab = { id: string | null; label: string; icon: LucideIcon; path: string; hint: string; hidden?: true };
@@ -41,10 +41,11 @@ export const ROLES: NavRole[] = [
     label: "서울시",
     icon: Landmark,
     path: "/twin",
-    line: "켜진 상권을 보고 골라 기업 공모 내기",
+    line: "사장님 신청을 승인하고, 켜진 상권을 골라 기업 공모 내기",
     tabs: [
       { id: null, label: "3D 관제", icon: Radar, path: "/twin", hint: "디지털 트윈" },
       { id: null, label: "닫히는 골목", icon: TrendingDown, path: "/seoul", hint: "서울 480곳 분석" },
+      { id: "approve", label: "신청 승인", icon: Stamp, path: "/seoul", hint: "사장님 연장영업 신청 승인" },
       { id: "popup", label: "팝업 공고", icon: Megaphone, path: "/seoul", hint: "켜진 상권 고르기 · 빈 점포 · 기간" },
       { id: "add", label: "골목 추가", icon: MapIcon, path: "/twin", hint: "원하는 지역 3D 만들기 · 팝업 공고 내기", hidden: true },
     ],

@@ -9,7 +9,8 @@
 // 그래서 혼자 열 때의 예상치는 삼청동 그 업종의 실제 밤 점포당 매출과 같다 — 테스트로 확인
 // 비용 = 추가 인력 × 최저시급 + 전기·가스, 이익 = 매출 × (1 − 원가율) − 비용
 //   야간 가산(22시 이후 1.5배, 근로기준법 제56조)은 상시 5인 이상 사업장에만 적용된다(같은 법 시행령 제7조 별표 1).
-//   골목 식당은 대부분 5인 미만이라 가산하지 않는다 (2026-12-18)
+//   골목 식당은 대부분 5인 미만이라 가산하지 않는다 (2026-12-18).
+//   다만 연장 시간에 추가 인력을 5명 이상 쓰면 상시 5인 이상으로 보고 22시 이후 인건비를 1.5배로 계산한다 (NIGHT_PREMIUM, 2026-12-18 저녁)
 
 /** 같이 열면 오르는 정도 — 가게 수 탄력성. Koster·Pasidis·van Ommeren (2019) "Shopping externalities and retail
  *  concentration", Journal of Urban Economics 114: 네덜란드 쇼핑거리(카페·식당 16%)에서 반경 200m 가게 수·유동인구에 대한
@@ -40,6 +41,11 @@ export function conv(m: Model, nOpen: number, alone = m.convAlone): number {
 
 export type HourRow = { from: number; sales: number; cost: number; profit: number };
 
+/** 야간 가산 — 근로기준법 제56조③(22시~06시 통상임금의 50% 가산), 상시 5인 이상 사업장에만(시행령 제7조 별표 1) */
+export const NIGHT_PREMIUM = { from: 22, rate: 1.5, minStaff: 5 };
+/** h시에 추가 인력 한 명에게 주는 시급 — 추가 인력이 5명 이상이면 22시 이후 1.5배 */
+export const wageAt = (m: Model, staff: number, h: number) => m.wage * (staff >= NIGHT_PREMIUM.minStaff && h >= NIGHT_PREMIUM.from ? NIGHT_PREMIUM.rate : 1);
+
 /**
  * close시에 닫던 가게가 until시까지 열 때 시간대별 손익 (원, 정수)
  * popRetAt: 오늘 밤 시간대별 인구 유지율 (실시간 도시데이터 예보, lib/live.ts). 없으면 분기 평균 m.popRet.
@@ -50,13 +56,16 @@ export function extension(m: Model, s: Store, close: number, until: number, nOpe
   const c = conv(m, nOpen, convAlone(m, s));
   for (let h = close; h < until; h++) {
     const sales = Math.round(s.eveHour * popRetAt(h) * c);
-    const cost = Math.round(staff * m.wage + m.utilityPerHour);
+    const cost = Math.round(staff * wageAt(m, staff, h) + m.utilityPerHour);
     rows.push({ from: h, sales, cost, profit: Math.round(sales * (1 - m.foodCostRate)) - cost });
   }
   return rows;
 }
 
 export const total = (rows: HourRow[]) => rows.reduce((s, r) => s + r.profit, 0);
+/** 사장님 시급 — 연장한 시간 동안 남는 돈 ÷ 시간, 100원 단위 */
+export const perHour = (sum: number, hours: number) => Math.round(sum / hours / 100) * 100;
+export const wonH = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v).toLocaleString("ko-KR")}원`;
 
 /** 21 → "21시", 24 → "24시", 25 → "새벽 1시" */
 export const hourLabel = (h: number) => (h > 24 ? `새벽 ${h - 24}시` : `${h}시`);

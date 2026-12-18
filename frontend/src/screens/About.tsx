@@ -1,6 +1,6 @@
 // 서비스 소개 — 발표용 16:9 슬라이드. ← → · Space · 화면 탭으로 넘기고 F로 전체 화면.
 // 기획: docs/product-plan.md §5.7 · 화면: docs/design-system.md §8.8
-import { ArrowLeft, ArrowRight, Box, Building2, ChevronLeft, ChevronRight, Cloud, Database, Expand, Landmark, MoonStar, Mountain, Radar, Server, Smartphone, Store, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Building2, ChevronLeft, ChevronRight, Cloud, Database, Expand, Flame, Landmark, MoonStar, Mountain, Radar, Server, Smartphone, Store, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { Button } from "@/components/ui/button";
@@ -162,6 +162,34 @@ function slides(origin: string): Slide[] {
       ),
     },
     {
+      // 발표 순서 그대로 — 사장님 → 일반 사용자 → 핫플이 되면 → 서울시 → 기업 (2026-12-18 저녁 요청)
+      title: "흐름",
+      body: (
+        <div className="flex h-full flex-col justify-between">
+          <Title kicker="흐름">사장님이 켜면 시민이 찾아오고,<br />핫플이 되면 서울시와 기업이 이어받습니다</Title>
+          <ol className="grid">
+            {([
+              [<Store />, "사장님", "근처 사장님들과 테마로 묶어 대표 신청", `대표 포함 ${MIN_TEAMS}곳이면 골목이 켜짐 · 나중에 온 가게도 추가로 참여`],
+              [<MoonStar />, "일반 사용자", "오늘 밤 켜진 골목과 테마를 보고 찾아감", "집 → 지역 → 추천 → 지도 → 막차"],
+              [<Flame />, "핫플이 되면", "켜진 밤이 쌓여 사람이 모이는 상권", "서울시 화면에 ‘활성화된 상권’으로 올라옴"],
+              [<Landmark />, "서울시", "신청을 승인하고, 켜진 상권을 골라 빈 점포에 기업 공모", "3D 관제 · 닫히는 골목 · 신청 승인 · 팝업 공고"],
+              [<Building2 />, "기업", "선정된 골목의 빈 점포 공고를 보고 입찰", "빈 점포 1주·1달 · 가게 앞 그 밤"],
+            ] as const).map(([icon, who, what, how]) => (
+              <li key={who} className="grid grid-cols-[72px_300px_1fr] items-center gap-x-8 border-t-2 border-border py-[22px]">
+                <span className="flex size-[72px] items-center justify-center rounded-3xl bg-secondary text-muted-foreground [&_svg]:size-9" aria-hidden>{icon}</span>
+                <b className="text-[40px] leading-[48px]">{who}</b>
+                <span>
+                  <b className="block text-[34px] leading-[44px]">{what}</b>
+                  <span className="block text-[26px] leading-[36px] text-muted-foreground">{how}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-[26px] text-muted-foreground">역할마다 화면이 따로 있습니다 · 모바일·폴드폰·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
+        </div>
+      ),
+    },
+    {
       title: "마스코트",
       src: <>FLUX.1 schnell (Apache-2.0)로 팀이 생성 — 실제 인물·사진 아님</>,
       body: (
@@ -192,21 +220,6 @@ function slides(origin: string): Slide[] {
               </li>
             ))}
           </ul>
-        </div>
-      ),
-    },
-    {
-      title: "사용자",
-      body: (
-        <div className="flex h-full flex-col justify-between">
-          <Title kicker="사용자">사장님·일반 사용자·서울시·기업이 한 골목을 함께 켭니다</Title>
-          <div className="grid grid-cols-4 gap-6">
-            <Box2 icon={<Store />} title="사장님">약속하기 · 근처 행사 · 우리 골목 · 계산 근거 · 내 가게</Box2>
-            <Box2 icon={<MoonStar />} title="일반 사용자">집 → 지역 → 추천 → 지도 → 막차</Box2>
-            <Box2 icon={<Landmark />} title="서울시">닫히는 골목 · 3D 관제(디지털 트윈) · 켜진 상권 골라 팝업 공고</Box2>
-            <Box2 icon={<Building2 />} title="기업">팝업 공고 보고 입찰 · 빈 점포 1주·1달, 가게 앞 그 밤</Box2>
-          </div>
-          <p className="text-[28px] text-muted-foreground">모바일·폴드폰·PC 모두 · 색상 셋 6개 · 키보드·스크린리더</p>
         </div>
       ),
     },

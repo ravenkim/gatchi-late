@@ -19,7 +19,8 @@ export const JOIN = 1;
 
 export type Tier = { until: number; minShops: number };
 /** 테마 신청(2026-12-18) — 대표 가게(lead)가 근처 사장님들과 합의해 테마·혜택(theme)으로 묶어 신청한다. 성립 계산에는 쓰지 않는다(lib/theme.ts) */
-export type Group = { lead: string; theme: string };
+/** to: 이 테마로 여는 마지막 날(KST, YYYY-MM-DD). 없으면 오늘 하루 (2026-12-18 저녁) */
+export type Group = { lead: string; theme: string; to?: string };
 export type Pledge = { shop: string; tiers: Tier[]; group?: Group };
 export type Result = Map<string, number>; // 성립한 가게 → 마감 시각 (성립 못 한 가게는 없음)
 

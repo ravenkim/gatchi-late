@@ -1,11 +1,29 @@
 import { describe, expect, it } from "vitest";
 import demo from "../data/demo.json";
 import { MIN_TEAMS, resolve, type Pledge } from "./match";
-import { cleanTheme, groupOf, sameGroup, THEME_MAX, THEMES, themeGroups } from "./theme";
+import { cleanTheme, groupOf, periodDays, periodLabel, sameGroup, THEME_MAX, THEMES, themeGroups } from "./theme";
 
 const seed = demo.pledges.map((p) => ({ shop: p.shop, tiers: [{ until: p.until, minShops: p.minShops }], by: "seed" as const }));
 
 describe("테마 신청", () => {
+  it("기간 — 오늘 밤부터 끝나는 날까지, 없거나 지났으면 오늘 하루", () => {
+    const today = "2026-12-18";
+    expect(periodDays(undefined, today)).toBe(1);
+    expect(periodDays("2026-12-17", today)).toBe(1);
+    expect(periodDays("2026-12-24", today)).toBe(7);
+    expect(periodDays("2027-01-02", today)).toBe(16);
+    expect(periodDays("12월 24일", today)).toBe(1);
+    expect(periodLabel(undefined, today)).toBe("오늘 하루");
+    expect(periodLabel("2026-12-24", today)).toBe("12월 24일까지 7일");
+    // 기간이 다르면 '이미 신청한 그대로'가 아니다
+    expect(sameGroup({ lead: "a", theme: "t" }, { lead: "a", theme: "t", to: "2026-12-24" })).toBe(false);
+    expect(sameGroup({ lead: "a", theme: "t", to: "2026-12-24" }, { lead: "a", theme: "t", to: "2026-12-24" })).toBe(true);
+    // 묶음의 기간은 대표가 정한 것
+    const g = { lead: "a", theme: "t", to: "2026-12-24" };
+    const ps: Pledge[] = ["b", "a", "c", "d"].map((shop) => ({ shop, tiers: [{ until: 24, minShops: MIN_TEAMS }], group: shop === "a" ? g : { lead: "a", theme: "t" } }));
+    expect(themeGroups(ps, resolve(ps))[0]).toMatchObject({ to: "2026-12-24", lit: 4 });
+  });
+
   it("테마 한 줄은 공백을 줄이고 길이를 자른다", () => {
     expect(cleanTheme("  맥주의   거리 ")).toBe("맥주의 거리");
     expect(cleanTheme("가".repeat(60))).toHaveLength(THEME_MAX);
