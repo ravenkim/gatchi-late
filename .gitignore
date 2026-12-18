@@ -21,3 +21,6 @@ data/raw/*
 .vscode/
 .idea/
 __pycache__/
+
+# 전체 화면 캡처 원본 (흐름 지도용으로 줄인 것은 frontend/public/flow/)
+screenshots/

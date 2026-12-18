@@ -23,6 +23,7 @@
 | 데이터·그림을 어디서 받았나 | [data-sources.md](data-sources.md) — 출처 기록 · 서울 열린데이터광장만 따로 [seoul-open-data.md](seoul-open-data.md) |
 | 테스트 · 검수 · 제출 직전 점검 | [test-plan.md](test-plan.md) — 테스트·검수 시나리오 |
 | 왜 이렇게 정했나 | [decisions.md](decisions.md) — 결정 기록 |
+| 지금 지킬 규칙 · 최근 결정 한눈에 | [../CLAUDE.md](../CLAUDE.md) — 작업 안내 |
 
 ## 발표하는 사람
 
@@ -32,10 +33,10 @@
 | 슬라이드 19장 구성 | [product-plan.md](product-plan.md) §5.7 |
 | 근거 수치 | [../data/evidence.md](../data/evidence.md) |
 
-## 기획 기록 (예선 때 쓴 것)
+## 기획 기록
 
 | 문서 | 내용 |
 |---|---|
-| [plan.md](plan.md) | 아이디어 후보와 고른 이유 |
-| [proposal.md](proposal.md) | 예선 기획안 원고 (2026-12-07 제출) |
-| [product-plan.md](product-plan.md) | 본선 서비스 기획서 (2026-12-15). 지금 동작은 [features.md](features.md)·[user-scenarios.md](user-scenarios.md)가 더 새롭다 |
+| [plan.md](plan.md) | 아이디어 후보와 고른 이유 (예선) |
+| [proposal.md](proposal.md) | 예선 기획안 원고 (2026-12-07 제출, 낸 그대로 — 본선에서 바뀐 것은 머리말) |
+| [product-plan.md](product-plan.md) | 본선 서비스 기획서 (2026-12-15 작성, 2026-12-19 최종 코드에 맞춰 고침). 화면 하나하나는 [screens.md](screens.md)·[features.md](features.md)가 더 자세하다 |

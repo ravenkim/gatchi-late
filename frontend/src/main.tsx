@@ -7,6 +7,7 @@ import { Shell } from "./app/Shell";
 import { Biz } from "./screens/Biz";
 import { Gate } from "./screens/Gate";
 import { Join } from "./screens/Join";
+import { Flows } from "./screens/Flows";
 import { Merchant } from "./screens/Merchant";
 import { Seoul } from "./screens/Seoul";
 import { SeoulPopup } from "./screens/SeoulPopup";
@@ -31,6 +32,7 @@ const TITLES: Record<string, string> = {
   "/join": "참여 — 같이 늦게",
   "/stage": "발표 — 같이 늦게",
   "/about": "서비스 소개 — 같이 늦게",
+  "/flows": "전체 화면 흐름 — 같이 늦게",
 };
 
 /** 예선 때 사장님 화면이 '/'였다 — 방 링크(#/?room=X)로 오면 사장님 화면으로 보낸다 */
@@ -89,6 +91,7 @@ function App() {
     : path === "/seoul" ? (tabOf(path, tab) === "popup" ? <SeoulPopup notice={route.notice} /> : tabOf(path, tab) === "post" ? <SeoulPopupAdd /> : tabOf(path, tab) === "approve" ? <SeoulApprove /> : <Seoul />)
     : path === "/biz" ? <Biz tab={tabOf(path, tab)} notice={route.notice} />
     : path === "/join" ? <Join />
+    : path === "/flows" ? <Flows />
     : path === "/twin" ? (
       <Suspense fallback={<Loading />}>
         <Twin area={route.area} spot={route.spot} tab={tabOf(path, tab)} />

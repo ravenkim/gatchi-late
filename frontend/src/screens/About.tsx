@@ -1,6 +1,6 @@
 // 서비스 소개 — 발표용 16:9 슬라이드. ← → · Space · 화면 탭으로 넘기고 F로 전체 화면.
 // 기획: docs/product-plan.md §5.7 · 화면: docs/design-system.md §8.8
-import { ArrowLeft, ArrowRight, Box, Building2, ChevronLeft, ChevronRight, Cloud, Database, Expand, Flame, Landmark, MoonStar, Mountain, Radar, Server, Smartphone, Store, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Building2, ChevronLeft, ChevronRight, Cloud, Database, Expand, Flame, Landmark, MoonStar, Radar, Server, Smartphone, Store, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { Button } from "@/components/ui/button";
@@ -44,12 +44,12 @@ const Big = ({ n, label, lit }: { n: ReactNode; label: ReactNode; lit?: boolean 
 
 // 반디 포즈 6종과 나오는 곳 — docs/design-system.md §2.2
 const POSES: [Pose, string, string][] = [
-  ["wave", "손 흔들기", "대문 · 참여 화면"],
-  ["think", "동전 안고 고민", "사장님 — 모이는 중"],
-  ["cheer", "두 팔 들고 환호", "성립·동참해 켜진 순간 · 발표 화면"],
-  ["map", "지도 펼쳐 보기", "일반 사용자 — 검색 결과 없음"],
-  ["watch", "망원경으로 보기", "서울시 3D 관제"],
-  ["sleep", "불빛 안고 졸기", "빈 화면 · 오프라인"],
+  ["wave", "손 흔들기", "대문 · 반디의 첫 질문"],
+  ["think", "동전 안고 고민", "내 위치 확인 · 빈 입찰 목록"],
+  ["cheer", "두 팔 들고 환호", "신청·동참 완료 · 발표 화면"],
+  ["map", "지도 펼쳐 보기", "어디로 갈까 · 결과 없음"],
+  ["watch", "망원경으로 보기", "대문 — 운영 방식"],
+  ["sleep", "불빛 안고 졸기", "일찍 닫는 밤 · 빈 화면"],
 ];
 
 const Arrow = () => <ArrowRight className="size-14 shrink-0 text-muted-foreground" aria-hidden />;
@@ -69,7 +69,7 @@ function Plan() {
     {
       step: "2. 확산", when: "2027 하반기",
       where: <>유동인구 대비 매출이 적은 상권 20곳<br /><span className="text-muted-foreground">서울시 화면의 표가 곧 대상 목록</span></>,
-      how: <>자치구가 <b className="text-lit">켜진 가게에만</b>(성립한 골목·행사 지역 동참) 야간 지원금 · 빈 점포는 1주·1달 팝업 공고로</>,
+      how: <>자치구가 <b className="text-lit">켜진 가게에만</b>(서울시가 승인한 테마 묶음·행사 지역 동참) 야간 지원금 · 빈 점포는 1주·1달 팝업 공고로</>,
       money: <>자치구 용역 · 기업 팝업 공고 · 카드사 제휴</>,
     },
     {
@@ -101,8 +101,8 @@ function Plan() {
         ))}
       </div>
       <div className="grid gap-1 text-[26px] leading-[36px] text-muted-foreground">
-        <p>팝업 공고는 빈 점포를 서울시가 1주·1달, 가게 앞을 사장님이 매일 — <b className="text-foreground">골목 가게 먼저 → 동네 마켓 셀러 추첨 → 기업 시장가</b></p>
-        <p>우리가 맡는 일: 사장님 시급 계산 · 약속 매칭·동참 · 켜진 가게 공개 — 상인회는 모집, 자치구는 행사·지원과 허가</p>
+        <p>팝업 공고는 서울시가 켜진 상권의 빈 점포를 1주·1달로 — <b className="text-foreground">골목 가게 먼저 → 동네 마켓 셀러 추첨 → 기업 시장가</b></p>
+        <p>우리가 맡는 일: 동네별 야간 영업 추천·매출 예측 · 테마 신청 매칭·동참 · 켜진 가게 공개 — 상인회는 모집, 서울시·자치구는 신청 승인·행사·지원</p>
       </div>
     </div>
   );
@@ -147,18 +147,18 @@ function slides(origin: string): Slide[] {
       title: "해결",
       body: (
         <div className="flex h-full flex-col justify-between">
-          <Title kicker="해결">오늘 열면 얼마 남는지 보여 주고, 함께 여는 길을 두 가지로 엽니다</Title>
+          <Title kicker="해결">오늘 열면 얼마 더 파는지 보여 주고, 함께 여는 길을 두 가지로 엽니다</Title>
           <div className="flex items-center gap-8">
-            <Box2 className="flex-1" icon={<Store />} title="오늘 열면 얼마">사장님 시급을 최저시급과 비교해 보고 결정</Box2>
+            <Box2 className="flex-1" icon={<Store />} title="오늘 열면 얼마 더">우리 동네 야간 영업 추천과 &lsquo;평소 하루 매출보다 몇 % 더&rsquo;를 보고 결정</Box2>
             <Arrow />
             <Box2 className="flex-[1.3]" icon={<Radar />} title="두 가지로 함께 열기">
-              <b className="text-foreground">테마로 대표 신청</b> 대표가 합의한 {MIN_TEAMS}곳을 테마로 묶으면 성립, 안 모이면 평소대로<br />
-              <b className="text-foreground">행사 지역</b> 서울시 행사 근처는 &lsquo;나도 동참&rsquo; — 바로 켜짐
+              <b className="text-foreground">테마로 대표 신청</b> 대표가 합의한 {MIN_TEAMS}곳을 테마로 묶어 신청, 서울시가 승인하면 켜짐<br />
+              <b className="text-foreground">행사 지역</b> 서울시 행사 근처는 &lsquo;동참하기&rsquo; — 승인 없이 바로 켜짐
             </Box2>
             <Arrow />
             <Box2 className="flex-1 border-lit glow-lit" icon={<MoonStar />} title="오늘 늦게까지 여는 가게">일반 사용자는 한눈에 확인 — 오늘 밤 갈 곳이 생긴다</Box2>
           </div>
-          <p className="text-[32px] text-muted-foreground">서울시 없이도 상인끼리 되고, 서울시가 행사를 열면 더 쉽게 켜진다.</p>
+          <p className="text-[32px] text-muted-foreground">상인끼리 모으고 서울시가 승인해 켠다. 서울시가 행사를 열면 그 근처는 더 쉽게 켜진다.</p>
         </div>
       ),
     },
@@ -170,11 +170,11 @@ function slides(origin: string): Slide[] {
           <Title kicker="흐름">사장님이 켜면 시민이 찾아오고,<br />핫플이 되면 서울시와 기업이 이어받습니다</Title>
           <ol className="grid">
             {([
-              [<Store />, "사장님", "근처 사장님들과 테마로 묶어 대표 신청", `대표 포함 ${MIN_TEAMS}곳이면 골목이 켜짐 · 나중에 온 가게도 추가로 참여`],
-              [<MoonStar />, "일반 사용자", "오늘 밤 켜진 골목과 테마를 보고 찾아감", "집 → 지역 → 추천 → 지도 → 막차"],
-              [<Flame />, "핫플이 되면", "켜진 밤이 쌓여 사람이 모이는 상권", "서울시 화면에 ‘활성화된 상권’으로 올라옴"],
+              [<Store />, "사장님", "근처 사장님들과 테마로 묶어 대표 신청", `대표 포함 ${MIN_TEAMS}곳이 모이면 서울시 승인 뒤 켜짐 · 다른 가게는 ‘우리 동네 이벤트 참여하기’`],
+              [<MoonStar />, "일반 사용자", "오늘 밤 켜진 골목과 테마를 보고 찾아감", "집 → 지역 → 추천 → 상권 지도 → 막차"],
+              [<Flame />, "핫플이 되면", "켜진 밤이 쌓여 사람이 모이는 상권", "서울시 화면에 ‘지금 켜진 상권’ · ‘활성화된 상권’으로 올라옴"],
               [<Landmark />, "서울시", "신청을 승인하고, 켜진 상권을 골라 빈 점포에 기업 공모", "3D 관제 · 상권 분석 · 신청 승인 · 팝업 공고"],
-              [<Building2 />, "기업", "선정된 골목의 빈 점포 공고를 보고 입찰", "빈 점포 1주·1달 · 가게 앞 그 밤"],
+              [<Building2 />, "기업", "켜진 상권의 빈 점포 공고를 보고 입찰", "빈 점포 1주·1달 · 모집 마감 전에 미리 신청"],
             ] as const).map(([icon, who, what, how]) => (
               <li key={who} className="grid grid-cols-[72px_300px_1fr] items-center gap-x-8 border-t-2 border-border py-[22px]">
                 <span className="flex size-[72px] items-center justify-center rounded-3xl bg-secondary text-muted-foreground [&_svg]:size-9" aria-hidden>{icon}</span>
@@ -283,7 +283,10 @@ function slides(origin: string): Slide[] {
             <p>× 쓰는 비율 <span className="text-[30px] font-normal text-muted-foreground">혼자 × 함께 여는 가게 수<sup>{AGGLO.elasticity}</sup> — 4곳이면 2배</span></p>
             <p className="text-muted-foreground">− 원가 {pct(demo.model.foodCostRate)} − 전기·가스 − 인건비(최저시급)</p>
           </div>
-          <p className="text-[28px] text-muted-foreground">같이 여는 가게가 많을수록 남은 사람이 쓰는 비율이 오른다 — 탄력성 {AGGLO.elasticity}는 쇼핑거리 연구(Koster 외 2019, {AGGLO.range})의 위쪽 값, 실증에서 확인</p>
+          <div className="grid gap-2 text-[28px] leading-[40px] text-muted-foreground">
+            <p>같이 여는 가게가 많을수록 남은 사람이 쓰는 비율이 오른다 — 탄력성 {AGGLO.elasticity}는 쇼핑거리 연구(Koster 외 2019, {AGGLO.range})의 위쪽 값, 실증에서 확인</p>
+            <p>사장님 신청 화면에는 더 파는 매출을 <b className="text-foreground">&lsquo;가게당 평소 하루 매출보다 약 N% 더&rsquo;</b> 한 숫자로 보여 줍니다</p>
+          </div>
         </div>
       ),
     },
@@ -329,7 +332,7 @@ function slides(origin: string): Slide[] {
               ["서버", "Vercel Functions (서울 icn1)"],
               ["저장소", "Upstash Redis (무료 등급)"],
               ["마스코트", "FLUX.1 schnell (사내 ComfyUI) → 배경 제거"],
-              ["검증", "Vitest 65개 · 기기 20대 동시 · 실제 GPU로 3D 확인"],
+              ["검증", "Vitest 142개 · 기기 20대 동시 · 실제 GPU로 3D 확인"],
             ].map(([k, v]) => (
               <div key={k} className="border-t-2 border-border pt-5">
                 <p className="text-[26px] text-muted-foreground">{k}</p>
@@ -346,12 +349,12 @@ function slides(origin: string): Slide[] {
       body: (
         <div className="flex h-full items-center gap-16">
           <div className="flex-1">
-            <Title kicker="서울시 관제">삼청로의 오늘 밤을 3D로 한눈에 봅니다</Title>
+            <Title kicker="서울시 관제">켜진 상권의 오늘 밤을 3D로 한눈에 봅니다</Title>
             <ul className="mt-10 grid gap-5 text-[34px] leading-[46px]">
-              <li className="flex items-start gap-5"><Box className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>실제 건물 1,180동</b><span className="block text-[26px] leading-[36px] text-muted-foreground">국토교통부 GIS건물통합정보의 윤곽·높이 그대로</span></span></li>
-              <li className="flex items-start gap-5"><Mountain className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>실제 지형</b><span className="block text-[26px] leading-[36px] text-muted-foreground">해발 43~131m 경사를 10m 격자로 · 가게 {A.shops.length}곳 실제 위치</span></span></li>
-              <li className="flex items-center gap-5"><Radar className="size-10 text-lit" aria-hidden />빛기둥 높이 = 몇 시까지 여나</li>
-              <li className="flex items-center gap-5"><MoonStar className="size-10 text-lit" aria-hidden />21→26시 슬라이더 · 실시간 변화 피드</li>
+              <li className="flex items-start gap-5"><Box className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>실제 건물·지형</b><span className="block text-[26px] leading-[36px] text-muted-foreground">삼청로 1,180동은 국토교통부 윤곽·높이 그대로 · 지형 경사 10m 격자</span></span></li>
+              <li className="flex items-start gap-5"><Store className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>가게 데이터 두 층</b><span className="block text-[26px] leading-[36px] text-muted-foreground">사장님 신청 가게 · 공공 데이터 가게 (삼청동 {SAMCHEONG_PUBLIC_N}곳 · 성수동 {SEONGSU_PUBLIC_N.toLocaleString("ko-KR")}곳)</span></span></li>
+              <li className="flex items-start gap-5"><Radar className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>이벤트 묶음마다 색 구역</b><span className="block text-[26px] leading-[36px] text-muted-foreground">사장님들이 신청한 이벤트별로 · 승인 대기는 회색 원</span></span></li>
+              <li className="flex items-start gap-5"><MoonStar className="mt-1 size-10 shrink-0 text-lit" aria-hidden /><span><b>21시~새벽 2시 시각 막대</b><span className="block text-[26px] leading-[36px] text-muted-foreground">지하철 막차 · 오늘 행사는 버튼 하나로 켜고 끔</span></span></li>
             </ul>
           </div>
           <div className="flex w-[1000px] shrink-0 flex-col items-center gap-6">
@@ -393,7 +396,7 @@ function slides(origin: string): Slide[] {
                 <tr><th className="pb-3 font-medium">누가 내나</th><th className="pb-3 font-medium">무엇을</th></tr>
               </thead>
               <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3">
-                <tr><td className="font-semibold">기업 브랜드</td><td>빈 점포(1주·1달)·가게 앞(그 밤) 팝업 공고 — 시장가 입찰 · 효과 리포트</td></tr>
+                <tr><td className="font-semibold">기업 브랜드</td><td>켜진 상권 빈 점포(1주·1달) 팝업 공고 — 시장가 입찰 · 효과 리포트</td></tr>
                 <tr><td className="font-semibold text-lit">POS·결제·배달 플랫폼</td><td>사장님 앱 속 &lsquo;같이 연장&rsquo; 모듈 — 라이선스·연동 수수료</td></tr>
                 <tr><td className="font-semibold text-lit">지도·포털 앱</td><td>오늘 밤 실제 영업 데이터 API — 영업시간 오류 해결</td></tr>
                 <tr><td className="font-semibold">서울시·자치구</td><td>유동인구 대비 매출 분석 · 야간 지원금 성과 관리 — 데이터 플랫폼</td></tr>
@@ -402,7 +405,7 @@ function slides(origin: string): Slide[] {
               </tbody>
             </table>
           </div>
-          <p className="text-[28px] text-muted-foreground">PoC: 결제·POS사 한 상권 실험(예측 vs 실제 매출) · 지도 앱 영업 정보 API · 서울시 상인회 실증 — 제도 제안: <b className="text-foreground">성립한 골목에만</b> 심야 전기료·인건비 지원 · 함께 연 가게 세금 혜택</p>
+          <p className="text-[28px] text-muted-foreground">PoC: 결제·POS사 한 상권 실험(예측 vs 실제 매출) · 지도 앱 영업 정보 API · 서울시 상인회 실증 — 제도 제안: <b className="text-foreground">서울시가 승인해 켜진 가게에만</b> 심야 전기료·인건비 지원 · 연장영업한 날만큼 세금 혜택</p>
         </div>
       ),
     },
@@ -423,7 +426,7 @@ function slides(origin: string): Slide[] {
         <div className="flex h-full flex-col justify-between">
           <Title kicker="실증 계획">가게가 켜진 밤에 골목이 정말 붐비는지 확인하겠습니다</Title>
           <div className="flex items-center gap-8">
-            <Box2 className="flex-1" title="1. 삼청동 상인 모집">약속·동참 버튼만 — 가입 없이 문자 링크</Box2>
+            <Box2 className="flex-1" title="1. 삼청동 상인 모집">테마 신청·동참 버튼만 — 가입 없이 문자 링크</Box2>
             <Arrow />
             <Box2 className="flex-1" title="2. 켜진 밤 / 아닌 밤">생활인구(250m) 21~24시 비교</Box2>
             <Arrow />
@@ -447,17 +450,17 @@ function slides(origin: string): Slide[] {
               <tr>
                 <td className="font-semibold">누가 여나</td>
                 <td className="text-muted-foreground">가게 한 곳이 혼자 판단</td>
-                <td>대표 사장님이 합의한 {MIN_TEAMS}곳 이상을 테마로 묶어 신청 — <b className="text-lit">모일 때만 성립</b>, 안 모이면 평소대로라 손해 없음 · 서울시 행사 근처는 조건 없이 &lsquo;나도 동참&rsquo;</td>
+                <td>대표 사장님이 합의한 {MIN_TEAMS}곳 이상을 테마로 묶어 신청 — <b className="text-lit">모이고 서울시가 승인할 때만 켜짐</b>, 안 모이면 평소대로라 손해 없음 · 서울시 행사 근처는 승인 없이 &lsquo;동참하기&rsquo;</td>
               </tr>
               <tr>
                 <td className="font-semibold">왜 열어도 되나</td>
                 <td className="text-muted-foreground">평균값·감으로 한 번</td>
-                <td>가게마다 &lsquo;오늘 열면 얼마&rsquo; 사장님 시급 — 상권분석 심야 매출 × 실시간 인구 예보<span className="block text-[24px] leading-[34px] text-muted-foreground">원가율·쓰는 비율은 실증에서 확인</span></td>
+                <td>동네마다 야간 영업 추천과 몇 시까지 — 사람 대비 매출 · 막차 시각, 가게마다 &lsquo;평소 하루 매출보다 몇 % 더&rsquo; — 상권분석 심야 매출 × 실시간 인구 예보<span className="block text-[24px] leading-[34px] text-muted-foreground">원가율·쓰는 비율은 실증에서 확인</span></td>
               </tr>
               <tr>
                 <td className="font-semibold">손님은</td>
                 <td className="text-muted-foreground">가게 위치까지만 안내</td>
-                <td>집 → 지역 → 추천 → 지도 → 막차, 집 막차에서 거꾸로 센 <b>마지막 주문 시각</b>까지</td>
+                <td>집 → 지역 → 추천 → 상권 지도 → 막차, 집 막차에서 거꾸로 센 <b>마지막 주문 시각</b>까지</td>
               </tr>
               <tr>
                 <td className="font-semibold">어디까지</td>

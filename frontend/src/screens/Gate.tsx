@@ -2,7 +2,7 @@
 //   문제 → 경제 효과(두괄식 — 답 먼저) → 해결 → 다섯 단계 흐름(네 주체 → 결과) → 앵커 팝업 → 누가 돈을 내나(세 단계) → 골목에서 상권으로 → 서비스 구성·예산 → 자주 묻는 질문 → 데이터 출처·참고 논문 → 더 보기
 // 꾸밈 규칙(Taste Skill 원칙을 손으로 적용): 장마다 큰 제목 한 줄 + 그림 하나. 번호·눈썹 글씨·긴 문단을 쓰지 않고, 문제 장에서 크기를 한 번 크게 바꾼다
 // 메뉴 지도는 src/app/nav.ts 한 곳. 숫자는 demo.json(상권분석서비스 분석)·lib/model.ts에서 읽는다 — 슬라이드와 같은 함수
-import { ArrowDown, ArrowRight, Building2, ChevronDown, ChevronRight, CreditCard, ExternalLink, Info, Landmark, MapPin, Monitor, MoonStar, Plus, Presentation, Smartphone, Stamp, Store, TrendingUp, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, Building2, ChevronDown, ChevronRight, CreditCard, ExternalLink, Info, Landmark, MapPin, Monitor, MoonStar, Plus, Presentation, Route, Smartphone, Stamp, Store, TrendingUp, Users } from "lucide-react";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import Aurora from "@/components/Aurora";
 import { cn } from "@/lib/utils";
@@ -96,6 +96,14 @@ export function Gate({ room }: { room: string | null }) {
             <b className="font-semibold text-foreground">일반 사용자 · 사장님 · 서울시 공무원 · 기업</b>이 각자 자기 역할의 화면만 따로 보게 됩니다.
           </p>
         </div>
+        {/* 네 흐름을 실제 화면 캡처로 처음부터 끝까지 이은 지도 (#/flows, 2026-12-19) */}
+        <a href="#/flows" className="press mt-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold backdrop-blur hover:bg-accent md:px-6">
+          <span className="flex min-w-0 items-center gap-3">
+            <Route className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="wrap-text">전체 화면 흐름 보러가기</span>
+          </span>
+          <ArrowRight className="size-5 shrink-0" aria-hidden />
+        </a>
       </aside>
 
       {/* 아래 — 사업 설명. 장마다 큰 제목 한 줄 + 그림 하나 */}
