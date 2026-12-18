@@ -1,9 +1,9 @@
 // 서비스 소개 — 발표 슬라이드 (#/about?s=N). 2026-12-19 새벽에 고친 대문(Gate.tsx)만 기준으로 새로 짰다(옛 슬라이드는 참고하지 않음).
-// 18장 · 7분: 표지 → 문제 → 경제 효과 → HOW?(혼자 한 장) → 해결 → 마스코트 → 흐름 → 화면 흐름(사장님 · 일반 사용자 · 서울시 → 3D 지도 한 장 → 기업)
-//   → 팝업 → 단계 → 골목에서 상권으로 → 구성·예산 → 출처 → 마무리(코드 저장소 QR)
+// 26장 · 7분: 표지 → 마스코트 → 문제 → 경제 효과 → HOW?(혼자 한 장) → 해결 → WHY?(혼자 한 장) → 사장님이 확인하는 정보(8~11장, 사진 하나씩) → 흐름 → 팝업 → "그럼 사용자는 어떻게 찾아오게 될까요?"(혼자 한 장) → 일반 사용자가 받는 정보(제목 없이 네 칸) → "정보는?"(혼자 한 장) → 서울시 화면을 한 장에 하나씩(3D 관제 → 상권 분석 → 팝업 공고) → 화면 흐름(기업. 사장님 화면 장은 8~11장이 있어서 뺐다)
+//   → 단계 → 골목에서 상권으로 → 구성·예산 → 출처 → 마무리(코드 저장소 QR)
 // 무대는 1920×1080 고정이고 창 크기에 맞춰 통째로 줄인다. 글자는 한 줄씩(제목만 <br />), 상자·번호 동그라미·작은 머리말 없이 여백과 가는 줄로 나눈다.
 // 대문과 같은 표·숫자는 Gate.tsx가 내보내는 것을 그대로 읽고, 화면 흐름은 flows/data.ts(화면 목록)에서 읽는다.
-// 장 아래 왼쪽의 출처 줄·안내 줄은 두지 않는다(2026-12-19 요청 "하단 좌측 아래 한 줄 없어도 될 것 같아") — 출처는 17장에 모으고, 쪽 번호만 오른쪽 아래에 둔다.
+// 장 아래 왼쪽의 출처 줄·안내 줄은 두지 않는다(2026-12-19 요청 "하단 좌측 아래 한 줄 없어도 될 것 같아") — 출처는 25장에 모으고, 쪽 번호만 오른쪽 아래에 둔다.
 // PDF는 scripts/export-deck.mjs가 `section[aria-roledescription=슬라이드]`를 → 키로 넘기며 찍는다(아래 막대 64px + 무대 1080px = 창 1144px).
 import { ArrowRight, ChevronLeft, ChevronRight, Home, Maximize, MoonStar, Stamp, Store, TrendingUp } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -53,6 +53,38 @@ const SOURCES: { h: string; items: string[] }[] = [
   },
 ];
 
+/**
+ * 8~11장 — 사장님이 '우리 동네 한 장'(O2, `public/shots/o-2-hub.jpg`)에서 확인하는 정보 넷. 한 장에 사진 하나씩 크게 보인다
+ * (처음에는 한 장에 네 칸이었는데 작아서 안 보인다는 요청으로 나눴다).
+ * `title`은 그 장의 큰 제목, x·y·w·h는 그 캡처 원본(가로 1600px)에서 잘라 보일 자리다.
+ * 캡처를 다시 찍어 화면 길이가 바뀌면 이 자리도 다시 맞춘다.
+ */
+const SHOT_W = 1600;
+/** 사진이 들어갈 수 있는 높이(무대 px) — 제목 아래부터 쪽 번호 위까지 */
+const INFO_H = 770;
+const OWNER_INFO: { name: string; title: string; x: number; y: number; w: number; h: number }[] = [
+  { name: "야간 영업 추천", title: "사장님은 우리 동네의 밤을 데이터로 먼저 확인합니다", x: 160, y: 1520, w: 1280, h: 690 },
+  { name: "몇 시까지", title: "몇 시까지 열면 좋은지 확인합니다", x: 160, y: 2290, w: 1280, h: 600 },
+  { name: "요일 · 연령", title: "어느 요일에, 어느 손님이 많은지 확인합니다", x: 160, y: 2900, w: 1280, h: 490 },
+  { name: "세금 혜택", title: "세금 혜택이 얼마나 쌓이는지 확인합니다", x: 160, y: 3530, w: 1280, h: 370 },
+];
+
+/**
+ * 15장 — 일반 사용자가 받는 정보. 제목 없이 칸마다 이름표 + 화면 캡처에서 자른 사진을 둔다. 폰 캡처(가로 780px)를 폰 화면과 같은 크기(1:1)로 네 칸.
+ * x·y·w·h는 그 캡처 원본에서 잘라 보일 자리다(x·w를 안 적으면 폰 캡처 전체 가로). 캡처를 다시 찍으면 이 자리도 다시 맞춘다.
+ */
+const PHONE_W = 780;
+type InfoCol = { t: string; crops: { id: string; y: number; h: number; x?: number; w?: number }[] }[];
+const GUEST_INFO: InfoCol[] = [
+  [{ t: "한눈에 보이는 지도와 막차 정보", crops: [{ id: "G5", y: 592, h: 404 }, { id: "G5", y: 1480, h: 750 }] }],
+  [{ t: "늦게까지 하는 상권과 받는 서비스", crops: [{ id: "G5", y: 2390, h: 982 }] }],
+  [
+    { t: "근처 야경이 좋은 곳", crops: [{ id: "G9", y: 1122, h: 452 }] },
+    { t: "근처에서 진행하는 행사", crops: [{ id: "G5", y: 4017, h: 466 }] },
+  ],
+  [{ t: "내 위치 기반 추천", crops: [{ id: "G2", y: 440, h: 175 }, { id: "G4", y: 262, h: 785 }] }],
+];
+
 type Deck = { name: string; body: ReactNode; plain?: true };
 
 const DECK: Deck[] = [
@@ -72,6 +104,28 @@ const DECK: Deck[] = [
         </div>
         <Mascot pose="wave" eager className="absolute top-1/2 right-[110px] w-[500px] -translate-y-1/2" />
       </div>
+    ),
+  },
+  {
+    name: "마스코트",
+    body: (
+      <Body>
+        <div className="absolute top-1/2 right-[-60px] size-[1000px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,var(--lit-soft),transparent)] opacity-70" aria-hidden />
+        <div className="relative flex flex-1 flex-col">
+          <T>마스코트 반디!</T>
+          <p className="mt-[40px] text-[44px] leading-[1.45] font-semibold tracking-[-0.02em] text-muted-foreground">
+            다같이 불을 키면 아름다워지는 상권
+            <br />
+            <span className="text-foreground">그래서 반딧불이입니다</span>
+          </p>
+          <div className="mt-auto flex gap-[28px]">
+            {(["wave", "think", "map", "watch", "sleep"] as const).map((p) => (
+              <Mascot key={p} pose={p} eager className="w-[156px]" />
+            ))}
+          </div>
+        </div>
+        <Mascot pose="cheer" eager className="absolute top-[260px] right-[150px] w-[580px]" />
+      </Body>
     ),
   },
   {
@@ -133,11 +187,13 @@ const DECK: Deck[] = [
     body: (
       <Body>
         <T>
-          다양한 혜택을 받은 사장님들이
+          한 골목의 사장님들끼리 팀을 이루어서
           <br />
-          이벤트와 함께 다양한 컨셉으로
+          하나의 테마를 가지고 연장 영업을 신청하면
           <br />
-          연장 영업을 합니다
+          공무원 승인한 연장 영업 하는 골목이
+          <br />
+          사용자에게 노출이 되는 구조입니다.
         </T>
         <div className="my-auto">
         <ol className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start">
@@ -147,43 +203,44 @@ const DECK: Deck[] = [
           <Arrow />
           <Step icon={MoonStar} t="켜진 골목 공개" d="손님은 오늘의 이벤트를 보고 찾아와요" lit />
         </ol>
-        <p className="mt-[76px] flex items-baseline gap-[28px] border-t border-border pt-[34px] text-[32px] text-muted-foreground">
-          <b className="text-[36px] font-extrabold text-foreground">WHY?</b>한 해에 일정 횟수 이상 연장 영업을 신청하면 세금 혜택을 받아요.
-        </p>
         </div>
       </Body>
     ),
   },
   {
-    name: "마스코트",
+    name: "WHY?",
+    plain: true,
     body: (
-      <Body>
-        <div className="absolute top-1/2 right-[-60px] size-[1000px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,var(--lit-soft),transparent)] opacity-70" aria-hidden />
-        <div className="relative flex flex-1 flex-col">
-          <T>마스코트 반디!</T>
-          <p className="mt-[40px] text-[44px] leading-[1.45] font-semibold tracking-[-0.02em] text-muted-foreground">
-            다같이 불을 키면 아름다워지는 상권
-            <br />
-            <span className="text-foreground">그래서 반딧불이입니다</span>
-          </p>
-          <div className="mt-auto flex gap-[28px]">
-            {(["wave", "think", "map", "watch", "sleep"] as const).map((p) => (
-              <Mascot key={p} pose={p} eager className="w-[156px]" />
-            ))}
-          </div>
-        </div>
-        <Mascot pose="cheer" eager className="absolute top-[260px] right-[150px] w-[580px]" />
-      </Body>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <p className="text-[440px] leading-none font-extrabold tracking-[-0.05em]">WHY?</p>
+      </div>
     ),
   },
+  ...OWNER_INFO.map(
+    (c): Deck => ({
+      name: `사장님이 확인하는 정보 · ${c.name}`,
+      body: (
+        <Body>
+          <T className="text-[56px] leading-[1.24]">{c.title}</T>
+          <div className="my-auto pt-[24px]">
+            <div className="mx-auto" style={{ width: `min(100%, ${Math.round((INFO_H * c.w) / c.h)}px)` }}>
+              <Crop id="O2" alt={`우리 동네 한 장 — ${c.name}`} x={c.x} y={c.y} w={c.w} h={c.h} />
+            </div>
+          </div>
+        </Body>
+      ),
+    }),
+  ),
   {
     name: "흐름",
     body: (
       <Body>
         <T>
-          사장님들이 이벤트를 신청하고, 일반 사용자가 모이면,
+          사장님들이 자발적으로 이벤트를 열어 사용자가 모이면,
           <br />
-          서울시가 선정하여, 기업이 들어옵니다.
+          서울시가 그 골목의 성장 가능성을 판단하고,
+          <br />
+          골목의 빈 점포에 기업들의 팝업을 초대합니다
         </T>
         <ol className="my-auto grid grid-cols-[repeat(4,1fr)_1.25fr]">
           {FLOW.map((f) => (
@@ -210,106 +267,16 @@ const DECK: Deck[] = [
     ),
   },
   {
-    name: "화면 흐름 · 사장님",
-    body: (
-      <ScreenFlow
-        role="owner"
-        title={
-          <>
-            사장님이 우리 동네
-            <br />
-            정보를 확인하고,
-            <br />
-            주변 동료들과
-            <br />
-            신청합니다
-          </>
-        }
-        picks={[{ id: "O1" }, { id: "O2" }, { id: "O3" }, { id: "O4" }]}
-      />
-    ),
-  },
-  {
-    name: "화면 흐름 · 일반 사용자",
-    body: (
-      <ScreenFlow
-        role="guest"
-        phone
-        title={
-          <>
-            일반 사용자는
-            <br />
-            맞춤 장소를 추천받고,
-            <br />
-            연장영업하는 핫플에서
-            <br />
-            혜택을 받고,
-            <br />
-            해당 장소의 다양한
-            <br />
-            정보를 소개 받습니다!
-          </>
-        }
-        small
-        sub={
-          <>
-            막차 · 마지막 주문 · 3D 지도
-            <br />
-            근처 야경 · 근처 행사
-          </>
-        }
-        picks={[{ id: "G1" }, { id: "G3" }, { id: "G4" }, { id: "G5" }]}
-      />
-    ),
-  },
-  {
-    name: "화면 흐름 · 서울시",
-    body: (
-      <ScreenFlow
-        role="city"
-        small
-        title={
-          <>
-            서울시는 실시간으로
-            <br />
-            성과를 확인하고,
-            <br />
-            데이터로 판단하며,
-            <br />
-            확장하고자 하는 지역에
-            <br />
-            기업을 대상으로
-            <br />
-            공고를 냅니다
-          </>
-        }
-        picks={[{ id: "C1", t: "3D 관제" }, { id: "C2" }, { id: "C3" }, { id: "C4" }]}
-      />
-    ),
-  },
-  {
-    // 관제에 쓰는 성수카페거리 3D 화면을 통째로 (public/screens/twin.webp, 팀이 직접 찍음 — docs/data-sources.md)
-    name: "3D 지도",
-    plain: true,
-    body: (
-      <>
-        <T className="absolute top-[32px] left-[120px]">지도는 3D로 보기 편하게!</T>
-        <p className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">다양한 테마를 지원</p>
-        <img
-          src="/screens/twin.webp"
-          width={1917}
-          height={941}
-          alt="성수카페거리 3D 관제 화면 — 같은 이벤트 가게가 묶음마다 색 구역으로 묶이고, 늦게 여는 가게마다 불빛 기둥과 이름표가 서 있다"
-          className="absolute bottom-0 left-0 block h-[942px] w-[1920px] object-cover"
-        />
-      </>
-    ),
-  },
-  {
     name: "팝업",
     body: (
       <Body>
-        <T>빈 점포는 동네 주민과 기업들의 팝업으로 채웁니다</T>
+        <T>
+          기존 골목 가게수의 비율에 맞춘 기업 팝업을 통해
+          <br />
+          자본과, 사람을 골목으로 끌어당기고,
+          <br />
+          해당 자본으로 동네 주민의 플리마켓과 골목 가게들을 지원합니다.
+        </T>
         <div className="my-auto">
         <ul className="grid grid-cols-6 gap-[24px]" aria-label="자리 6개 — 골목 가게 3, 동네 마켓 셀러 1, 기업 2">
           {(["alley", "alley", "alley", "local", "brand", "brand"] as const).map((t, i) => {
@@ -336,6 +303,52 @@ const DECK: Deck[] = [
     ),
   },
   {
+    name: "사용자는 어떻게 찾아올까",
+    plain: true,
+    body: (
+      <div className="absolute inset-0 flex items-center justify-center">
+        <p className="text-center text-[140px] leading-[1.22] font-extrabold tracking-[-0.04em] whitespace-nowrap">
+          그럼 사용자는
+          <br />
+          어떻게 찾아오게 될까요?
+        </p>
+      </div>
+    ),
+  },
+  { name: "일반 사용자가 받는 정보", body: <InfoCols cols={GUEST_INFO} who="일반 사용자" /> },
+  {
+    // 말로는 "그럼 이런 사용자의 정보는 어디로 갈까요?" — 화면에는 이 한마디만 둔다
+    name: "정보는?",
+    plain: true,
+    body: (
+      <div className="absolute inset-0 flex items-center justify-center">
+        <p className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">정보는?</p>
+      </div>
+    ),
+  },
+  {
+    // 관제에 쓰는 성수카페거리 3D 화면을 통째로 (public/screens/twin.webp, 팀이 직접 찍음 — docs/data-sources.md)
+    name: "3D 지도",
+    plain: true,
+    body: (
+      <>
+        <T className="absolute top-[32px] left-[120px]">지도는 3D로 보기 편하게!</T>
+        <p className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">다양한 테마를 지원</p>
+        <img
+          src="/screens/twin.webp"
+          width={1917}
+          height={941}
+          alt="성수카페거리 3D 관제 화면 — 같은 이벤트 가게가 묶음마다 색 구역으로 묶이고, 늦게 여는 가게마다 불빛 기둥과 이름표가 서 있다"
+          className="absolute bottom-0 left-0 block h-[942px] w-[1920px] object-cover"
+        />
+      </>
+    ),
+  },
+  // 18 · 19장 — 서울시 화면을 한 장에 하나씩(17장 3D 관제에 이어). 캡처 원본(가로 1600px)에서 본문 가로 1280px만 자른다.
+  // 상권 분석은 화면이 길어 위(예상 성장 표 · 큰 숫자 셋)와 아래(산점도 · 매출 여지가 큰 상권)를 두 칸에 나란히 둔다(아래쪽이 잘려 안 보인다는 요청)
+  { name: "상권 분석", plain: true, body: <ShotPage title="서울시는 상권을 데이터로 판단합니다" note="상권 분석" id="C2" parts={[{ y: 100, h: 612 }, { y: 712, h: 885 }]} /> },
+  { name: "팝업 공고", plain: true, body: <ShotPage title="확장하고자 하는 지역에 기업을 대상으로 공고를 냅니다" note="팝업 공고" id="C4" parts={[{ y: 95, h: 600 }]} /> },
+  {
     name: "화면 흐름 · 기업",
     body: (
       <ScreenFlow
@@ -354,6 +367,16 @@ const DECK: Deck[] = [
     ),
   },
   {
+    // 사업 단계·예산으로 넘어가는 다리 — 화면에는 이 한마디만 둔다(HOW? · WHY? · 정보는?과 같은 꼴)
+    name: "계획은?",
+    plain: true,
+    body: (
+      <div className="absolute inset-0 flex items-center justify-center">
+        <p className="text-[400px] leading-none font-extrabold tracking-[-0.05em] whitespace-nowrap">계획은?</p>
+      </div>
+    ),
+  },
+  {
     name: "단계",
     body: (
       <Body>
@@ -366,8 +389,9 @@ const DECK: Deck[] = [
           {STAGES.map((s, i) => (
             <li key={s.step} className="border-l border-border pr-[36px] pl-[36px]">
               <p className="flex items-baseline gap-[20px]">
-                <span className="text-[72px] leading-none font-extrabold tracking-[-0.04em]">{s.step}</span>
-                <span className="text-[30px] font-semibold text-muted-foreground">{s.when}</span>
+                {/* 단계 이름은 대문 `STAGES` 그대로 읽고, 슬라이드에서만 "사업"을 붙인다(2026-12-19 요청) */}
+                <span className="text-[72px] leading-none font-extrabold tracking-[-0.04em] whitespace-nowrap">{s.step} 사업</span>
+                <span className="text-[30px] font-semibold whitespace-nowrap text-muted-foreground">{s.when}</span>
               </p>
               <p className="mt-[20px] text-[28px] text-muted-foreground">{s.where}</p>
               <p className="mt-[36px] flex items-baseline justify-between gap-[16px]">
@@ -398,6 +422,8 @@ const DECK: Deck[] = [
     name: "골목에서 상권으로",
     body: (
       <Body>
+        {/* 제목 문장이 우리의 모토다 — 그 위에 모토를 다시 떠올리게 하는 한 줄(2026-12-19 요청, 이 장만 제목 위에 작은 줄을 둔다) */}
+        <p className="mb-[14px] text-[34px] font-semibold tracking-[-0.02em] whitespace-nowrap text-muted-foreground">다시 한번, 우리의 모토</p>
         <T>하나의 골목에서 하나의 상권으로 넓혀 갑니다</T>
         <ol className="my-auto grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start gap-x-[44px]">
           {GROW.map((g, i) => (
@@ -587,6 +613,60 @@ function ScreenFlow({ role, title, picks, phone = false, small = false, sub }: {
         })}
       </ol>
     </>
+  );
+}
+
+/** 긴 화면 캡처에서 한 구역만 보이게 자른다 — x·y·w·h는 캡처 원본 px, row는 칸 높이(원본 px, h보다 크면 아래를 바탕색으로 비움) */
+/** 정보 칸 — 제목 없이 칸마다 이름표 + 화면에서 자른 사진 */
+function InfoCols({ cols, who }: { cols: InfoCol[]; who: string }) {
+  return (
+    <Body>
+      <ul className="my-auto grid items-start gap-x-[40px]" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+        {cols.map((col, i) => (
+          <li key={i} className="flex flex-col gap-[30px]">
+            {col.map((g) => (
+              <div key={g.t}>
+                <p className="text-[27px] font-bold tracking-[-0.03em] whitespace-nowrap">{g.t}</p>
+                <div className="mt-[18px] flex flex-col gap-[14px]">
+                  {g.crops.map((c) => (
+                    <Crop key={`${c.id}-${c.y}`} id={c.id} alt={`${who} 화면 — ${g.t}`} x={c.x ?? 0} y={c.y} w={c.w ?? PHONE_W} h={c.h} sw={c.w ? SHOT_W : PHONE_W} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </Body>
+  );
+}
+
+/** 화면 한 장을 크게 — 3D 지도 장과 같은 꼴(왼쪽 위 제목 + 오른쪽 위 화면 이름 + 아래 화면) */
+function ShotPage({ title, note, id, parts }: { title: string; note: string; id: string; parts: { y: number; h: number }[] }) {
+  return (
+    <>
+      <T className="absolute top-[32px] left-[120px]">{title}</T>
+      <p className="absolute top-[50px] right-[120px] text-[38px] font-semibold tracking-[-0.02em] text-muted-foreground">{note}</p>
+      <div className="absolute top-[146px] right-[120px] bottom-[40px] left-[120px] flex items-center gap-[40px]">
+        {parts.map((c) => (
+          <div key={c.y} className="min-w-0 flex-1">
+            <Crop id={id} alt={`서울시 ${note} 화면`} x={160} y={c.y} w={1280} h={c.h} />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Crop({ id, alt, x, y, w, h, row = h, sw = SHOT_W }: { id: string; alt: string; x: number; y: number; w: number; h: number; row?: number; sw?: number }) {
+  const s = SCREENS.get(id);
+  if (!s) return null;
+  return (
+    <span className="block overflow-hidden rounded-[14px] border border-border bg-background" style={{ aspectRatio: `${w} / ${row}` }}>
+      <span className="relative block overflow-hidden" style={{ aspectRatio: `${w} / ${h}` }}>
+        <img src={`/shots/${s.img}.jpg`} alt={alt} draggable={false} className="absolute block h-auto max-w-none" style={{ width: `${(sw / w) * 100}%`, left: `${(-x / w) * 100}%`, top: `${(-y / h) * 100}%` }} />
+      </span>
+    </span>
   );
 }
 

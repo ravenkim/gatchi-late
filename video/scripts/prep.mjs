@@ -1,6 +1,6 @@
 // 영상 재료 준비 — 앱 개발 서버(기본 http://localhost:5173)가 떠 있어야 한다.
 //   1) 화면 목록(frontend/src/screens/flows/data.ts)과 캡처 크기 → src/flows.json
-//   2) 발표 슬라이드 18장(#/about?s=N)을 1920×1080 그림으로 → public/slides/NN.png
+//   2) 발표 슬라이드 24장(#/about?s=N)을 1920×1080 그림으로 → public/slides/NN.png
 //   3) 앱의 캡처(frontend/public/shots) · 글꼴(Pretendard)을 public/으로 복사
 // public/은 git에 넣지 않는다. 화면·슬라이드를 고치면 다시 돌린다: npm run prep
 import fs from "node:fs";
@@ -14,7 +14,7 @@ const front = path.resolve(root, "../frontend");
 const require = createRequire(path.join(front, "package.json"));
 const { chromium } = require("playwright-core");
 const BASE = process.argv[2] || "http://localhost:5173";
-const SLIDES = 18;
+const SLIDES = 24;
 
 const pub = path.join(root, "public");
 fs.mkdirSync(path.join(pub, "slides"), { recursive: true });

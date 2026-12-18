@@ -26,17 +26,17 @@
  },
  "g-4-recs": {
   "w": 780,
-  "h": 2554,
+  "h": 2526,
   "phone": true
  },
  "g-4a-recs-samcheong": {
   "w": 780,
-  "h": 5062,
+  "h": 5106,
   "phone": true
  },
  "g-5-spot": {
   "w": 780,
-  "h": 6272,
+  "h": 6244,
   "phone": true
  },
  "g-4b-venue": {
@@ -46,7 +46,7 @@
  },
  "g-t-train": {
   "w": 780,
-  "h": 3040,
+  "h": 3154,
   "phone": true
  },
  "g-t-hot": {
