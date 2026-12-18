@@ -160,18 +160,19 @@ export function PickArea({ events, soon = [], near: nearFirst = false }: { event
       <Ask pose="map" title="오늘 밤 어디로 가 볼까요?">
         <p className="mt-1 text-[15px] text-muted-foreground">내 위치 근처를 보거나, 핫플을 둘러보고 골라 주세요.</p>
       </Ask>
-      <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-        <button type="button" aria-expanded={open === "near"} aria-controls="near-browse" aria-busy={asking} onClick={near} className={cn("press flex min-h-20 min-w-0 items-center gap-3 rounded-3xl border bg-card px-4 text-left hover:bg-accent", open === "near" ? "border-foreground/40" : "border-border")}>
+      {/* 폭이 줄어도 늘 가로 두 칸 — 세로로 쌓지 않는다(2026-12-19 요청). 좁으면 안쪽 여백만 줄인다 */}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" aria-expanded={open === "near"} aria-controls="near-browse" aria-busy={asking} onClick={near} className={cn("press flex min-h-20 min-w-0 items-center gap-2 rounded-3xl border bg-card px-3 py-3 text-left hover:bg-accent min-[400px]:gap-3 min-[400px]:px-4", open === "near" ? "border-foreground/40" : "border-border")}>
           {asking ? <Loader2 className="size-6 shrink-0 animate-spin text-muted-foreground" aria-hidden /> : <LocateFixed className="size-6 shrink-0 text-muted-foreground" aria-hidden />}
           <span className="min-w-0">
-            <span className="block text-lg font-bold">내 위치로</span>
+            <span className="block wrap-text text-lg leading-6 font-bold">내 위치로</span>
             <span className="block wrap-text text-sm text-muted-foreground">{asking ? "위치 확인 중…" : "가까운 행사·야경·상권"}</span>
           </span>
         </button>
-        <button type="button" aria-expanded={open === "hot"} aria-controls="hot-browse" onClick={() => setOpen((v) => (v === "hot" ? null : "hot"))} className={cn("press flex min-h-20 min-w-0 items-center gap-3 rounded-3xl border bg-card px-4 text-left hover:bg-accent", open === "hot" ? "border-foreground/40" : "border-border")}>
+        <button type="button" aria-expanded={open === "hot"} aria-controls="hot-browse" onClick={() => setOpen((v) => (v === "hot" ? null : "hot"))} className={cn("press flex min-h-20 min-w-0 items-center gap-2 rounded-3xl border bg-card px-3 py-3 text-left hover:bg-accent min-[400px]:gap-3 min-[400px]:px-4", open === "hot" ? "border-foreground/40" : "border-border")}>
           <Flame className="size-6 shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0">
-            <span className="block text-lg font-bold">핫플 둘러보기</span>
+            <span className="block wrap-text text-lg leading-6 font-bold">핫플 둘러보기</span>
             <span className="block wrap-text text-sm text-muted-foreground">핫플 121곳 · 오늘 행사</span>
           </span>
         </button>
