@@ -336,7 +336,7 @@ function AlleyTwin() {
 
   if (state === "nogl")
     return (
-      <div className="grid h-[calc(100dvh-114px)] sm:h-[calc(100dvh-102px)] w-full place-items-center bg-background p-6 text-foreground">
+      <div className="grid h-[calc(100dvh-57px)] w-full place-items-center bg-background p-6 text-foreground">
         <div className={cn(GLASS, "max-w-sm p-6 text-center")}>
           <Building className="mx-auto mb-3 size-8 text-muted-foreground" aria-hidden="true" />
           <p className="text-base font-semibold">3D를 지원하지 않는 기기예요</p>
@@ -358,7 +358,7 @@ function AlleyTwin() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div ref={rootRef} className="relative h-[calc(100dvh-114px)] sm:h-[calc(100dvh-102px)] w-full overflow-hidden bg-background text-foreground [&:fullscreen]:h-dvh">
+      <div ref={rootRef} className="relative h-[calc(100dvh-57px)] w-full overflow-hidden bg-background text-foreground [&:fullscreen]:h-dvh">
         {/* 3D */}
         <div ref={mapRef} role="application" aria-label={summary} tabIndex={0} className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" />
         {state === "loading" && (
@@ -403,8 +403,8 @@ function AlleyTwin() {
           <AreaSwitch value="samcheong" />
         </div>
 
-        {/* 왼쪽 도구: 시점 · 회전 · 전체 화면 · 레이어 */}
-        <div className="absolute left-3 top-[152px] z-10 flex flex-col gap-2 md:left-4 md:top-[180px]">
+        {/* 왼쪽 도구: 시점 · 회전 · 전체 화면 · 레이어 — 키가 낮은 화면(폴드 펼친 가로 등)에서는 두 묶음을 옆으로 놓아 아래 시간 막대에 안 가리게 */}
+        <div className="absolute left-3 top-[152px] z-10 flex flex-col items-start gap-2 md:left-4 md:top-[180px] [@media(min-width:768px)_and_(max-height:880px)]:flex-row">
           <div className={cn(GLASS, "flex gap-0.5 p-1 md:flex-col")} role="toolbar" aria-label="시점">
             <IconBtn label="전체 골목" tip="전체 골목 (R)" onClick={() => fly("alley")}>
               <RotateCcw />
@@ -452,7 +452,7 @@ function AlleyTwin() {
         </div>
 
         {/* 크레딧 (장면이 채운다) */}
-        <div ref={creditsRef} className={cn("absolute bottom-[144px] right-2 z-10 w-[min(480px,70%)] text-right text-[10px] leading-tight text-muted-foreground opacity-80 md:bottom-[92px]", panelW)} />
+        <div ref={creditsRef} className={cn("absolute bottom-[144px] right-2 z-10 max-w-[min(480px,70%)] rounded-md bg-background/70 px-1.5 py-0.5 text-right text-[10px] leading-tight text-muted-foreground md:bottom-[92px]", panelW)} />
 
         {/* 오른쪽 패널 (데스크톱) · 아래 시트 (모바일) */}
         <aside
@@ -500,7 +500,7 @@ function AlleyTwin() {
                 <Activity className="size-3.5" aria-hidden="true" /> 변화
               </h2>
               <ol className="space-y-0.5 text-xs" aria-live="polite">
-                {feed.length === 0 && <li className="py-1 text-muted-foreground">—</li>}
+                {feed.length === 0 && <li className="wrap-text py-1 text-muted-foreground">가게가 약속을 켜거나 끄면 여기 떠요</li>}
                 {feed.map((f) => (
                   <li key={f.k}>
                     <button type="button" onClick={() => pick(f.id)} className="flex min-h-8 w-full items-center gap-2 rounded-md px-1 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">

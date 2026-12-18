@@ -50,7 +50,7 @@ export function Money({ value, text, size = "lg", label }: { value: number; text
   const up = value >= 0;
   const Icon = up ? ArrowUp : ArrowDown;
   return (
-    <span className={cn("inline-flex items-center gap-1 font-bold tabular-nums tracking-tight", up ? "text-positive" : "text-negative", size === "xl" ? "text-[40px] leading-[44px] md:text-[56px] md:leading-[60px]" : size === "lg" ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl", "whitespace-nowrap")}>
+    <span className={cn("inline-flex items-center gap-1 font-bold tabular-nums tracking-tight", up ? "text-positive" : "text-negative", size === "xl" ? "text-[36px] leading-[40px] min-[400px]:text-[40px] min-[400px]:leading-[44px] md:text-[56px] md:leading-[60px]" : size === "lg" ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl", "whitespace-nowrap")}>
       <Icon className={size === "xl" ? "size-8 md:size-10" : size === "lg" ? "size-5 sm:size-6" : "size-4"} strokeWidth={2.6} aria-hidden />
       <span>{text}</span>
       {label && <span className="sr-only">{up ? "이익" : "손해"} {label}</span>}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import demo from "../data/demo.json";
-import { groups, MIN_TEAMS, openAtLeast, resolve, waiting, withPledge, type Pledge } from "./match";
+import { groups, JOIN, MIN_TEAMS, openAtLeast, resolve, waiting, withPledge, type Pledge } from "./match";
 import { conv, convAlone, extension, total, type Model } from "./model";
 
 const P = (shop: string, until: number, minShops: number): Pledge => ({ shop, tiers: [{ until, minShops }] });
@@ -21,6 +21,12 @@ describe("조건부 약속 매칭", () => {
     const r = resolve([P("a", 24, 2), P("b", 24, 2), P("c", 23, 3)]);
     expect(r.get("c")).toBe(23);
     expect(openAtLeast(r, 23)).toBe(3);
+  });
+
+  it("행사 지역 동참(JOIN)은 혼자여도 바로 켜지고, 대기 중이던 상인끼리 약속도 함께 센다", () => {
+    expect(resolve([P("a", 24, JOIN)]).get("a")).toBe(24);
+    const r = resolve([P("a", 24, JOIN), P("b", 24, 3), P("c", 24, 3)]);
+    expect(openAtLeast(r, 24)).toBe(3);
   });
 
   it("여러 단계를 건 가게는 성립하는 가장 늦은 단계로 간다", () => {
@@ -61,10 +67,10 @@ describe("연장 손익", () => {
     expect(conv(m, 4)).toBeGreaterThan(conv(m, 3));
   });
 
-  it("22시 이후 인건비는 1.5배", () => {
+  it("인건비는 시각과 상관없이 최저시급 (5인 미만 — 야간 가산 없음)", () => {
     const rows = extension(m, { eveHour: 100000, nightHour: 10000 }, 21, 24, 1, 1);
     expect(rows.map((r) => r.from)).toEqual([21, 22, 23]);
-    expect(rows[1].cost - rows[0].cost).toBe(Math.round(m.wage * 0.5));
+    expect(rows.map((r) => r.cost)).toEqual(rows.map(() => Math.round(m.wage + m.utilityPerHour)));
   });
 
   it("데모 가게(양식): 혼자면 손해, 다섯 곳 함께면 이익", () => {

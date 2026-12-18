@@ -178,7 +178,7 @@ export function TwinArea({ area }: { area: Area3D }) {
   );
 
   return (
-    <div className="relative h-[calc(100dvh-114px)] w-full overflow-hidden bg-background text-foreground sm:h-[calc(100dvh-102px)]">
+    <div className="relative h-[calc(100dvh-57px)] w-full overflow-hidden bg-background text-foreground">
       <Alley3D
         key={area.key}
         area={area.key}

@@ -98,12 +98,20 @@ describe("방 API", () => {
     const { kv, id } = await room();
     expect((await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 24, minShops: 5 }] })).status).toBe(403);
     await post(kv, { op: "claim", id, client: C(1) });
-    const bad = [[], [{ until: 21, minShops: 5 }], [{ until: 24, minShops: 1 }], [{ until: 24, minShops: 2.5 }], [{ until: 24, minShops: 5 }, { until: 24, minShops: 6 }], "x"];
+    const bad = [[], [{ until: 21, minShops: 5 }], [{ until: 24, minShops: 0 }], [{ until: 24, minShops: 21 }], [{ until: 24, minShops: 2.5 }], [{ until: 24, minShops: 5 }, { until: 24, minShops: 6 }], "x"];
     for (const tiers of bad) expect((await post(kv, { op: "pledge", id, client: C(1), tiers })).status).toBe(400);
     const ok = (await (await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 23, minShops: 3 }, { until: 24, minShops: 5 }] })).json()) as RoomState;
     const mine = ok.pledges.find((p) => p.shop === ok.you!.shop)!;
     expect(mine.by).toBe("guest");
     expect(mine.tiers.map((t) => t.until)).toEqual([24, 23]);
+  });
+
+  it("행사 지역 동참(minShops 1)은 기다리지 않고 바로 켜진다", async () => {
+    const { kv, id } = await room();
+    await post(kv, { op: "claim", id, client: C(1) });
+    const s = (await (await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 26, minShops: 1 }] })).json()) as RoomState;
+    const mine = s.pledges.find((p) => p.shop === s.you!.shop)!;
+    expect(mine.tiers).toEqual([{ until: 26, minShops: 1 }]);
   });
 
   it("심사위원 한 명의 '나 포함 4곳이면 24시'가 3곳이 대기 중이던 24시 골목을 성립시킨다", async () => {

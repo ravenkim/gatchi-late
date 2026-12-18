@@ -104,7 +104,7 @@ export function tiers(v: unknown): Tier[] {
   const out = v.map((t) => {
     const until = (t as Tier)?.until, minShops = (t as Tier)?.minShops;
     if (!UNTILS.includes(until)) throw new HttpError(400, "until", "마감 시각은 22~26시(새벽 2시) 중 하나예요");
-    if (!Number.isInteger(minShops) || minShops < 2 || minShops > 20) throw new HttpError(400, "minShops", "함께 열 가게 수는 2~20곳이에요");
+    if (!Number.isInteger(minShops) || minShops < 1 || minShops > 20) throw new HttpError(400, "minShops", "함께 열 가게 수는 1~20곳이에요");
     return { until, minShops };
   });
   if (new Set(out.map((t) => t.until)).size !== out.length) throw new HttpError(400, "dup", "같은 마감 시각을 두 번 걸 수 없어요");

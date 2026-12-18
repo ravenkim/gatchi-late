@@ -135,7 +135,6 @@ const out = {
     // 가정 — 화면에 그대로 밝힌다
     foodCostRate: 0.35, // 외식업 식재료 원가율
     wage: 10320, // 2026년 최저시급(원)
-    nightPremiumFrom: 22, // 22시 이후 야간근로 1.5배 (상시 5인 이상 사업장 기준)
     utilityPerHour: 6000, // 연장 1시간 전기·가스 등 (원)
     convAlone: +alley.conv.toFixed(4), // 지금 삼청동 밤 전환 비율 — 혼자 열 때
     convTogether: +s["밤 전환 비율 (저녁 외식 상권 중앙값)"].toFixed(4), // 함께 열면 서울 저녁 외식 상권 중앙값까지 오른다고 가정

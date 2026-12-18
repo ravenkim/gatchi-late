@@ -7,7 +7,7 @@
 
 | 경로 | 메서드 | 쓰는 곳 | 캐시 |
 |---|---|---|---|
-| `/api/room` | GET · POST | 방 모드 약속 공유 (C-03) | 없음 (`no-store`) |
+| `/api/room` | GET · POST | 방 모드 약속·동참 공유 (C-03) | 없음 (`no-store`) |
 | `/api/live?area=` | GET | 핫플 실시간 혼잡·인구 예보 (U-08, S-03, 손익) | 장소별 5분 |
 | `/api/events?date=` | GET | 오늘 문화행사 (U-09 등) | 행사 풀 30분 (일부 실패면 5분) |
 | `/api/lan` | GET | 발표 화면 QR에 노트북 LAN 주소 (dev·preview만) | — |
@@ -26,7 +26,10 @@
 | `gl:<방>:ver` | 문자열 | 쓰기마다 1씩 오르는 버전 |
 
 - 방 코드: `^[A-HJ-NP-Z2-9]{4}$` (I·O·0·1 없음). 기기 ID: `^[A-Za-z0-9_-]{16,40}$` (브라우저가 만들어 localStorage에 둠).
-- 약속 단계 `tiers`: 1~3개, `until` ∈ {22, 23, 24, 25, 26}, `minShops` 2~20 정수, 같은 `until` 두 번 금지. 늦은 마감 순으로 정렬해 저장.
+- 약속 단계 `tiers`: 1~3개, `until` ∈ {22, 23, 24, 25, 26}, `minShops` 1~20 정수(2026-12-18부터 1 허용, 예전 2~20), 같은 `until` 두 번 금지. 늦은 마감 순으로 정렬해 저장.
+  - 여는 방식은 `minShops` 값으로만 나뉜다(필드 이름은 호환을 위해 `pledge`·`minShops` 그대로):
+    - 상인끼리 골목 약속: `[{ until, minShops: 4 }]` — 나 포함 4곳(`MIN_TEAMS`)이 모이면 성립
+    - 행사 지역 동참: `[{ until, minShops: 1 }]` — 조건 없음, 저장하는 순간 켜진다. 행사가 근처에 있는지는 화면이 판단하고 서버는 확인하지 않는다
 - 본문 최대 2,048바이트.
 
 ### 1.2 방 상태 (응답 공통)
@@ -42,7 +45,7 @@
 }
 ```
 - `claims`는 사람이 받은 가게 수(자동 진행 제외). `you`는 요청한 기기가 받은 가게가 있을 때만.
-- 성립 여부는 서버가 계산하지 않는다 — 클라이언트가 `pledges`로 `resolve`(C-04)한다.
+- 성립 여부는 서버가 계산하지 않는다 — 클라이언트가 `pledges`로 `resolve`(C-04)한다. `minShops: 1`인 동참은 늘 켜진다.
 
 ### 1.3 GET `/api/room?id=K7QX&v=12&client=<기기 ID>`
 - `v`가 지금 버전과 같으면 `{ "id": "K7QX", "v": 12, "same": true }`만 돌려준다(폴링 절약). 다르거나 없으면 방 상태 전체.
@@ -54,8 +57,8 @@
 |---|---|---|---|---|
 | `create` | `{}` | 발표 화면 | 새 방 + 호스트 키(32자), 시드 약속을 넣는다 | 201 방 상태 + `hostKey` |
 | `claim` | `{ id, client }` | 참여자 | 후보 가게(시드 약속 무게중심에서 가까운 순) 중 빈 것을 배정. 같은 기기는 같은 가게 | 200 |
-| `pledge` | `{ id, client, tiers }` | 참여자 | 내 가게 약속을 쓴다(덮어씀) | 200 |
-| `cancel` | `{ id, client }` | 참여자 | 내 가게 약속을 지운다 | 200 |
+| `pledge` | `{ id, client, tiers }` | 참여자 | 내 가게 약속·동참을 쓴다(덮어씀). 동참은 `tiers: [{ until, minShops: 1 }]` | 200 |
+| `cancel` | `{ id, client }` | 참여자 | 내 가게 약속·동참을 지운다 | 200 |
 | `reset` | `{ id, hostKey, claims? }` | 호스트 | 약속을 시드로 되돌리고 확정을 푼다. `claims: true`면 배정도 지운다 | 200 |
 | `lock` | `{ id, hostKey, locked }` | 호스트 | 오후 5시 확정 켜기/끄기 | 200 |
 | `bot` | `{ id, hostKey }` | 호스트 | 비어 있는 후보 가게 하나가 `24시 · 4곳`으로 약속(자동 진행) | 200 |
@@ -64,13 +67,13 @@
 
 | HTTP | error | 뜻 |
 |---|---|---|
-| 400 | `json` · `op` · `id` · `client` · `tiers` · `until` · `minShops` · `dup` | 본문·값이 규칙에 안 맞음 |
-| 403 | `unclaimed` | 배정받은 가게 없이 약속하려 함 — QR로 다시 |
+| 400 | `json` · `op` · `id` · `client` · `tiers` · `until` · `minShops` · `dup` | 본문·값이 규칙에 안 맞음 (`minShops`는 1~20 밖일 때) |
+| 403 | `unclaimed` | 배정받은 가게 없이 약속·동참하려 함 — QR로 다시 |
 | 403 | `host` | 호스트 키가 틀림 — 발표 화면에서만 |
 | 404 | `missing` | 방이 없거나 만료(72시간) |
 | 405 | `method` | GET·POST 외 |
 | 409 | `full` | 배정할 가게가 남지 않음 |
-| 409 | `locked` | 확정된 방에서 약속·취소·자동 진행 |
+| 409 | `locked` | 확정된 방에서 약속·동참·취소·자동 진행 |
 | 413 | `size` | 본문 2KB 초과 |
 | 503 | `no-store` · `store` · `code` | 저장소 없음·장애·방 코드 생성 실패 |
 
@@ -123,7 +126,7 @@
 
 | localStorage 키 | 내용 | 기능 |
 |---|---|---|
-| `gatchi-late-demo-v1` | 로컬 모드 약속 목록 | C-03 |
+| `gatchi-late-demo-v1` | 로컬 모드 약속·동참 목록 | C-03 |
 | `gatchi-late-client` | 방 모드 기기 ID | C-03 |
 | `gatchi-late-me` | 로컬 모드 내 가게 ID | O-06 |
 | `gatchi-late-owner` | 사장님 상호·가게 `{ name, shop }` | O-01 |

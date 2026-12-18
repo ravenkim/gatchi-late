@@ -11,11 +11,11 @@ export const ROLES: NavRole[] = [
     label: "사장님",
     icon: Store,
     path: "/owner",
-    line: "같이 열면 남는지 보고 약속",
+    line: "오늘 늦게 열면 얼마 남나 보고 약속·동참",
     tabs: [
-      { id: null, label: "약속하기", icon: Handshake, path: "/owner", hint: "손익 보고 약속" },
+      { id: null, label: "약속하기", icon: Handshake, path: "/owner", hint: "예상 순이익 보고 약속" },
       { id: "near", label: "근처 행사", icon: PartyPopper, path: "/owner", hint: "늦게 열 이유" },
-      { id: "alley", label: "우리 골목", icon: MapIcon, path: "/owner", hint: "누가 약속했나" },
+      { id: "alley", label: "우리 골목", icon: MapIcon, path: "/owner", hint: "누가 약속·동참했나" },
       { id: "why", label: "계산 근거", icon: Calculator, path: "/owner", hint: "시간대별 손익" },
       { id: "shop", label: "내 가게", icon: MapPin, path: "/owner", hint: "가게 위치 정하기" },
     ],
@@ -43,6 +43,7 @@ export const ROLES: NavRole[] = [
     tabs: [
       { id: null, label: "3D 관제", icon: Radar, path: "/twin", hint: "디지털 트윈" },
       { id: null, label: "닫히는 골목", icon: TrendingDown, path: "/seoul", hint: "서울 480곳 분석" },
+      { id: "popup", label: "팝업 자리", icon: Store, path: "/seoul", hint: "켜진 밤의 빈 점포" },
       { id: "add", label: "골목 추가", icon: MapPlus, path: "/twin", hint: "원하는 지역 3D 만들기" },
     ],
   },

@@ -419,8 +419,8 @@ function LitNear({ center }: { center: LatLon }) {
           <a href={href("/tonight", sync.room, null, { area: a.key })} className="press flex min-h-16 min-w-0 items-center gap-3 rounded-3xl border border-lit/40 bg-lit-soft/30 px-4 py-3 hover:border-lit">
             <Dot className="bg-lit" />
             <span className="min-w-0 flex-1">
-              <span className="block wrap-text font-semibold">이 근처 같이 늦게 켜진 골목 · {a.name.replace(/ 골목$/, "")} <span className="text-lit tabular-nums">{lit}곳</span></span>
-              <span className="block wrap-text text-sm text-muted-foreground">{howFar(m)} · 사장님들이 같이 늦게 열기로 한 가게를 3D로 봐요</span>
+              <span className="block wrap-text font-semibold">이 근처 오늘 늦게까지 여는 골목 · {a.name.replace(/ 골목$/, "")} <span className="text-lit tabular-nums">{lit}곳</span></span>
+              <span className="block wrap-text text-sm text-muted-foreground">{howFar(m)} · 사장님들이 오늘 늦게까지 열기로 한 가게를 3D로 봐요</span>
             </span>
             <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           </a>

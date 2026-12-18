@@ -6,12 +6,13 @@
 //   밤 전환 비율(n): 혼자 열면 지금 삼청동 그 업종의 값(밤 매출 유지율 ÷ 밤 인구 유지율),
 //   함께 여는 가게가 늘수록 서울 저녁 외식 상권 중앙값까지 오른다(가정, 선형). 이미 그보다 높은 업종(주점 등)은 그대로
 // 그래서 혼자 열 때의 예상치는 삼청동 그 업종의 실제 밤 점포당 매출과 같다 — 테스트로 확인
-// 비용 = 추가 인력 × 최저시급 (22시 이후 1.5배) + 전기·가스, 이익 = 매출 × (1 − 원가율) − 비용
+// 비용 = 추가 인력 × 최저시급 + 전기·가스, 이익 = 매출 × (1 − 원가율) − 비용
+//   야간 가산(22시 이후 1.5배, 근로기준법 제56조)은 상시 5인 이상 사업장에만 적용된다(같은 법 시행령 제7조 별표 1).
+//   골목 식당은 대부분 5인 미만이라 가산하지 않는다 (2026-12-18)
 
 export type Model = {
   foodCostRate: number;
   wage: number;
-  nightPremiumFrom: number;
   utilityPerHour: number;
   convAlone: number;
   convTogether: number;
@@ -44,7 +45,7 @@ export function extension(m: Model, s: Store, close: number, until: number, nOpe
   const c = conv(m, nOpen, convAlone(m, s));
   for (let h = close; h < until; h++) {
     const sales = Math.round(s.eveHour * popRetAt(h) * c);
-    const cost = Math.round(staff * m.wage * (h >= m.nightPremiumFrom ? 1.5 : 1) + m.utilityPerHour);
+    const cost = Math.round(staff * m.wage + m.utilityPerHour);
     rows.push({ from: h, sales, cost, profit: Math.round(sales * (1 - m.foodCostRate)) - cost });
   }
   return rows;

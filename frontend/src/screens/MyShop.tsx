@@ -80,7 +80,7 @@ export function MyShop({ me }: { me: Shop }) {
         </p>
 
         <div className="mt-4 flex items-center gap-3 rounded-2xl bg-secondary p-4" aria-live="polite">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-background text-lit" aria-hidden>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-background" aria-hidden>
             <Store className="size-5" />
           </span>
           <div className="min-w-0 flex-1">

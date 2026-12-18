@@ -164,7 +164,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
             <p className="text-2xl font-bold tracking-tight md:text-[28px]" aria-live="polite">
-              삼청동 <span className="text-lit tabular-nums">{now.size}곳</span> 켜짐
+              삼청동 오늘 늦게까지 여는 가게 <span className="text-lit tabular-nums">{now.size}곳</span>
             </p>
             <button
               type="button"
@@ -221,7 +221,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
           </div>
         ) : (
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><Dot className="bg-lit" />같이 늦게</span>
+            <span className="flex items-center gap-1.5"><Dot className="bg-lit" />오늘 연장영업</span>
             <span className="flex items-center gap-1.5"><Dot className="bg-dot" />그 밖의 음식점</span>
           </p>
         )}
@@ -230,7 +230,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
       {/* 모바일 순서: 3D → 켜진 가게 → 내 근처 → 북촌 지금 / PC: 오른쪽 단 */}
       <div className="contents lg:order-2 lg:col-span-4 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
         <div className="order-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-        {gs.length === 0 && <Empty title="아직 켜진 골목이 없어요">사장님들이 약속하면 오후 5시에 정해져요</Empty>}
+        {gs.length === 0 && <Empty title="아직 켜진 골목이 없어요">사장님들이 약속·동참하면 오후 5시에 정해져요</Empty>}
         {gs.map((g) => (
           <Panel key={g.until} title={<span><span className="text-lit">{hourLabel(g.until)}</span>까지</span>} meta={`${openAtLeast(now, g.until)}곳`}>
             <ul className="divide-y divide-border">
@@ -375,7 +375,7 @@ function HomeWay({ center, st, on, see, where, dest, route, onDest }: { center: 
     <section aria-labelledby="h-home" className="scroll-mt-36 rounded-3xl border border-border bg-card p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="h-home" className="flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl"><TrainFront className="size-5 text-lit" aria-hidden /> 집에 가는 막차</h2>
+          <h2 id="h-home" className="flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl"><TrainFront className="size-5 text-muted-foreground" aria-hidden /> 집에 가는 막차</h2>
           <p className="mt-1 text-[15px] text-muted-foreground">집 근처 역을 정해 두면 {where}에서 몇 시에 어느 역으로 나서면 되는지 알려 드려요.</p>
         </div>
         <span className="text-xs text-muted-foreground">{transitSource.split(" · ")[0]}</span>
@@ -385,7 +385,7 @@ function HomeWay({ center, st, on, see, where, dest, route, onDest }: { center: 
       <p className="mt-4 mb-2 text-xs font-semibold text-muted-foreground">{where} 근처 역 시간표</p>
       {!route && best ? (
         <p className="mb-3 text-[15px]">
-          가장 늦게 타는 막차 <b className="text-lit tabular-nums">{clock(best.latest!.t)}</b> — {best.st.name}역 {best.latest!.dest}행
+          가장 늦게 타는 막차 <b className="tabular-nums">{clock(best.latest!.t)}</b> — {best.st.name}역 {best.latest!.dest}행
           {best.latest!.left <= 300 && <span className="text-muted-foreground"> · {leftLabel(best.latest!.left)} 남음</span>}
         </p>
       ) : !best ? (
@@ -465,7 +465,7 @@ function Stat({ icon, k, v }: { icon: ReactNode; k: string; v: ReactNode }) {
 }
 
 /** 혼잡도 — 색 점 + 글자 (색만으로 말하지 않기) */
-const CONGEST: Record<string, string> = { 여유: "bg-positive", 보통: "bg-lit", "약간 붐빔": "bg-[#f28c3d]", 붐빔: "bg-negative" };
+const CONGEST: Record<string, string> = { 여유: "bg-positive", 보통: "bg-muted-foreground", "약간 붐빔": "bg-[#f28c3d]", 붐빔: "bg-negative" };
 function Congest({ level }: { level: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -485,7 +485,7 @@ function NearMeBar({ geo, className }: { geo: Geo; className?: string }) {
     return (
       <div className={cn(tone, className)}>
         <span className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-2 font-semibold">
-          <LocateFixed className="size-4 text-lit" aria-hidden /> 내 위치에서 가까운 순
+          <LocateFixed className="size-4" aria-hidden /> 내 위치에서 가까운 순
         </span>
         <Button variant="ghost" size="sm" className="h-9 rounded-full text-muted-foreground" onClick={forget}>끄기</Button>
       </div>
@@ -596,14 +596,14 @@ function HotTab() {
                 type="button"
                 onClick={() => pick(h)}
                 aria-pressed={code === h.code}
-                className={cn("press group flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left transition-colors hover:bg-accent", code === h.code && "bg-accent ring-1 ring-lit/60")}
+                className={cn("press group flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left transition-colors hover:bg-accent", code === h.code && "bg-accent ring-1 ring-foreground/30")}
               >
                 <PlacePhoto code={h.code} cat={h.cat} className="size-14 shrink-0 rounded-xl" />
                 <span className="min-w-0 flex-1">
                   <span className="block line-clamp-3 wrap-text font-semibold">{h.name}</span>
                   <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground tabular-nums">{h.cat}{dist(h) !== null && ` · ${howFar(dist(h)!)}`}</span>
                 </span>
-                <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5", code === h.code && "text-lit")} aria-hidden />
+                <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5", code === h.code && "text-foreground")} aria-hidden />
               </button>
             </li>
           ))}
@@ -739,7 +739,7 @@ function FestTab() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <p className="text-2xl font-bold tracking-tight md:text-[28px]">
           {data ? (
-            <>오늘 <span className="text-lit tabular-nums">{all.length}</span>개{nFest > 0 && <span className="text-muted-foreground"> · 축제 {nFest}</span>}</>
+            <>오늘 <span className="tabular-nums">{all.length}</span>개{nFest > 0 && <span className="text-muted-foreground"> · 축제 {nFest}</span>}</>
           ) : (
             <span className="inline-block h-8 w-40 animate-pulse rounded-lg bg-secondary align-middle" aria-label="불러오는 중" />
           )}
@@ -748,7 +748,7 @@ function FestTab() {
       </div>
       <NearMeBar geo={geo} className="mb-3" />
       <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="거르기">
-        <Toggle pressed={festOnly} onPressedChange={setFestOnly} className="h-11 gap-1.5 rounded-full border border-border px-4 font-semibold data-[state=on]:border-lit data-[state=on]:bg-lit data-[state=on]:text-lit-foreground">
+        <Toggle pressed={festOnly} onPressedChange={setFestOnly} className="h-11 gap-1.5 rounded-full border border-border px-4 font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
           <PartyPopper className="size-4" aria-hidden /> 축제만
         </Toggle>
         <Toggle pressed={freeOnly} onPressedChange={setFreeOnly} className="h-11 rounded-full border border-border px-4 font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
@@ -796,7 +796,7 @@ function EventCard({ e, m }: { e: CityEvent; m?: number | null }) {
         </div>
       )}
       <div className="flex flex-wrap gap-1.5">
-        <Badge className={cn("rounded-full", e.festival ? "bg-lit text-lit-foreground" : "bg-secondary text-secondary-foreground")}>{e.cat.replace(/^축제-/, "축제 · ")}</Badge>
+        <Badge className={cn("rounded-full", e.festival ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground")}>{e.cat.replace(/^축제-/, "축제 · ")}</Badge>
         {e.free && <Badge variant="outline" className="rounded-full">무료</Badge>}
       </div>
       <p className="mt-2 line-clamp-2 font-semibold leading-snug">{e.title}</p>
@@ -840,8 +840,8 @@ function NightTab({ go }: { go: () => void }) {
 
   return (
     <div>
-      <section aria-labelledby="h-course" className="mb-5 rounded-3xl border border-lit/50 bg-lit-soft/40 p-5 glow-lit md:p-6">
-        <h2 id="h-course" className="flex items-center gap-2 text-sm font-semibold text-lit"><Sparkles className="size-4" aria-hidden /> 오늘 밤 코스 — 야경 보고, 같이 늦게 골목에서</h2>
+      <section aria-labelledby="h-course" className="mb-5 rounded-3xl border border-border bg-card p-5 md:p-6">
+        <h2 id="h-course" className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-muted-foreground" aria-hidden /> 오늘 밤 코스 — 야경 보고, 같이 늦게 골목에서</h2>
         <ol className="mt-3 grid gap-2 md:grid-cols-3">
           {spot && (
             <CourseStep n={1} k="야경" title={spot.item.name} sub={`${spot.item.hours.slice(0, 28)} · 골목까지 걸어서 ${walkMin(spot.m)}분`} />
@@ -850,7 +850,7 @@ function NightTab({ go }: { go: () => void }) {
             <CourseStep n={2} k={ev.item.festival ? "축제" : "오늘 행사"} title={ev.item.title} sub={`${ev.item.place} · ${ev.item.time ? ev.item.time.slice(0, 24) : distLabel(ev.m)}`} href={ev.item.url} />
           )}
           <li>
-            <button type="button" onClick={go} className="lift flex h-full w-full items-start gap-3 rounded-2xl bg-card p-3 text-left">
+            <button type="button" onClick={go} className="lift flex h-full w-full items-start gap-3 rounded-2xl border border-lit/50 bg-lit-soft/40 p-3 text-left">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-lit text-sm font-bold text-lit-foreground tabular-nums">{ev ? 3 : 2}</span>
               <span className="min-w-0">
                 <span className="block text-xs text-muted-foreground">같이 늦게 골목</span>
@@ -864,13 +864,13 @@ function NightTab({ go }: { go: () => void }) {
 
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <p className="text-2xl font-bold tracking-tight md:text-[28px]">
-          서울 야경 <span className="text-lit tabular-nums">{list.length}</span>곳
+          서울 야경 <span className="tabular-nums">{list.length}</span>곳
         </p>
         <span className="text-xs text-muted-foreground">{nightSource} · {me ? "내 위치" : "삼청동 골목"}에서 가까운 순</span>
       </div>
       <NearMeBar geo={geo} className="mb-3" />
       <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="거르기">
-        <Toggle pressed={lateOnly} onPressedChange={setLateOnly} className="h-11 gap-1.5 rounded-full border border-border px-4 font-semibold data-[state=on]:border-lit data-[state=on]:bg-lit data-[state=on]:text-lit-foreground">
+        <Toggle pressed={lateOnly} onPressedChange={setLateOnly} className="h-11 gap-1.5 rounded-full border border-border px-4 font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
           <MoonStar className="size-4" aria-hidden /> 밤에도 열린 곳
         </Toggle>
         <Toggle pressed={freeOnly} onPressedChange={setFreeOnly} className="h-11 rounded-full border border-border px-4 font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
@@ -893,7 +893,7 @@ function NightTab({ go }: { go: () => void }) {
 function CourseStep({ n, k, title, sub, href }: { n: number; k: string; title: string; sub: string; href?: string }) {
   const body = (
     <>
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-lit text-sm font-bold text-lit-foreground tabular-nums">{n}</span>
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-bold text-foreground tabular-nums">{n}</span>
       <span className="min-w-0">
         <span className="block text-xs text-muted-foreground">{k}</span>
         <span className="block line-clamp-3 wrap-text font-semibold">{title}</span>
@@ -904,12 +904,12 @@ function CourseStep({ n, k, title, sub, href }: { n: number; k: string; title: s
   return (
     <li className="min-w-0">
       {href ? (
-        <a href={href} target="_blank" rel="noreferrer noopener" className="lift flex h-full items-start gap-3 rounded-2xl bg-card p-3">
+        <a href={href} target="_blank" rel="noreferrer noopener" className="lift flex h-full items-start gap-3 rounded-2xl bg-secondary p-3">
           {body}
           <span className="sr-only">(새 창)</span>
         </a>
       ) : (
-        <div className="flex h-full items-start gap-3 rounded-2xl bg-card p-3">{body}</div>
+        <div className="flex h-full items-start gap-3 rounded-2xl bg-secondary p-3">{body}</div>
       )}
     </li>
   );
@@ -924,7 +924,7 @@ function NightCard({ s, m, from }: { s: NightSpot; m: number; from: string }) {
         <div className="flex flex-wrap gap-1.5">
           <Badge variant="secondary" className="rounded-full">{s.cat}</Badge>
           <Badge variant="outline" className="rounded-full">{s.free ? "무료" : "유료"}</Badge>
-          {late && <Badge className="rounded-full bg-lit text-lit-foreground">밤에도 열림</Badge>}
+          {late && <Badge variant="outline" className="rounded-full border-foreground/40">밤에도 열림</Badge>}
         </div>
         <h3 className="mt-2 font-semibold leading-snug">{s.name}</h3>
         {s.desc && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{s.desc}</p>}
@@ -955,7 +955,7 @@ function LateTab({ go }: { go: () => void }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-      <div className="lg:col-span-4">
+      <div className="lg:col-span-5">
         <button type="button" onClick={go} className="lift block w-full rounded-3xl border border-lit/50 bg-lit-soft/50 p-5 text-left glow-lit">
           <p className="flex items-center gap-2 text-sm font-semibold text-lit"><MoonStar className="size-4" aria-hidden /> 같이 늦게 골목</p>
           <p className="mt-2 text-2xl font-bold">삼청동</p>
@@ -965,7 +965,7 @@ function LateTab({ go }: { go: () => void }) {
           밤 9~12시 외식 매출이 저녁(5~9시)의 몇 %인지 — 높을수록 늦게까지 붐비는 상권. 상권분석서비스 {demo.meta.quarter}, 외식 점포 20곳 이상.
         </p>
       </div>
-      <Panel className="lg:col-span-8" title="밤에도 매출이 남는 상권" meta={
+      <Panel className="lg:col-span-7" title="밤에도 매출이 남는 상권" meta={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="gap-1.5" aria-label={`자치구: ${gu}`}><MapPin className="size-4" aria-hidden /> {gu}</Button>
@@ -985,7 +985,7 @@ function LateTab({ go }: { go: () => void }) {
                 <span className="block line-clamp-3 wrap-text font-medium">{r.name.replace(/\(.*\)$/, "").trim()}</span>
                 <span className="mt-1 flex items-center gap-2">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary" aria-hidden>
-                    <span className="block h-full rounded-full bg-lit" style={{ width: `${(r.salesRet / max) * 100}%` }} />
+                    <span className="block h-full rounded-full bg-foreground/70" style={{ width: `${(r.salesRet / max) * 100}%` }} />
                   </span>
                   <span className="text-xs text-muted-foreground">{r.gu}</span>
                 </span>
