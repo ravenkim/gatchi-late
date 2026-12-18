@@ -3,7 +3,7 @@
 2026 서울 야간경제 해커톤 본선 MVP. 사람용 소개는 [README.md](README.md), 문서 목록은 [docs/README.md](docs/README.md)에 있다. 기능·시나리오·API를 바꾸면 [features.md](docs/features.md) · [user-scenarios.md](docs/user-scenarios.md) · [api.md](docs/api.md)도 같은 변경에서 고친다. 다른 기기에서 이어 받아도 이 파일과 `docs/`만으로 이어 갈 수 있게 적는다.
 
 - 답은 한국어로 한다.
-- 작업 브랜치: `feat/final-prep`. 아직 `main`에 합치지 않았다.
+- 작업 브랜치: `feat/final-prep`. 2026-12-18 저녁에 `main`에 합쳤다(두 브랜치가 같다). 더 고치면 다시 합친다.
 
 ## 대회 일정 — 가장 먼저 확인
 
