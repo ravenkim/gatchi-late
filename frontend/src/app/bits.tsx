@@ -59,7 +59,8 @@ export function Money({ value, text, size = "lg", label }: { value: number; text
 }
 
 /** 칩 고르기 — shadcn ToggleGroup(single), 44px */
-export function Chips<T extends string | number>({ value, options, format, onChange, label, disabled }: { value: T; options: readonly T[]; format: (v: T) => string; onChange: (v: T) => void; label: string; disabled?: boolean }) {
+/** cols: 폰에서 칸 수를 고르게 나눈다(3·6). 640px부터는 한 줄 */
+export function Chips<T extends string | number>({ value, options, format, onChange, label, disabled, cols }: { value: T; options: readonly T[]; format: (v: T) => string; onChange: (v: T) => void; label: string; disabled?: boolean; cols?: 3 | 6 }) {
   return (
     <ToggleGroup
       type="single"
@@ -72,14 +73,14 @@ export function Chips<T extends string | number>({ value, options, format, onCha
       aria-label={label}
       disabled={disabled}
       spacing={1.5}
-      className="flex w-full flex-wrap sm:w-auto"
+      className={cols === 6 ? "grid w-full grid-cols-6 sm:flex sm:w-auto" : cols === 3 ? "grid w-full grid-cols-3 sm:flex sm:w-auto" : "flex w-full flex-wrap sm:w-auto"}
     >
       {options.map((o) => (
         <ToggleGroupItem
           key={String(o)}
           value={String(o)}
           aria-label={format(o)}
-          className="h-11 min-w-14 flex-1 shrink rounded-full border border-border bg-transparent px-4 text-[15px] font-semibold text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:flex-none"
+          className={`h-11 flex-1 shrink rounded-full border border-border bg-transparent text-[15px] font-semibold text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:flex-none ${cols ? "min-w-0 px-1 sm:min-w-14 sm:px-4" : "min-w-14 px-4"}`}
         >
           {format(o)}
         </ToggleGroupItem>

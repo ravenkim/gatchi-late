@@ -248,15 +248,16 @@ export async function terrain(bbox: BBox, signal?: AbortSignal): Promise<Grid> {
 export type BuildStep = "osm" | "terrain" | "save";
 export type BuiltArea = AreaData & { code: string; center: LatLon; fetched: string; flat: boolean };
 
-/** 한 지역 3D 데이터 만들기 — 건물·도로(OSM) → 지형(AWS, 실패하면 평지) */
+/** 한 지역 3D 데이터 만들기 — 건물·도로(OSM) → 지형(AWS, 실패하면 평지).
+ *  radius를 주면 둥근 받침대 — 가운데에서 반지름 radius m(상자는 한 변 2·radius), 원 밖은 장면이 버린다(scene.ts round). 없으면 한 변 BOX_M 네모 */
 export async function buildArea(
-  p: { key: string; code: string; name: string; center: LatLon },
+  p: { key: string; code: string; name: string; center: LatLon; radius?: number },
   onStep?: (s: BuildStep) => void,
   signal?: AbortSignal,
   /** OSM 서버가 붐벼 다시 시도할 때 — 몇 번째 바퀴 / 최대 */
   onRetry?: (round: number, of: number) => void,
 ): Promise<BuiltArea> {
-  const bbox = boxAround(p.center);
+  const bbox = boxAround(p.center, p.radius ? p.radius * 2 : BOX_M);
   onStep?.("osm");
   const osm = fromOsm(await overpass(overpassQuery(bbox), signal, onRetry), bbox);
   if (!osm.buildings.length && !osm.streets.length) throw new Error("이 근처에서 건물·도로를 찾지 못했어요");
@@ -277,6 +278,7 @@ export async function buildArea(
     bbox,
     fetched: new Date().toISOString().slice(0, 10),
     flat,
+    ...(p.radius ? { round: p.radius } : {}),
     buildings: { attribution: OSM_ATTR, b: osm.buildings },
     terrain: ter,
     streets: osm.streets,

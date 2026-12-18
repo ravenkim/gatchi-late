@@ -13,6 +13,8 @@ export type SyncState = {
   you: string | null; // 내 가게 ID (로컬 모드는 데모 가게, 방 모드는 배정 전 null)
   locked: boolean;
   claims: number;
+  /** 방 모드의 서울시 승인 — "대표|테마" → ok·no (서버가 기기끼리 맞춘다). 로컬 모드는 비어 있고 lib/approvals.ts가 이 기기에 둔다 */
+  approvals: Record<string, "ok" | "no">;
   v: number;
   status: Status;
   lastOk: number | null;
@@ -103,7 +105,7 @@ function loadMe(): string {
   }
   return demo.me;
 }
-const localState = (): SyncState => ({ room: null, pledges: typeof localStorage === "undefined" ? seedPledges : loadLocal(), you: typeof localStorage === "undefined" ? demo.me : loadMe(), locked: false, claims: 0, v: 0, status: "local", lastOk: null, error: null });
+const localState = (): SyncState => ({ room: null, pledges: typeof localStorage === "undefined" ? seedPledges : loadLocal(), you: typeof localStorage === "undefined" ? demo.me : loadMe(), locked: false, claims: 0, approvals: {}, v: 0, status: "local", lastOk: null, error: null });
 
 let state: SyncState = localState();
 let overlay: { shop: string; pledge: RoomPledge | null } | null = null; // 응답 오기 전 내 변경
@@ -119,12 +121,12 @@ function set(patch: Partial<SyncState>) {
   emit();
 }
 
-type Wire = { id: string; v: number; locked: boolean; pledges: RoomPledge[]; claims: number; you?: { shop: string }; same?: true };
+type Wire = { id: string; v: number; locked: boolean; pledges: RoomPledge[]; claims: number; approvals?: Record<string, "ok" | "no">; you?: { shop: string }; same?: true };
 function apply(w: Wire) {
   if (w.id !== state.room) return; // 그 사이 방이 바뀜
   if (w.same) return set({ status: "ok", lastOk: Date.now() });
   if (w.v < state.v) return; // 늦게 도착한 옛 응답
-  set({ v: w.v, locked: w.locked, pledges: w.pledges, claims: w.claims, you: w.you?.shop ?? state.you, status: "ok", lastOk: Date.now() });
+  set({ v: w.v, locked: w.locked, pledges: w.pledges, claims: w.claims, approvals: w.approvals ?? {}, you: w.you?.shop ?? state.you, status: "ok", lastOk: Date.now() });
 }
 
 // ── 폴링 ───────────────────────────────────────────────────────────────
@@ -173,7 +175,7 @@ export function enterRoom(room: string | null) {
     state = localState();
     return emit();
   }
-  state = { room, pledges: [], you: null, locked: false, claims: 0, v: -1, status: "loading", lastOk: null, error: null };
+  state = { room, pledges: [], you: null, locked: false, claims: 0, approvals: {}, v: -1, status: "loading", lastOk: null, error: null };
   emit();
   void poll(gen);
 }
@@ -249,6 +251,21 @@ export async function cancel(): Promise<void> {
     apply(w);
   } catch (e) {
     overlay = null;
+    set({ error: (e as Error).message });
+  }
+}
+
+/** 방 모드 서울시 승인 — key는 "대표|테마", state가 null이면 처리 전으로 되돌린다. 응답 전에 먼저 반영한다 */
+export async function approveRoom(key: string, decision: "ok" | "no" | null): Promise<void> {
+  const room = state.room;
+  if (!room) return;
+  const next = { ...state.approvals };
+  if (decision) next[key] = decision;
+  else delete next[key];
+  set({ approvals: next, error: null });
+  try {
+    apply(await call({ op: "approve", id: room, key, state: decision }));
+  } catch (e) {
     set({ error: (e as Error).message });
   }
 }

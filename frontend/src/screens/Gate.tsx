@@ -1,15 +1,15 @@
-// 대문 — 맨 위에 역할 네 문(사장님·일반 사용자·서울시·기업, 그 역할의 기능 칩 포함), 그 아래로 이 사업의 기획 설명
-//   문제 → 해결 → 네 단계 흐름 → 앵커 팝업 → 누가 돈을 내나(세 단계) → 골목에서 상권으로 → 서비스 구성·예산 → 경제 효과 → 자주 묻는 질문 → 데이터 출처·참고 논문 → 더 보기
+// 대문 — 맨 위에 역할 네 문(가게 사장님·일반 사용자·서울시 공무원·팝업을 여는 기업 — 주체 이름과 작은 바로가기 문구만), 그 아래로 이 사업의 기획 설명
+//   문제 → 경제 효과(두괄식 — 답 먼저) → 해결 → 다섯 단계 흐름(네 주체 → 결과) → 앵커 팝업 → 누가 돈을 내나(세 단계) → 골목에서 상권으로 → 서비스 구성·예산 → 자주 묻는 질문 → 데이터 출처·참고 논문 → 더 보기
 // 꾸밈 규칙(Taste Skill 원칙을 손으로 적용): 장마다 큰 제목 한 줄 + 그림 하나. 번호·눈썹 글씨·긴 문단을 쓰지 않고, 문제 장에서 크기를 한 번 크게 바꾼다
 // 메뉴 지도는 src/app/nav.ts 한 곳. 숫자는 demo.json(상권분석서비스 분석)·lib/model.ts에서 읽는다 — 슬라이드와 같은 함수
-import { ArrowDown, ArrowRight, Building2, CreditCard, ExternalLink, Handshake, Info, Landmark, MapPin, MoonStar, Plus, Presentation, Smartphone, Store, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, Building2, ChevronDown, ChevronRight, CreditCard, ExternalLink, Info, Landmark, MapPin, Monitor, MoonStar, Plus, Presentation, Smartphone, Stamp, Store, TrendingUp, Users } from "lucide-react";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import Aurora from "@/components/Aurora";
 import { cn } from "@/lib/utils";
 import SpotlightCard from "@/components/SpotlightCard";
 import { Mascot, type Pose } from "@/app/Mascot";
-import { ROLES, shown } from "@/app/nav";
-import { PLATFORM_FEE, SAMPLE_APPLICANTS, SAMPLE_RULES, sampleNight } from "@/lib/popup";
+import { ROLES } from "@/app/nav";
+import { PLATFORM_FEE, SAMPLE_APPLICANTS, SAMPLE_RULES, sampleNight, WEEK_NIGHTS } from "@/lib/popup";
 import { BUDGET, type Item, labor, mm, MOONLIGHT, OVERHEAD, POPUP, popupRevenue, type Role, ROLES as JOBS, sum, TECH_FEE, totalMM } from "@/lib/budget";
 import { MIN_TEAMS } from "@/lib/match";
 import { AGGLO, DISPLACEMENT, economy, netOf, pct } from "@/lib/model";
@@ -46,41 +46,44 @@ export function Gate({ room }: { room: string | null }) {
         </p>
       </section>
 
-      {/* 맨 위 — 네 역할로 바로 가기. 폰은 한 줄씩, 그 위로는 2×2, 넓은 화면(1280px~)은 한 줄에 넷 */}
-      <section aria-label="누가 쓰나 — 할 수 있는 것" className="mx-auto grid max-w-6xl gap-4 px-4 sm:grid-cols-2 md:gap-5 md:px-6 xl:grid-cols-4">
+      {/* 맨 위 — 네 역할로 바로 가기. 카드에는 주체 이름과 작은 바로가기 문구만 둔다(2026-12-18 밤, 기능 칩·설명 뺌). 카드 전체가 링크. 폰은 한 줄씩, 그 위로는 2×2, 넓은 화면(1280px~)은 한 줄에 넷 */}
+      <section aria-label="누가 쓰나" className="mx-auto grid max-w-6xl gap-4 px-4 sm:grid-cols-2 md:gap-5 md:px-6 xl:grid-cols-4">
         {ROLES.map((r, i) => (
           <SpotlightCard
             key={r.key}
             spotlightColor="var(--lit)"
             intensity={0.22}
             theme={theme.light ? "light" : "dark"}
-            className={`h-full border-0 p-5 md:p-6 xl:p-5 enter${i ? `-${Math.min(i + 1, 3)}` : ""}`}
+            className={`h-full border-0 !p-0 enter${i ? `-${Math.min(i + 1, 3)}` : ""}`}
             style={cardVars}
           >
-            <a href={href(r.path, room)} className="press group -m-2 flex items-center gap-4 rounded-2xl p-2 focus-visible:outline-offset-2 xl:gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
-                <r.icon className="size-6" aria-hidden />
+            {/* 낮은 카드 — 아이콘과 제목이 한 줄, 그 아래 작은 글씨. 첫 화면에 아래 사업 설명이 걸쳐 보이게 높이를 줄였다 */}
+            <a href={href(r.path, room)} className="press group block h-full rounded-[inherit] p-4 focus-visible:-outline-offset-4 md:p-5">
+              <span className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
+                  <r.icon className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0 wrap-text text-xl leading-snug font-bold tracking-tight">{r.door}</span>
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block wrap-text text-xl font-bold tracking-tight md:text-2xl xl:text-xl">{r.label}</span>
-                <span className="mt-1.5 block text-[15px] leading-relaxed text-pretty text-muted-foreground wrap-text">{r.line}</span>
+              <span className="mt-2.5 block wrap-text text-[13px] leading-relaxed text-muted-foreground group-hover:text-foreground">
+                {r.go}
+                <ArrowRight className="ml-1 inline size-3.5 align-[-2px] transition-transform duration-150 group-hover:translate-x-[3px]" aria-hidden />
               </span>
-              <ArrowRight className="size-5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-[3px] group-hover:text-foreground" aria-hidden />
+              {/* 링크 밑 — 어느 기기로 보는 사이트인지. 일반 사용자만 PC + 모바일, 나머지는 PC (2026-12-18 밤) */}
+              <span className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground">
+                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5">
+                  <Monitor className="size-3.5" aria-hidden /> PC
+                </span>
+                {r.key === "guest" && (
+                  <>
+                    <span aria-hidden>+</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5">
+                      <Smartphone className="size-3.5" aria-hidden /> 모바일
+                    </span>
+                  </>
+                )}
+              </span>
             </a>
-            <ul className="mt-6 flex flex-wrap gap-2.5" aria-label={`${r.label} 기능`}>
-              {shown(r).map((t) => (
-                <li key={t.label}>
-                  <a
-                    href={href(t.path, room, t.id)}
-                    title={t.hint}
-                    className="press flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/40 px-3.5 text-sm font-semibold hover:border-foreground/30 hover:bg-accent"
-                  >
-                    <t.icon className="size-4 text-muted-foreground" aria-hidden />
-                    {t.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
           </SpotlightCard>
         ))}
       </section>
@@ -96,14 +99,14 @@ export function Gate({ room }: { room: string | null }) {
       </aside>
 
       {/* 아래 — 사업 설명. 장마다 큰 제목 한 줄 + 그림 하나 */}
-      <Sec n="1" pose="sleep" title="사람들이 남아 있는데도, 가게들이 일찍 문을 닫습니다">
+      <Sec n="1" pose="sleep" title={<>몇몇 지역은 밖에 사람들이 남아 있는데도,<br />가게들이 일찍 문을 닫습니다</>}>
         <div className="grid items-end gap-10 md:grid-cols-[1.15fr_1fr]">
           <div>
             <p className="text-[56px] leading-none font-extrabold tracking-[-0.04em] tabular-nums sm:text-[88px] lg:text-[112px]">
               {eok(S.missedYear)}
               <span className="ml-1 text-[28px] tracking-normal sm:text-[40px]">원</span>
             </p>
-            <p className="mt-5 wrap-text leading-relaxed text-muted-foreground">닫히는 골목 {S.closed}곳이 해마다 놓치는 밤 매출 (추정)</p>
+            <p className="mt-5 wrap-text leading-relaxed text-muted-foreground">유동인구 대비 매출이 적은 상권 {S.closed}곳에서 해마다 더 생길 수 있는 밤 매출</p>
           </div>
           {SC && (
             <figure>
@@ -115,68 +118,109 @@ export function Gate({ room }: { room: string | null }) {
         </div>
       </Sec>
 
-      <Sec n="2" title={`${MIN_TEAMS}곳이 모이면, 골목이 켜집니다`}>
+      {/* 두괄식 — 문제 바로 다음에 답(경제 효과)을 먼저 보여 주고, 방법은 그 아래로 (2026-12-18 밤 요청) */}
+      <Sec
+        n="6"
+        wide
+        title={
+          <>
+            이 골목 가게들이 활성화되면, <br className="max-md:hidden" />
+            활성화하는 데 사용한 돈보다 세금과 일자리가 더 늘어납니다
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-3">
+          <Stat v={`${eok(net)}원`} k="새로 생기는 밤 매출 · 해마다" />
+          <Stat v={`${eok(eco.vat)}원`} k="부가세 · 해마다" />
+          <Stat v={`${Math.round(eco.jobs).toLocaleString("ko-KR")}명`} k="일자리" />
+        </div>
+        <p className="mt-5 wrap-text text-xs leading-relaxed text-muted-foreground">
+          출처 · 서울시 상권분석서비스 추정매출 ({demo.meta.quarter}) · 한국은행 2020년 기준년 산업연관표·고용표 · 부가가치세법·지방세법 · Gonzalez-Navarro·이재철·이수진 워킹페이퍼(유사 업종 연구)
+        </p>
+      </Sec>
+
+      {/* 문제·답 다음, 방법이 시작되는 자리 — 가운데 큰 글자로 끊어 준다 (2026-12-18 밤 요청) */}
+      <Sec n="2" lead="HOW?" title={`${MIN_TEAMS}곳이 모이면, 골목이 켜집니다`}>
         <ol className="grid items-start gap-6 sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:gap-3">
-          <Node icon={Store} t="테마로 대표 신청" d="합의한 가게를 테마·혜택 한 줄로 묶어 한 번에" />
+          <Node icon={Store} t="사장님들끼리 연장 영업을 신청!" d={`${MIN_TEAMS}곳 이상이 테마·혜택 한 줄로 묶어 한 번에`} />
           <FlowArrow />
-          <Node icon={Handshake} t={`${MIN_TEAMS}곳이면 성립`} d="안 모이면 평소대로" lit />
+          <Node icon={Stamp} t="서울시 공무원 승인" d="담당 공무원이 신청을 확인해요" />
           <FlowArrow />
-          <Node icon={MoonStar} t="켜진 골목 공개" d="손님은 오늘의 테마를 보고 찾아와요" />
+          <Node icon={MoonStar} t="켜진 골목 공개" d="손님은 오늘의 테마를 보고 찾아와요" lit />
         </ol>
         {/* 시작은 소상공인 — 대표 사장님이 근처 사장님들과 합의해 테마로 묶어 신청한다. 행사가 없는 날에도 된다는 것을 먼저 밝힌다 */}
         <ul className="mt-10 grid gap-4 text-[15px] leading-7 text-muted-foreground">
           <li className="wrap-text">
-            <b className="text-foreground">사장님끼리, 테마로</b> 대표 사장님이 근처 사장님들과 미리 합의하고, &lsquo;맥주의 거리&rsquo; &lsquo;사이드 안주 서비스&rsquo; &lsquo;모든 클럽 동시 입장&rsquo;처럼 테마나 혜택 한 줄을 적어 대표로 신청해요. 행사가 없는 날에도 되고, 대표 포함 {MIN_TEAMS}곳이면 켜져요.
+            <b className="text-foreground">사장님끼리, 테마로</b> 근처 사장님들과 테마·혜택을 정해, {MIN_TEAMS}곳 이상이서 대표가 한 번에 신청해요.
           </li>
           <li className="wrap-text">
-            <b className="text-foreground">행사가 열리는 날</b> 서울시·자치구 행사 근처 가게는 기다리지 않아도 돼요. <b className="text-foreground">&lsquo;나도 동참&rsquo;</b>을 누르면 바로 켜져요.
+            <b className="text-foreground">너도 나도 동참</b> 주변에 열리는 이벤트에 나의 가게도 참여가 가능해요.
           </li>
           <li className="wrap-text">
-            <b className="text-foreground">붐비면 서울시가 선정</b> 테마로 켜진 골목에 손님이 모이면, 서울시·자치구가 그 골목을 지원 지역으로 골라 빈 점포에 기업 팝업을 공모해요.
-          </li>
-          <li className="wrap-text">
-            <b className="text-foreground">제도 제안</b> {MIN_TEAMS}곳 이상이 함께 연 골목의 가게에는 세금 혜택을 주자고 제안합니다. 지원 지역이 아닌 동네도 받을 수 있게요. (세목·폭은 실증 뒤 협의)
+            <b className="text-foreground">WHY? 세금 혜택</b> 한 해에 일정 횟수 이상 연장 영업을 신청하면 세금 혜택을 줘요.
           </li>
         </ul>
       </Sec>
 
       <Sec n="flow" title="상인이 테마로 켜고, 시민이 모이면, 서울시가 고르고, 기업이 들어옵니다">
-        <ol className="grid gap-0 lg:grid-cols-4 lg:gap-4" aria-label="골목이 켜지는 네 단계">
+        {/* 다섯 단계를 오른쪽으로 (2026-12-18 밤 요청 "오른쪽으로 5단계로") — 네 주체의 단계 뒤에 결과(완전 핫플 → 경제 활성화)를 다섯째 칸으로 둔다.
+            1024px부터 한 줄에 다섯, 그 아래는 세로로 쌓는다. 칸 사이 화살표는 꾸밈 */}
+        <ol className="grid gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.4fr)] lg:gap-4" aria-label="골목이 켜지는 다섯 단계">
           {FLOW.map((f, i) => (
-            <li key={f.who} className="relative flex gap-4 pb-10 last:pb-0 lg:flex-col lg:gap-3 lg:pb-0">
-              {/* 이어지는 선 — 모바일은 세로, PC는 가로 */}
-              {i < FLOW.length - 1 && (
-                <>
-                  <span className="absolute top-16 bottom-0 left-8 w-0.5 -translate-x-1/2 bg-border lg:hidden" aria-hidden />
-                  <span className="absolute top-8 left-16 hidden h-0.5 w-[calc(100%-4rem+1rem)] bg-border lg:block" aria-hidden />
-                  <ArrowRight className="absolute top-[22px] -right-[18px] hidden size-5 text-muted-foreground lg:block" aria-hidden />
-                </>
-              )}
-              <span className={`relative flex size-16 shrink-0 items-center justify-center rounded-full ${f.lit ? "bg-lit text-lit-foreground shadow-[0_0_40px_var(--lit-soft)]" : "border border-border bg-card"}`}>
-                <f.icon className="size-7" aria-hidden />
-                <span className="absolute -top-1 -right-1 flex size-6 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background tabular-nums">{i + 1}</span>
+            <li key={f.who} className="relative flex gap-4 rounded-3xl border border-border bg-card p-5 lg:flex-col lg:gap-5 xl:p-6">
+              <StepArrow />
+              <span className="flex shrink-0 flex-col items-start gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <span className={cn("flex size-12 items-center justify-center rounded-2xl", f.lit ? "bg-lit text-lit-foreground shadow-[0_0_32px_var(--lit-soft)]" : "bg-secondary")}>
+                  <f.icon className="size-6" aria-hidden />
+                </span>
+                <span className="hidden text-sm font-bold text-muted-foreground tabular-nums lg:block" aria-hidden>{String(i + 1).padStart(2, "0")}</span>
               </span>
-              <span className="min-w-0 pt-1 lg:pt-0">
-                <span className="block text-sm font-semibold text-muted-foreground">{f.who}</span>
-                <span className="block wrap-text text-lg font-bold md:text-xl">{f.what}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="block text-sm font-semibold text-muted-foreground">
+                  <span className="sr-only">{i + 1}단계 · </span>
+                  {f.who}
+                </span>
+                <span className="mt-0.5 block wrap-text text-lg leading-snug font-bold md:text-xl">{f.what}</span>
                 <span className="mt-2 block wrap-text text-sm leading-relaxed text-muted-foreground">{f.how}</span>
                 {f.to && (
-                  <a href={f.to(room)} className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold underline underline-offset-4">
-                    {f.link} <ArrowRight className="size-4" aria-hidden />
+                  <a href={f.to(room)} className="mt-auto inline-flex min-h-11 items-center gap-1 pt-3 text-sm font-semibold underline underline-offset-4">
+                    <span className="wrap-text">{f.link}</span> <ArrowRight className="size-4 shrink-0" aria-hidden />
                   </a>
                 )}
               </span>
             </li>
           ))}
+          {/* 다섯째 — 네 주체가 움직인 끝. 색을 뒤집어 도착점으로 보이게(불빛 색은 쓰지 않는다) */}
+          <li className="relative flex gap-4 rounded-3xl bg-foreground p-5 text-background lg:flex-col lg:justify-between lg:gap-5 xl:p-7">
+            <span className="flex shrink-0 flex-col items-start gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-background/15">
+                <TrendingUp className="size-6" aria-hidden />
+              </span>
+              <span className="hidden text-sm font-bold text-background/60 tabular-nums lg:block" aria-hidden>05</span>
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-background/70">
+                <span className="sr-only">5단계 · </span>그러면
+              </span>
+              <span className="mt-1 block text-[30px] leading-[1.15] font-extrabold tracking-[-0.03em] md:text-[34px] lg:text-[26px] xl:text-[32px]">
+                <span className="block">완전 핫플</span>
+                <span className="block wrap-text">
+                  <ArrowRight className="mr-1.5 inline size-[0.8em] align-[-0.08em] text-background/60" aria-hidden />
+                  <span className="sr-only">에서 </span>
+                  경제 활성화
+                </span>
+              </span>
+              <span className="mt-3 block wrap-text text-sm leading-relaxed text-background/75">밤에도 붐비는 골목이 되고, 매출과 세금 · 일자리가 늘어납니다</span>
+            </span>
+          </li>
         </ol>
-        <p className="mt-10 wrap-text text-sm leading-relaxed text-muted-foreground">그림은 일이 일어나는 순서예요. 자리를 고르는 차례는 골목 가게가 무조건 먼저입니다.</p>
       </Sec>
 
       <Sec n="3" title="빈 점포는 동네 주민과 기업들의 팝업으로">
         <div className="max-w-2xl">
           <p className="mb-5 text-sm font-semibold text-muted-foreground">한 골목의 팝업 6자리 (예시)</p>
-          <ul className="grid grid-cols-6 gap-1.5 sm:gap-2.5" aria-label="자리 6개 — 동네 마켓 셀러 1, 기업 2, 골목 가게 3">
-            {(["local", "brand", "brand", "alley", "alley", "alley"] as const).map((t, i) => {
+          <ul className="grid grid-cols-6 gap-1.5 sm:gap-2.5" aria-label="자리 6개 — 골목 가게 3, 동네 마켓 셀러 1, 기업 2">
+            {(["alley", "alley", "alley", "local", "brand", "brand"] as const).map((t, i) => {
               const T = TIERS[t];
               return (
                 <li key={i} className={`flex aspect-[3/4] items-center justify-center rounded-xl sm:rounded-2xl ${T.cell}`}>
@@ -186,7 +230,7 @@ export function Gate({ room }: { room: string | null }) {
             })}
           </ul>
           <ul className="mt-8 grid gap-5 sm:grid-cols-3">
-            {(["local", "brand", "alley"] as const).map((t) => {
+            {(["alley", "local", "brand"] as const).map((t) => {
               const T = TIERS[t];
               return (
                 <li key={t} className="flex items-start gap-2.5">
@@ -202,11 +246,11 @@ export function Gate({ room }: { room: string | null }) {
             })}
           </ul>
         </div>
-        {/* 입찰 예시 — lib/popup.ts sampleNight, 숫자는 계산 결과 그대로 */}
+        {/* 입찰 예시 — lib/popup.ts sampleNight의 한 밤 계산을 1주(× WEEK_NIGHTS)로 보여 준다 */}
         <figure className="mt-12 rounded-3xl border border-border bg-card p-5 md:mt-14 md:p-8">
           <figcaption className="wrap-text">
-            <span className="text-lg font-bold">입찰 예시 · 삼청동 빈 점포, 금요일 밤 하루 기준 {SAMPLE_RULES.slots}자리</span>
-            <span className="block text-sm text-muted-foreground">신청자·입찰가는 예시, 나누는 비율은 가정</span>
+            <span className="text-lg font-bold">입찰 예시</span>
+            <span className="block text-sm text-muted-foreground">1주 기준 · 신청자·입찰가는 예시, 나누는 비율은 가정</span>
           </figcaption>
           <div className="mt-7 grid gap-10 lg:grid-cols-2">
             <div>
@@ -215,7 +259,7 @@ export function Gate({ room }: { room: string | null }) {
               </p>
               <ul className="grid gap-3 text-sm leading-relaxed">
                 <li className="wrap-text">
-                  <b>동네 마켓</b> <span className="text-muted-foreground">가게 없는 종로구 주민 셀러 {nLocalApply}팀 중 추첨 {nLocalWon}팀 · 마포구 {SAMPLE.outside.length}팀은 대상 아님</span>
+                  <b>동네 마켓</b> <span className="text-muted-foreground">해당 지역 주민 n팀 중 추첨 {nLocalWon}팀</span>
                 </li>
                 <li className="wrap-text">
                   <b>기업</b> <span className="text-muted-foreground">{brandsAll.length}곳이 시장가 입찰, 높은 {brandsWon.length}곳 낙찰</span>
@@ -225,11 +269,11 @@ export function Gate({ room }: { room: string | null }) {
                 {brandsAll.map((b) => {
                   const won = brandsWon.includes(b);
                   return (
-                    <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-x-3 gap-y-1">
+                    <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-3 gap-y-1">
                       <span className="wrap-text text-sm">
                         {b.label} <span className={`text-xs font-semibold ${won ? "" : "text-muted-foreground"}`}>{won ? "낙찰" : "밀림"}</span>
                       </span>
-                      <span className="row-span-2 text-right font-bold tabular-nums">{man(b.bid ?? 0)}</span>
+                      <span className="row-span-2 text-right font-bold tabular-nums">{wk(b.bid ?? 0)}</span>
                       <span className="h-2.5 overflow-hidden rounded-full bg-secondary">
                         <span className={`block h-full rounded-full ${won ? "bg-foreground" : "bg-foreground/25"}`} style={{ width: `${((b.bid ?? 0) / topBid) * 100}%` }} />
                       </span>
@@ -239,8 +283,8 @@ export function Gate({ room }: { room: string | null }) {
               </ul>
             </div>
             <div>
-              <p className="mb-3 wrap-text font-semibold">기업 낙찰금 {man(SAMPLE.brandTotal)}원이 가는 곳</p>
-              <span className="flex h-5 overflow-hidden rounded-full bg-secondary" role="img" aria-label={SPLIT.map((x) => `${x.k} ${man(x.v)}원`).join(", ")}>
+              <p className="mb-3 wrap-text font-semibold">기업 낙찰금 {wk(SAMPLE.brandTotal)}원이 가는 곳</p>
+              <span className="flex h-5 overflow-hidden rounded-full bg-secondary" role="img" aria-label={SPLIT.map((x) => `${x.k} ${wk(x.v)}원`).join(", ")}>
                 {SPLIT.map((x) => (
                   <span key={x.k} className={x.cls} style={{ width: `${(x.v / SAMPLE.brandTotal) * 100}%` }} />
                 ))}
@@ -252,27 +296,16 @@ export function Gate({ room }: { room: string | null }) {
                     <span className="min-w-0 flex-1 wrap-text">
                       {x.k} <span className="text-muted-foreground">{x.how}</span>
                     </span>
-                    <span className="font-semibold tabular-nums">{man(x.v)}</span>
+                    <span className="font-semibold tabular-nums">{wk(x.v)}</span>
                   </li>
                 ))}
               </ul>
               <p className="mt-6 wrap-text rounded-2xl bg-secondary px-4 py-3.5 text-sm leading-relaxed">
-                동네 마켓 셀러는 자리료 {man(SAMPLE_RULES.localFee)}원 중 <b>{man(localPays)}원</b>만, 골목 가게는 <b>0원</b>을 냅니다.
+                동네 마켓 셀러는 자리료 {wk(SAMPLE_RULES.localFee)}원 중 <b>{wk(localPays)}원</b>만, 골목 가게는 <b>0원</b>을 냅니다.
               </p>
             </div>
           </div>
         </figure>
-        {/* 맺음 — 입찰 예시를 본 뒤에 읽는 한 줄과 팝업 공고 바로 가기 */}
-        <div className="mt-8 flex items-center gap-4 rounded-3xl border border-border bg-card p-5 md:p-6">
-          <Mascot pose="cheer" className="w-20 shrink-0 sm:w-24" />
-          <div className="min-w-0">
-            <p className="wrap-text text-lg font-bold">팝업이 모이면 골목에 사람이 늘어납니다</p>
-            <p className="mt-2 wrap-text text-sm leading-relaxed text-muted-foreground">늦게까지 함께 연 가게에는 세금 혜택도 제안합니다.</p>
-            <a href={href("/seoul", room, "popup")} className="press mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background">
-              팝업 공고 보기 <ArrowRight className="size-4" aria-hidden />
-            </a>
-          </div>
-        </div>
       </Sec>
 
       {/* 누가 돈을 내나 — 기획(docs/product-plan.md §11)의 세 단계 순서대로. 사장님은 실증 내내 무료 */}
@@ -334,9 +367,6 @@ export function Gate({ room }: { room: string | null }) {
             </Fragment>
           ))}
         </ol>
-        <p className="mt-10 wrap-text text-sm leading-relaxed text-muted-foreground">
-          2027년 봄 우수 후보 8곳에서 2주 동안 실증하고, 20곳을 거쳐 닫히는 골목 {S.closed}곳 전체로 한 상권씩 넓혀 갑니다.
-        </p>
       </Sec>
 
       <Sec n="ops" pose="watch" title="지금은 해커톤용으로, 실증부터는 공공 서비스로 운영합니다">
@@ -345,6 +375,10 @@ export function Gate({ room }: { room: string | null }) {
         <h3 className="mt-10 mb-4 text-xl font-bold md:text-2xl">
           단계별 예산 <span className="text-base font-semibold text-muted-foreground">SW사업 대가산정 가이드 · 팀 추정</span>
         </h3>
+        {/* 근거 한 줄 — 자세한 출처는 맨 아래 '데이터 출처 · 참고 논문' (2026-12-18 밤 요청으로 줄여 위로 올림) */}
+        <p className="-mt-2 mb-4 wrap-text text-xs leading-relaxed text-muted-foreground">
+          근거 · KOSA 2026 SW기술자 평균임금 · SW사업 대가산정 가이드(제경비·기술료 상한) · 별밤서울 · 솔라피 문자 단가 · 달빛야장 보도. 인원·개월·클라우드 요금은 발주 전 견적으로 바꿉니다.
+        </p>
         {/* 인건비 식 — 가이드 투입공수 방식 그대로 */}
         <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-2 rounded-3xl border border-border bg-card px-5 py-4 text-sm">
           <span className="font-semibold">인건비 =</span>
@@ -458,20 +492,6 @@ export function Gate({ room }: { room: string | null }) {
             운영비는 늘어나는 부가세의 약 {Math.round((sum(BUDGET[2]) / eco.vat) * 100)}%이고, 약 {Math.round((popupRevenue() / sum(BUDGET[2])) * 100)}%를 기업 팝업 수수료로 메웁니다(보수적으로 잡아 성립률 {pct(POPUP.litRate)} · 낙찰가 {money(POPUP.bid)}원 · 수수료 {pct(POPUP.fee)}). 확산 단계는 골목당 약 {eok1(sum(BUDGET[1]) / 20)}원입니다. 서울 달빛야장은 6곳에서 2028년 25곳으로 늘리고, 상권마다 최대 {eok(MOONLIGHT)}원을 지원한다고 보도됐습니다.
           </p>
         </figure>
-        <p className="mt-5 wrap-text text-xs leading-relaxed text-muted-foreground">
-          근거 · 한국인공지능·소프트웨어산업협회 「2026년 적용 SW기술자 평균임금 공표」(2025.12.19, 직무별 월평균임금) · 같은 협회 「SW사업 대가산정 가이드」 2025년 개정판 표1-4(제경비 144~154%, 기술료 20~40% — 보수적으로 상한 사용) · 서울시 '별밤서울'(내 손안에 서울 2026.8, 달빛야장 2028년 25곳) · 솔라피 공개 단가(문자 LMS 45원). 달빛야장 상권당 20억 원은 보도(머니투데이 2026.9). 직무·인원·개월, 공공 클라우드 요금, 영향평가 비용은 가정 — 발주 전 견적과 기능점수 산정으로 바꿉니다.
-        </p>
-      </Sec>
-
-      <Sec n="6" title="옮겨 온 소비를 빼고도, 세금과 일자리가 늘어납니다">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-3">
-          <Stat v={`${eok(eco.vat)}원`} k="부가세 · 해마다" />
-          <Stat v={`${Math.round(eco.jobs).toLocaleString("ko-KR")}명`} k="일자리" />
-          <Stat v={`${eok(net)}원`} k="순증 밤 매출 · 해마다" />
-        </div>
-        <p className="mt-5 wrap-text text-xs leading-relaxed text-muted-foreground">
-          한국은행 2020 산업연관표·고용표 · 옮겨 온 소비 {pct(DISPLACEMENT.evidence)}를 먼저 뺌(유사 업종 연구)
-        </p>
       </Sec>
 
       <Sec n="7" title="자주 묻는 질문">
@@ -482,7 +502,7 @@ export function Gate({ room }: { room: string | null }) {
                 <span className="wrap-text">{q}</span>
                 <Plus className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none" aria-hidden />
               </summary>
-              <p className="max-w-3xl pb-5 wrap-text text-muted-foreground">{ans}</p>
+              <p className="max-w-3xl pb-5 wrap-text whitespace-pre-line text-muted-foreground">{ans}</p>
             </details>
           ))}
         </div>
@@ -526,7 +546,7 @@ export function Gate({ room }: { room: string | null }) {
 
       <section aria-label="더 보기" className="mx-auto mt-28 grid max-w-6xl gap-3 px-4 md:mt-36 md:grid-cols-2 md:px-6">
         <More to="#/about" icon={Presentation} t="서비스 소개" d="발표 슬라이드" />
-        <More to={href("/seoul", room)} icon={Landmark} t="닫히는 골목" d={`서울 ${S.dinner}곳 분석`} />
+        <More to={href("/seoul", room)} icon={Landmark} t="상권 분석" d={`유동인구 대비 매출이 적은 상권 ${S.closed}곳`} />
       </section>
 
       <p className="mx-auto mt-8 max-w-6xl px-4 text-xs text-muted-foreground md:px-6">
@@ -538,11 +558,13 @@ export function Gate({ room }: { room: string | null }) {
 
 // 골목이 켜지는 네 단계 — 일이 일어나는 순서(2026-12-18 바꿈): 소상공인이 테마로 먼저 켠다 → 시민이 모인다 → 서울시가 활성화된 상권을 선정한다 → 빈 점포에 기업이 들어온다
 // (자리 배정 순서는 골목 가게가 먼저, lib/popup.ts)
+// 링크 글자는 맨 위 역할 카드의 바로가기 문구(nav.ts `go`)와 같게 둔다
+const goText = (key: string) => ROLES.find((r) => r.key === key)?.go ?? "";
 const FLOW: { icon: typeof Store; who: string; what: string; how: string; lit?: boolean; to?: (room: string | null) => string; link?: string }[] = [
-  { icon: Store, who: "골목 상인", what: "테마로 대표 신청", how: `대표 사장님이 합의한 가게를 테마·혜택으로 묶어 신청 · ${MIN_TEAMS}곳이면 성립 · 행사 근처면 바로 동참`, lit: true, to: (r) => href("/owner", r), link: "약속하기" },
-  { icon: MoonStar, who: "시민", what: "켜진 골목 즐기기", how: "오늘의 테마와 늦게까지 여는 가게를 보고, 막차 전에 마지막 주문", to: (r) => href("/tonight", r), link: "오늘 밤" },
-  { icon: Landmark, who: "서울시·자치구", what: "활성화된 상권 선정 · 팝업 공고", how: "사장님들이 켠 상권을 관제에서 보고 골라, 빈 점포와 기간(1주·1달)을 공고", to: (r) => href("/seoul", r, "popup"), link: "팝업 공고" },
-  { icon: Building2, who: "기업", what: "공고 보고 입찰 · 부스 열기", how: "빈 점포는 기간 단위, 가게 앞 자리는 그 밤 하루 · 시장가", to: (r) => href("/biz", r), link: "기업 화면" },
+  { icon: Store, who: "골목 상인", what: "테마로 대표 신청", how: `대표 사장님이 합의한 가게를 테마·혜택으로 묶어 신청 · ${MIN_TEAMS}곳이면 성립 · 행사 근처면 바로 동참`, lit: true, to: (r) => href("/owner", r), link: goText("owner") },
+  { icon: MoonStar, who: "시민", what: "켜진 골목 즐기기", how: "오늘의 테마와 늦게까지 여는 가게를 보고, 막차 전에 마지막 주문", to: (r) => href("/tonight", r), link: goText("guest") },
+  { icon: Landmark, who: "서울시·자치구", what: "활성화된 상권 선정 · 팝업 공고", how: "사장님들이 켠 상권을 관제에서 보고 골라, 빈 점포와 기간(1주·1달)을 공고", to: (r) => href("/seoul", r, "popup"), link: goText("city") },
+  { icon: Building2, who: "기업", what: "공고 보고 입찰 · 부스 열기", how: "빈 점포는 기간 단위, 가게 앞 자리는 그 밤 하루 · 시장가", to: (r) => href("/biz", r), link: goText("biz") },
 ];
 
 // 서비스 구성도 — 지금(해커톤) · 실증부터(공공 서비스) 두 장. 그림은 scripts/build-arch.mjs가 그린다(npm run arch → public/arch/).
@@ -568,17 +590,17 @@ const eok1 = (v: number) => `${(v / 1e8).toLocaleString("ko-KR", { maximumFracti
 const SAMPLE = sampleNight();
 const nAlley = SAMPLE.seats.filter((x) => x.who.tier === "alley").length;
 const nLocalWon = SAMPLE.seats.filter((x) => x.who.tier === "local").length;
-const nLocalApply = nLocalWon + SAMPLE.waiting.length;
 const localPays = SAMPLE.seats.find((x) => x.who.tier === "local")?.pays ?? 0;
 const brandsAll = SAMPLE_APPLICANTS.filter((a) => a.tier === "brand").sort((a, b) => (b.bid ?? 0) - (a.bid ?? 0));
 const brandsWon = SAMPLE.seats.filter((x) => x.who.tier === "brand").map((x) => x.who);
 const topBid = brandsAll[0]?.bid ?? 1;
 /** 만 원, 소수 한 자리 */
-const man = (v: number) => `${(v / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}만`;
+/** 입찰 예시 금액 — 한 밤 예시를 1주(7밤)로 보여 준다 */
+const wk = (v: number) => `${((v * WEEK_NIGHTS) / 1e4).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}만`;
 const SPLIT = [
   { k: "빈 점포 사용료·운영", how: "임대인 · 전기 · 청소 · 안전", v: SAMPLE.host, cls: "bg-foreground/25" },
   { k: "상인회 기금", how: "골목 공동 홍보", v: SAMPLE.fund, cls: "bg-foreground/45" },
-  { k: "셀러 자리료 보조", how: `${nLocalWon}팀 × ${man(localPays)}`, v: SAMPLE.subsidy, cls: "bg-foreground/70" },
+  { k: "셀러 자리료 보조", how: `${nLocalWon}팀 × ${wk(localPays)}`, v: SAMPLE.subsidy, cls: "bg-foreground/70" },
   { k: "플랫폼 수수료", how: `${Math.round(PLATFORM_FEE * 100)}% · 우리 매출`, v: SAMPLE.platform, cls: "bg-foreground" },
 ];
 
@@ -591,7 +613,7 @@ const REFS: { h: string; note?: string; items: Ref[] }[] = [
     h: "서울 열린데이터광장",
     note: "공공누리 출처 표시. 키 없이 볼 수 있게 서버가 대신 받아 옵니다.",
     items: [
-      { t: `서울시 상권분석서비스 — 추정매출 · 점포 · 길단위인구 · 상권 영역 (${demo.meta.quarter})`, d: "사장님 손익 기준값, 닫히는 골목 분석, 상권별 업종 매출" },
+      { t: `서울시 상권분석서비스 — 추정매출 · 점포 · 길단위인구 · 상권 영역 (${demo.meta.quarter})`, d: "사장님 손익 기준값, 유동인구 대비 매출 분석, 상권별 업종 매출" },
       { t: "서울시 실시간 도시데이터 (OA-21285)", d: "오늘 밤 인구 예보, 핫플 121곳 혼잡 · 5분마다" },
       { t: "서울시 문화행사 정보 (OA-15486)", d: "오늘 저녁 행사, 사장님 행사 지역 동참 · 30분마다" },
       { t: "서울교통공사 지하철 막차 · 역 위치 · 노선별 역 순서", d: "집에 가는 막차, 마지막 주문 추천 시각 (2~9호선 355역)" },
@@ -688,19 +710,21 @@ const REFS: { h: string; note?: string; items: Ref[] }[] = [
   },
 ];
 
+// 답 안의 \n은 줄바꿈으로 보인다(whitespace-pre-line)
 const FAQ: [string, string][] = [
-  ["그래서 얼마를 버나요?", "1단계는 서울시·자치구 실증 사업, 2단계는 자치구 데이터 플랫폼 용역과 기업 팝업 공고 수수료·효과 리포트, 3단계는 POS·결제사 라이선스와 지도 앱 영업 정보 API입니다. 사장님 구독은 부가 수익이에요."],
-  ["첫 고객은 누구인가요?", "자치구입니다. 야간 지원금을 성립한 골목과 행사 지역에서 동참한 가게에만 주면 예산이 실제로 불 켜진 거리로만 가고, 그 집행·성과 관리를 이 화면으로 합니다."],
-  ["대기업이 골목 상권을 뺏지 않나요?", "팝업은 손님을 끌어오는 앵커일 뿐입니다. 서울시가 고른 닫히는 골목의 빈 점포를 1주·1달 단위로 열고, 골목 가게가 무조건 먼저, 가게 없이 마켓처럼 장사해 보려는 같은 구 주민은 추첨·보조, 기업은 남은 자리만 시장가로 받습니다. 판매보다 체험 중심이고, 방문객을 골목 가게로 안내해요."],
-  ["임대료만 오르지 않나요?", "그날 밤 한정 자리라 기존 임대차는 건드리지 않습니다. 낙찰가 상한과 한 사업자 연속 낙찰 제한을 둡니다."],
-  ["같이 열면 손님이 정말 느나요?", `근거 논문은 ${AGGLO.source} "Shopping externalities and retail concentration"입니다. 네덜란드 쇼핑거리(카페·식당 16%)에서 근처 가게가 늘면 가게 수입이 오르는 정도(탄력성)가 ${AGGLO.range}였고, 그 위쪽 ${AGGLO.elasticity}를 씁니다 — 4곳이 함께 열면 남은 손님이 쓰는 비율이 혼자일 때의 2배. 서울 저녁 외식 상권 중앙값보다는 오르지 않게 막았습니다.${EUL ? ` 이미 같이 늦게 여는 을지로3가는 밤에도 저녁 매출의 ${pct(EUL.salesRet)}가 남아요.` : ""} 가정이라 실증에서 가장 먼저 확인합니다.`],
-  ["사장님이 왜 또 앱을 쓰나요?", "새 앱이 아니라 문자 링크로 30초면 됩니다. 오늘 열면 얼마 남는지 먼저 보여 주고, 대표 사장님이 합의한 가게를 테마로 묶어 한 번에 신청해요. 성립하지 않으면 평소대로 닫으니 손해가 없어요. 지원금은 성립한 골목과 행사 지역 동참 가게만 받아요. 나중엔 쓰던 POS·결제 앱 안의 버튼 하나가 됩니다."],
-  ["네이버·배민이 하면 끝 아닌가요?", "경쟁자가 아니라 3단계 고객입니다. 핵심은 지도가 아니라 골목 여러 곳의 조건부 약속 매칭과 '오늘 밤 실제 영업' 데이터이고, 지도 앱의 영업시간 오류를 이 데이터로 메웁니다."],
-  ["약속을 안 지키면요?", "데모에는 신뢰 장치가 없습니다. 실증에서는 성립한 골목과 행사 지역에서 동참한 뒤 실제로 연 가게만 심야 전기료·인건비 지원을 받게 합니다."],
-  ["지원 지역이 아닌 동네는요?", `어느 상권이든 사장님끼리 테마로 묶어 신청할 수 있습니다. 그렇게 켜진 골목이 붐비면 서울시가 지원 지역으로 선정해 빈 점포에 기업 팝업을 공모합니다. 서울 저녁 외식 상권 ${S.dinner}곳은 고르는 순간 열리고, 그 상권의 업종 평균으로 손익을 계산합니다. 지원금은 지원 지역에만 가지만, ${MIN_TEAMS}곳 이상이 함께 연 골목의 가게에는 세금 혜택을 주자고 제안합니다(제안 — 세목·폭은 실증 뒤 서울시·자치구와 협의).`],
+  ["그래서 얼마를 버나요?", "단계마다 돈을 내는 곳이 다릅니다.\n1단계 실증 — 서울시·자치구의 실증 사업비\n2단계 확산 — 자치구 데이터 플랫폼 용역, 기업 팝업 자리 수수료와 효과 리포트, 카드사 제휴\n3단계 플랫폼 — POS·결제 앱 라이선스, 지도 앱 영업 정보 API 이용료\n사장님은 기본 무료이고, 원하는 가게만 리포트를 구독해요."],
+  ["첫 고객은 누구인가요?", "서울시·자치구입니다. 사장님들이 테마로 묶어 올린 신청을 승인하고, 그렇게 켜진 상권을 골라 빈 점포에 기업 팝업을 공모합니다. 지원과 기업 자리가 손님이 모이는 것이 확인된 골목으로만 가고, 그 집행·성과 관리를 이 화면으로 합니다."],
+  ["서울시가 승인해야 문을 여나요?", `네. 대표 사장님을 포함해 ${MIN_TEAMS}곳이 테마로 모이면 서울시에 신청이 올라가고, 서울시 공무원이 승인하면 그때 손님 화면에 켜집니다.\n실제 사업에서는 참여 업체 조건(업종·위생·영업 신고 등)이 생길 수 있어서, 서울시가 확인한 뒤 공개해요. 승인된 가게는 세금 혜택 대상이 되고, 삼청동 밖 상권은 승인되면 그때 3D 지도가 만들어집니다.\n서울시가 연 행사 지역에 동참하는 가게는 기다리지 않고 바로 켜져요.`],
+  ["사장님들이 참여할까요?", `네, 판단할 자료를 충분히 드립니다. 가게가 있는 동만 고르면 이렇게 보여 줘요.\n이 상권이 밤에 열 만한지 — 밤에 남는 사람과 매출로\n몇 시까지 열면 좋을지 — 막차 시각과 시간대별 사람으로\n오늘 열면 얼마 남는지 — 업종 평균 손익으로\n연장영업한 날 수만큼 세금 혜택도 쌓여요(제안 — 세목·폭은 실증 뒤 서울시·자치구와 협의). ${MIN_TEAMS}곳이 모이지 않으면 평소대로 닫으니 손해도 없어요.`],
+  ["같이 열면 손님이 정말 느나요?", `근거 논문은 ${AGGLO.source} "Shopping externalities and retail concentration"입니다. 네덜란드 쇼핑거리(카페·식당 16%)에서 근처 가게가 늘면 가게 수입이 오르는 정도(탄력성)가 ${AGGLO.range}였고, 그 위쪽 ${AGGLO.elasticity}를 씁니다 — 4곳이 함께 열면 남은 손님이 쓰는 비율이 혼자일 때의 2배. 서울 저녁 외식 상권 중앙값보다는 오르지 않게 막았습니다.${EUL ? ` 이미 같이 늦게 여는 을지로3가는 밤에도 저녁 매출의 ${pct(EUL.salesRet)}가 남아요.` : ""} 실증에서 가장 먼저 확인할 값입니다.`],
+  ["대기업이 골목 상권을 뺏지 않나요?", "팝업은 손님을 끌어오는 앵커일 뿐입니다. 서울시가 사장님들이 켠 상권 가운데서 골라 빈 점포를 1주·1달 단위로 공고하고, 골목 가게가 무조건 먼저(무료), 가게 없이 마켓처럼 장사해 보려는 해당 지역 주민은 추첨·자리료 보조, 기업은 남은 자리만 시장가로 받습니다. 판매보다 체험 중심이고, 방문객을 골목 가게로 안내해요."],
+  ["임대료만 오르지 않나요?", "빈 점포는 공고한 기간(1주·1달)만, 가게 앞 자리는 그 밤 하루만 쓰는 자리라 기존 임대차는 건드리지 않습니다. 낙찰가 상한과 한 사업자 연속 낙찰 제한을 둡니다."],
+  ["네이버·배민이 하면 끝 아닌가요?", "경쟁자가 아니라 3단계 고객입니다. 핵심은 지도가 아니라 근처 가게들이 테마로 함께 여는 신청·매칭과 '오늘 밤 실제 영업' 데이터이고, 지도 앱의 영업시간 오류를 이 데이터로 메웁니다.\n나아가 이들과 연계해 막차 시간에 맞춰 포장 주문까지 받게 하면, 늦게 연 가게의 매출이 더 늘어 경제 활성화로 이어집니다."],
+  ["약속을 안 지키면요?", "데모에는 신뢰 장치가 없습니다. 실증에서는 신청 기록과 그 시간대 카드 매출(카드사 제휴)로 실제로 연 가게만 가려 지원과 세금 혜택을 줍니다."],
+  ["지원 지역이 아닌 동네는요?", `어느 상권이든 사장님끼리 테마로 묶어 신청할 수 있고, 서울시 승인을 거쳐 켜집니다. 서울 저녁 외식 상권 ${S.dinner}곳은 고르는 순간 열리고, 그 상권의 업종 평균으로 손익을 계산합니다. 그렇게 켜진 골목이 붐비면 서울시가 지원 지역으로 선정해 빈 점포에 기업 팝업을 공모해요. 지원금은 지원 지역에만 가지만, ${MIN_TEAMS}곳 이상이 함께 연 가게에는 연장영업한 날 수만큼 세금 혜택을 주자고 제안합니다(제안 — 세목·폭은 실증 뒤 서울시·자치구와 협의).`],
   ["빈 점포 데이터는 있나요?", "아직 없습니다. 상권분석서비스의 개·폐업 수로 후보를 좁히고, 실제 빈 점포는 자치구·상인회 조사로 확인합니다. 그래서 공실 숫자는 쓰지 않았어요."],
   ["운영 비용은 얼마나 드나요?", `SW사업 대가산정 가이드 방식대로 직무별 투입공수(M/M)에 KOSA 2026 직무별 월평균임금을 곱하고 제경비·기술료를 더했습니다. 실증 ${totalMM(BUDGET[0])} M/M ${eok1(sum(BUDGET[0]))}, 확산 1년 ${totalMM(BUDGET[1])} M/M ${eok1(sum(BUDGET[1]))}, 153곳 플랫폼은 해마다 ${totalMM(BUDGET[2])} M/M ${eok1(sum(BUDGET[2]))}입니다. 비용은 가이드 범위의 상한으로 보수적으로 잡았습니다. 늘어나는 부가세의 약 ${Math.round((sum(BUDGET[2]) / eco.vat) * 100)}%이고, 약 ${Math.round((popupRevenue() / sum(BUDGET[2])) * 100)}%를 기업 팝업 수수료로 메웁니다.`],
-  ["개인정보는요?", "로그인이 없습니다. 위치·집·상호는 이 기기 안에만 두고, 서버에는 가게 ID와 마감 시각만 보냅니다."],
+  ["개인정보는요?", "데모에서는 로그인이 없습니다. 위치는 누른 뒤에만 묻고 서버로 보내지 않으며, 집·상호는 이 기기 안에만 둡니다. 서버에는 가게 ID와 마감 시각, 고른 테마·혜택·기간만 보냅니다.\n실증부터는 가입 없이 사장님만 문자 인증을 한 번 하고(휴대폰 번호만 보관), 개인정보 영향평가를 거친 뒤 운영합니다."],
 ];
 
 // 앵커 팝업 자리 — 색만으로 나누지 않게 아이콘을 함께 (불빛 색은 쓰지 않는다)
@@ -725,9 +749,9 @@ const STAGES: { step: string; when: string; where: string; pay: Payer[] }[] = [
   {
     step: "확산",
     when: "2027 하반기",
-    where: "닫히는 골목 20곳",
+    where: "유동인구 대비 매출이 적은 상권 20곳",
     pay: [
-      { icon: Landmark, who: "자치구", what: "닫히는 골목 분석 · 야간 지원금 성과 관리", how: "데이터 플랫폼 용역" },
+      { icon: Landmark, who: "자치구", what: "유동인구 대비 매출 분석 · 야간 지원금 성과 관리", how: "데이터 플랫폼 용역" },
       { icon: Building2, who: "기업 브랜드", what: "빈 점포 · 가게 앞 팝업 자리 입찰", how: "자리 수수료 · 효과 리포트" },
       { icon: CreditCard, who: "카드사", what: "켜진 골목 야간 캐시백 · 매출 변화 분석", how: "제휴" },
     ],
@@ -735,7 +759,7 @@ const STAGES: { step: string; when: string; where: string; pay: Payer[] }[] = [
   {
     step: "플랫폼",
     when: "2028~",
-    where: `서울 전체 · 닫히는 골목 ${S.closed}곳 모두`,
+    where: `서울 전체 · 유동인구 대비 매출이 적은 상권 ${S.closed}곳 모두`,
     pay: [
       { icon: Smartphone, who: "POS·결제 앱", what: "사장님 앱 속 '같이 연장' 버튼", how: "라이선스 · 연동 수수료" },
       { icon: MapPin, who: "지도 앱", what: "오늘 밤 실제 영업 정보", how: "API 이용료" },
@@ -753,13 +777,14 @@ const GROW = [
   { n: "상권 전체", step: "상권 하나", d: "상권 전체를 밤에도 여는 상권으로 만드는 것이 목표입니다", on: Array.from({ length: GROW_DOTS }, (_, i) => i) },
 ];
 
-/** pose를 주면 제목 오른쪽에 반디를 머리 장식으로 둔다 — 한 화면에 하나만 보이게 이웃한 장에는 주지 않는다 (design-system.md §2.2) */
-function Sec({ n, title, pose, children }: { n: string; title: ReactNode; pose?: Pose; children: ReactNode }) {
+/** lead는 장 제목 바로 위에 가운데로 크게 두는 한마디(예: HOW?). wide는 두 줄로 끊어 쓴 긴 제목이 세 줄로 넘어가지 않게 제목 칸을 넓힌다. pose를 주면 제목 오른쪽에 반디를 머리 장식으로 둔다 — 한 화면에 하나만 보이게 이웃한 장에는 주지 않는다 (design-system.md §2.2) */
+function Sec({ n, title, pose, wide, lead, children }: { n: string; title: ReactNode; pose?: Pose; wide?: boolean; lead?: string; children: ReactNode }) {
   const id = `sec-${n}`;
   return (
     <section aria-labelledby={id} className="mx-auto mt-40 max-w-6xl px-4 md:mt-56 md:px-6">
+      {lead && <p className="mb-24 text-center text-[64px] leading-none font-extrabold tracking-[-0.04em] sm:text-[96px] md:mb-36 lg:text-[128px]">{lead}</p>}
       <div className="mb-9 flex items-end justify-between gap-4 md:mb-12">
-        <h2 id={id} className="max-w-3xl min-w-0 wrap-text text-[26px] leading-snug font-bold tracking-tight md:text-[36px] md:leading-tight">
+        <h2 id={id} className={cn("min-w-0 wrap-text text-[26px] leading-snug font-bold tracking-tight md:text-[36px] md:leading-tight", wide ? "max-w-4xl" : "max-w-3xl")}>
           {title}
         </h2>
         {pose && <Mascot pose={pose} className="w-16 shrink-0 sm:w-20 md:w-24" />}
@@ -814,10 +839,20 @@ function Node({ icon: Icon, t, d, lit = false }: { icon: typeof Store; t: string
         <Icon className="size-7 md:size-9" aria-hidden />
       </span>
       <span className="min-w-0">
-        <span className="block text-lg font-bold md:text-xl">{t}</span>
+        <span className="block wrap-text text-lg font-bold md:text-xl">{t}</span>
         <span className="block wrap-text text-sm text-muted-foreground">{d}</span>
       </span>
     </li>
+  );
+}
+
+/** 흐름 칸 사이 화살표 — 넓은 화면은 오른쪽, 좁은 화면은 아래. 칸 경계에 걸쳐 둔다 */
+function StepArrow() {
+  return (
+    <span className="absolute -bottom-[22px] left-11 z-10 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground lg:top-[42px] lg:-right-[22px] lg:bottom-auto lg:left-auto lg:translate-x-0" aria-hidden>
+      <ChevronDown className="size-4 lg:hidden" />
+      <ChevronRight className="hidden size-4 lg:block" />
+    </span>
   );
 }
 

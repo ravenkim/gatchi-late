@@ -7,6 +7,7 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  CircleGeometry,
   CanvasTexture,
   Color,
   CylinderGeometry,
@@ -18,9 +19,11 @@ import {
   Group,
   HalfFloatType,
   HemisphereLight,
+  InstancedMesh,
   LineBasicMaterial,
   Line,
   LineLoop,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -53,13 +56,15 @@ import buildings from "../data/buildings.json";
 import terrain from "../data/terrain.json";
 import landmarks from "../data/landmarks.json";
 import { demo } from "../store";
+import { isAddedShop } from "../lib/addedShops";
 
 export type RGBA = [number, number, number, number];
 export type Theme = { lit: RGBA; background: RGBA; foreground: RGBA; muted: RGBA; border: RGBA; dot: RGBA; street: RGBA; light: boolean };
 /** 시각 h에서 한 가게의 상태: lit 열려 있음 · closed 성립했지만 h 전에 닫음 · waiting 약속했지만 조건 미충족 · none 약속 없음 */
 export type Status = "lit" | "closed" | "waiting" | "none";
 export type ShopView = { status: Status; until?: number };
-export type Layers = { buildings: boolean; shops: boolean; pillars: boolean; streets: boolean; fireflies: boolean };
+/** shops: 사장님이 신청한 가게(약속한 골목 가게·불빛 기둥) · public: 공공 데이터 가게(음식점 인허가 전체)와 사장님이 넣어 더한 가게 — 기본 꺼짐 (2026-12-19) */
+export type Layers = { buildings: boolean; shops: boolean; pillars: boolean; streets: boolean; fireflies: boolean; public: boolean };
 export type Preset = "alley" | "lit" | "top";
 
 export type TwinScene = {
@@ -73,6 +78,10 @@ export type TwinScene = {
   setInset(px: number): void;
   /** 골목 밖 지하철역·행사·야경명소 — 받침대 안이면 제자리, 밖이면 그 방향 가장자리에 표지판으로 */
   setPOIs(pois: POI[]): void;
+  /** 공공 데이터 가게(회색 점) · 사장님이 넣어 더한 가게(밝은 점) — '공공 데이터' 층 */
+  setPublic(pub: { lat: number; lon: number }[], added: { lat: number; lon: number }[]): void;
+  /** 같은 이벤트(사장님이 테마로 묶어 신청한 묶음)의 가게들을 바닥 구역으로 — 묶음마다 다른 색의 원 + 테두리 + 테마 이름표 */
+  setZones(zones: Zone[]): void;
   /** 끄면 드래그·확대를 받지 않아 페이지 스크롤이 지나간다 (손님 화면 모바일) */
   setInteractive(on: boolean): void;
   destroy(): void;
@@ -80,8 +89,9 @@ export type TwinScene = {
 
 export type POI = {
   id: string;
-  /** shop·popup — 오늘 밤 여는 가게와 팝업 (지금은 성수역 근처 예시, lib/tonightDemo.ts) */
-  kind: "subway" | "event" | "night" | "shop" | "popup";
+  /** shop·popup — 오늘 밤 여는 가게와 팝업 (삼청동 약속에서) */
+  /** me — 내 위치(사용자가 켰을 때만, 저장·전송 없음) */
+  kind: "subway" | "event" | "night" | "shop" | "popup" | "me";
   lat: number;
   lon: number;
   /** 굵은 첫 줄 — 예: "안국역" */
@@ -90,6 +100,8 @@ export type POI = {
   lines: string[];
   /** 앞에 붙는 작은 딱지 — 예: "3호선", "공연" */
   tag?: string;
+  /** 딱지 옆 둘째 딱지 — 팝업 자리를 받은 쪽 "기업" · "주민 마켓". 테두리만 그려 첫 딱지와 구별 */
+  badge?: string;
   /** 딱지·기둥 색 (#rrggbb). 없으면 종류별 기본색 */
   color?: string;
   /** 골목 가운데에서 거리(m) — 표지판에 "남쪽 1.0km"로 */
@@ -97,7 +109,10 @@ export type POI = {
   /** 크게 — 행사로 들어왔을 때 그 행사장 (글자·기둥 머리를 키운다) */
   big?: boolean;
 };
-const POI_COLOR: Record<POI["kind"], string> = { subway: "#3aa0ff", event: "#ff5fa2", night: "#8fd3ff", shop: "#b57a12", popup: "#8a63f0" };
+/** 이벤트 구역 — 한 묶음(테마)의 가게 좌표들. 원은 가게들의 가운데에서 가장 먼 가게 + 여유까지 (2026-12-18 밤 요청 "같은 이벤트 구역끼리 묶어서 시각화") */
+export type Zone = { id: string; title: string; sub?: string; color: string; pts: { lat: number; lon: number }[] };
+// shop·popup은 받침대 안에서는 표지판 대신 불빛 기둥 + 반딧불로 그린다(setPOIs). 이 색은 가장자리 표지판에만 쓴다
+const POI_COLOR: Record<POI["kind"], string> = { subway: "#3aa0ff", event: "#ff5fa2", night: "#8fd3ff", shop: "#d99a1c", popup: "#d99a1c", me: "#2f80ff" };
 
 type Opts = {
   credits: HTMLElement;
@@ -125,6 +140,8 @@ export type AreaData = {
   shops?: Shop[];
   /** 받침대 밖이어도 가장자리에 "○○ 쪽"을 세울 만큼 알려진 곳 */
   edgeOk?: string[];
+  /** 둥근 받침대 반지름(m) — 가운데(bbox 가운데)에서 이만큼만 그린다. 없으면 네모 (사장님 신청으로 만든 지도, lib/regionMap.ts) */
+  round?: number;
 };
 export const SAMCHEONG_3D: AreaData = {
   key: "samcheong",
@@ -157,6 +174,8 @@ const M_LAT = 111_320;
 const toX = (lon: number) => (lon - LON0) * M_LON;
 const toN = (lat: number) => (lat - LAT0) * M_LAT; // 북쪽(m). 장면 z = -N
 let HALF_W = 0, HALF_D = 0;
+/** 둥근 받침대 반지름(m). 0이면 네모 */
+let ROUND = 0;
 const PAD = 14;
 const PLINTH_T = 30;
 
@@ -197,13 +216,15 @@ let STREETS: Street[] = [];
 /** 지역을 바꾼다 — 좌표 원점·받침대 크기·지형·건물·도로·가게 */
 function loadArea(a: AreaData) {
   AREA = a;
-  SHOPS = a.shops ?? [];
+  // 복사해 둔다 — 사장님이 가게를 더하면(lib/addedShops.ts) 골목 가게 목록이 늘어나는데, 이 장면의 가게 점은 만들 때 것만 있다
+  SHOPS = [...(a.shops ?? [])];
   BBOX = a.bbox;
   LON0 = (BBOX.west + BBOX.east) / 2;
   LAT0 = (BBOX.south + BBOX.north) / 2;
   M_LON = 111_320 * Math.cos((LAT0 * Math.PI) / 180);
   HALF_W = ((BBOX.east - BBOX.west) / 2) * M_LON;
   HALF_D = ((BBOX.north - BBOX.south) / 2) * M_LAT;
+  ROUND = a.round && a.round > 0 ? Math.min(a.round, HALF_W, HALF_D) : 0;
   TG = a.terrain;
   H0 = TG.h.reduce((m, v) => Math.min(m, v), Infinity);
   STREETS = a.streets;
@@ -215,6 +236,7 @@ function loadArea(a: AreaData) {
     cy /= ring.length;
     // 받침대 밖은 버린다
     if (Math.abs(toX(cx)) > HALF_W || Math.abs(toN(cy)) > HALF_D) continue;
+    if (ROUND && Math.hypot(toX(cx), toN(cy)) > ROUND) continue;
     BLDS.push({ h, ring, kind, cx, cy, start: 0, count: 0, body: 0, top: 0 });
   }
   shopBuilding = new Map();
@@ -335,7 +357,40 @@ function clip(a: Vector2, b: Vector2): [Vector2, Vector2] | null {
     else t1 = Math.min(t1, r);
     if (t0 > t1) return null;
   }
+  if (ROUND) {
+    // 둥근 받침대 — 원 안쪽만 남긴다 (|a + t·d| = ROUND)
+    const A = dx * dx + dy * dy, B = 2 * (a.x * dx + a.y * dy), C = a.x * a.x + a.y * a.y - ROUND * ROUND;
+    if (A < 1e-9) return C <= 0 ? [a, b] : null;
+    const disc = B * B - 4 * A * C;
+    if (disc <= 0) return null;
+    const r = Math.sqrt(disc);
+    t0 = Math.max(t0, (-B - r) / (2 * A));
+    t1 = Math.min(t1, (-B + r) / (2 * A));
+    if (t0 >= t1) return null;
+  }
   return [new Vector2(a.x + t0 * dx, a.y + t0 * dy), new Vector2(a.x + t1 * dx, a.y + t1 * dy)];
+}
+/** 둥근 받침대 윗면 — 가운데에서 6m마다 고리, 고리마다 seg 칸 (y = 0, 장면 좌표 x·z) */
+function discGeometry(r: number, seg: number) {
+  const rings = Math.max(1, Math.ceil(r / 6));
+  const pos: number[] = [0, 0, 0];
+  for (let k = 1; k <= rings; k++)
+    for (let i = 0; i < seg; i++) {
+      const t = (i / seg) * Math.PI * 2, rr = (r * k) / rings;
+      pos.push(Math.cos(t) * rr, 0, Math.sin(t) * rr);
+    }
+  const at = (k: number, i: number) => (k === 0 ? 0 : 1 + (k - 1) * seg + (i % seg));
+  const idx: number[] = [];
+  for (let k = 1; k <= rings; k++)
+    for (let i = 0; i < seg; i++) {
+      // 위(+y)를 보도록
+      if (k > 1) idx.push(at(k - 1, i), at(k - 1, i + 1), at(k, i));
+      idx.push(at(k - 1, i + 1), at(k, i + 1), at(k, i));
+    }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
 }
 function ribbon(segs0: [Vector2, Vector2][], w: number, y: number) {
   const pos: number[] = [];
@@ -432,7 +487,9 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   el.appendChild(renderer.domElement);
 
   const labelsR = new CSS2DRenderer();
-  Object.assign(labelsR.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
+  // isolation: CSS2DRenderer가 이름표마다 깊이 순 z-index를 다는데, 이 층이 쌓임 맥락이 아니면 그 숫자가 밖으로 새어
+  // 관제 왼쪽 위 카드(z-10)보다 위에 그려졌다 — 이름표가 시간 막대를 덮던 문제(2026-12-19)
+  Object.assign(labelsR.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none", isolation: "isolate" });
   el.appendChild(labelsR.domElement);
   // 나침반 — 카메라 방향을 따라 돌고, 누르면 북쪽이 위로
   const compassBtn = document.createElement("button");
@@ -475,8 +532,10 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const W = HALF_W * 2 + PAD * 2, D = HALF_D * 2 + PAD * 2;
   const BOTTOM = -PLINTH_T;
   const plinthMat = new MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
-  const topGeo = new PlaneGeometry(W, D, Math.ceil(W / 6), Math.ceil(D / 6));
-  topGeo.rotateX(-Math.PI / 2);
+  // 둥근 받침대는 둘레를 이만큼 칸으로 (윗면·옆면·바닥이 같은 칸)
+  const RIM_R = ROUND + PAD, RIM_SEG = Math.max(96, Math.ceil((Math.PI * 2 * RIM_R) / 6));
+  const topGeo = ROUND ? discGeometry(RIM_R, RIM_SEG) : new PlaneGeometry(W, D, Math.ceil(W / 6), Math.ceil(D / 6));
+  if (!ROUND) topGeo.rotateX(-Math.PI / 2);
   {
     const a = topGeo.getAttribute("position") as BufferAttribute;
     for (let i = 0; i < a.count; i++) a.setY(i, ground(a.getX(i), -a.getZ(i)));
@@ -488,7 +547,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   // 둘레를 따라 위(땅) → 아래(받침 바닥)로 내려오는 옆면
   const rimPts: number[] = [];
   const perim: [number, number][] = [];
-  {
+  if (ROUND) for (let i = 0; i < RIM_SEG; i++) perim.push([Math.cos((i / RIM_SEG) * Math.PI * 2) * RIM_R, Math.sin((i / RIM_SEG) * Math.PI * 2) * RIM_R]);
+  else {
     const sx = Math.ceil(W / 6), sz = Math.ceil(D / 6);
     for (let i = 0; i < sx; i++) perim.push([-W / 2 + (W * i) / sx, -D / 2]);
     for (let i = 0; i < sz; i++) perim.push([W / 2, -D / 2 + (D * i) / sz]);
@@ -510,7 +570,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   sideGeo.computeVertexNormals();
   const layerMat = new MeshStandardMaterial({ roughness: 1, vertexColors: true, side: DoubleSide });
   scene.add(new Mesh(sideGeo, layerMat));
-  const bottom = new Mesh(new PlaneGeometry(W, D), layerMat);
+  const bottom = new Mesh(ROUND ? new CircleGeometry(RIM_R, RIM_SEG) : new PlaneGeometry(W, D), layerMat);
   bottom.rotation.x = Math.PI / 2;
   bottom.position.y = BOTTOM;
   scene.add(bottom);
@@ -560,7 +620,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   for (const [name, pts] of byName) {
     const [lon, lat] = pts[Math.floor(pts.length / 2)];
     const x = toX(lon), n = toN(lat);
-    if (Math.abs(x) > HALF_W || Math.abs(n) > HALF_D) continue;
+    if (Math.abs(x) > HALF_W || Math.abs(n) > HALF_D || (ROUND && Math.hypot(x, n) > ROUND)) continue;
     const div = document.createElement("div");
     div.textContent = name;
     Object.assign(div.style, { font: "600 12px 'Pretendard Variable', Pretendard, system-ui, sans-serif", whiteSpace: "nowrap", letterSpacing: "0.02em" });
@@ -574,10 +634,10 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   const EDGE_OK = new Set(AREA.edgeOk ?? []); // 밖에 있어도 "○○ 쪽"을 세울 만큼 알려진 곳
   for (const l of AREA.landmarks.items) {
     let x = toX(l.lon), n = toN(l.lat);
-    const inside = Math.abs(x) <= LM_X && Math.abs(n) <= LM_N;
+    const inside = ROUND ? Math.hypot(x, n) <= ROUND + PAD - 4 : Math.abs(x) <= LM_X && Math.abs(n) <= LM_N;
     if (!inside && !EDGE_OK.has(l.name)) continue;
     if (!inside) {
-      const k = Math.min(LM_X / Math.abs(x || 1e-9), LM_N / Math.abs(n || 1e-9));
+      const k = ROUND ? (ROUND + PAD - 4) / Math.hypot(x, n) : Math.min(LM_X / Math.abs(x || 1e-9), LM_N / Math.abs(n || 1e-9));
       x *= k;
       n *= k;
     }
@@ -678,6 +738,58 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     pillarGroup.add(pillar, halo, top);
     shopObjs.set(s.id, { pos, dot, ring, sel, stem, pillar, halo, top });
   }
+  // ── 공공 데이터 가게 — 삼청로 밖 지역의 음식점 인허가 전체(성수 등) · 사장님이 넣어 더한 가게. '공공 데이터' 층, 기본 꺼짐 (2026-12-19) ──
+  // 수백 곳이라 InstancedMesh 하나씩. 점은 그 자리 건물 지붕 위 4m (가게 점보다 작고 줄기 없음)
+  const pubGroup = new Group();
+  pubGroup.visible = false;
+  scene.add(pubGroup);
+  const pubGeo = new SphereGeometry(1.7, 10, 8);
+  const pubMat = new MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.8 });
+  const addMat = new MeshBasicMaterial({ toneMapped: false });
+  let pubKey = "";
+  function roofY(lat: number, lon: number) {
+    const x = toX(lon), n = toN(lat);
+    let best = -1, bd = 12;
+    for (let i = 0; i < BLDS.length; i++) {
+      const b = BLDS[i];
+      const d = Math.hypot((b.cx - lon) * M_LON, (b.cy - lat) * M_LAT);
+      if (d > 60) continue;
+      if (inside(lon, lat, b.ring)) {
+        best = i;
+        break;
+      }
+      if (d < bd) (bd = d), (best = i);
+    }
+    return Math.max(best >= 0 ? BLDS[best].top : 0, ground(x, n) + 3) + 4;
+  }
+  function setPublic(pub: { lat: number; lon: number }[], added: { lat: number; lon: number }[]) {
+    const key = `${pub.length}|${added.map((p) => `${p.lat},${p.lon}`).join(";")}`;
+    if (key === pubKey) return;
+    pubKey = key;
+    for (const c of [...pubGroup.children]) {
+      pubGroup.remove(c);
+      (c as InstancedMesh).dispose();
+    }
+    const m4 = new Matrix4();
+    const put = (pts: { lat: number; lon: number }[], mat: MeshBasicMaterial, size: number) => {
+      const inPlinth = pts.filter((p) => {
+        const x = toX(p.lon), n = toN(p.lat);
+        return Math.abs(x) <= HALF_W && Math.abs(n) <= HALF_D && (!ROUND || Math.hypot(x, n) <= ROUND);
+      });
+      if (!inPlinth.length) return;
+      const im = new InstancedMesh(pubGeo, mat, inPlinth.length);
+      inPlinth.forEach((p, i) => {
+        m4.makeScale(size, size, size).setPosition(toX(p.lon), roofY(p.lat, p.lon), -toN(p.lat));
+        im.setMatrixAt(i, m4);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      pubGroup.add(im);
+    };
+    put(pub, pubMat, 1);
+    put(added, addMat, 1.6);
+  }
+
   // 새로 불 켜진 가게: 바닥에서 퍼지는 고리
   const pulseGeo = new RingGeometry(0.82, 1, 48);
   pulseGeo.rotateX(-Math.PI / 2);
@@ -691,6 +803,15 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     ffPos[i * 3 + 1] = ground(ffPos[i * 3], -ffPos[i * 3 + 2]) + 3 + hash(i * 5.7) * 30;
     ffPos[i * 3 + 2] = (hash(i * 9.3) * 2 - 1) * HALF_D;
     ffSeed[i] = hash(i * 1.37);
+    if (ROUND) {
+      // 둥근 받침대 — 원 안으로 모으고 그 자리 땅 위에 띄운다
+      let x = ffPos[i * 3], z = ffPos[i * 3 + 2];
+      const d = Math.hypot(x, z);
+      if (d > ROUND) (x *= ROUND / d), (z *= ROUND / d);
+      ffPos[i * 3] = x;
+      ffPos[i * 3 + 1] = ground(x, -z) + 3 + hash(i * 5.7) * 30;
+      ffPos[i * 3 + 2] = z;
+    }
   }
   const ffGeo = new BufferGeometry();
   ffGeo.setAttribute("position", new Float32BufferAttribute(ffPos, 3));
@@ -772,7 +893,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   let theme: Theme | null = null;
   let hour = 22;
   let views = new Map<string, ShopView>();
-  let layers: Layers = { buildings: true, shops: true, pillars: true, streets: true, fireflies: true };
+  let layers: Layers = { buildings: true, shops: true, pillars: true, streets: true, fireflies: true, public: false };
   let selected: string | null = null;
   let destroyed = false;
   let litColor = new Color(0xf2b33d);
@@ -879,13 +1000,17 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     if (!theme) return;
     const t = theme;
     const dotC = rgb(t.dot), mutedC = rgb(t.muted), fg = rgb(t.light ? t.foreground : WHITE);
+    pubMat.color.copy(dotC);
+    addMat.color.copy(fg);
     for (const s of SHOPS) {
       const o = shopObjs.get(s.id)!;
       const v = views.get(s.id) ?? { status: "none" as Status };
       const isSel = s.id === selected;
       const dm = o.dot.material as MeshBasicMaterial, rm = o.ring.material as MeshBasicMaterial, sm = o.sel.material as MeshBasicMaterial;
-      o.dot.visible = layers.shops || isSel;
-      o.ring.visible = (layers.shops || isSel) && v.status === "waiting";
+      // 약속한 가게는 '사장님 신청' 층, 약속 없는 골목 가게(공공 데이터·사장님이 더한 가게)는 '공공 데이터' 층 (2026-12-19)
+      const owned = v.status !== "none";
+      o.dot.visible = (owned ? layers.shops : layers.public) || isSel;
+      o.ring.visible = o.dot.visible && v.status === "waiting";
       o.sel.visible = isSel;
       o.stem.visible = o.dot.visible;
       const stm = o.stem.material as LineBasicMaterial;
@@ -902,7 +1027,8 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         rm.color.copy(mutedC);
         rm.opacity = 0.9;
       } else {
-        dm.color.copy(dotC);
+        // 사장님이 넣어 더한 가게는 밝게 — 공공 데이터(회색 점)와 구분
+        dm.color.copy(isAddedShop(s.id) ? fg : dotC);
         o.dot.scale.setScalar(isSel ? 1.3 : 0.9);
       }
       // 새로 켜짐 → 퍼지는 고리
@@ -941,6 +1067,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     roads.visible = layers.streets;
     for (const l of labelEls) l.style.display = layers.streets ? "" : "none";
     fireflies.visible = layers.fireflies;
+    pubGroup.visible = layers.public;
   }
 
   // ── 주변: 지하철역·행사·야경명소 ──
@@ -970,11 +1097,88 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
     const bg = t ? t.background : ([14, 13, 12, 255] as RGBA);
     const fg = t ? t.foreground : ([250, 250, 249, 255] as RGBA);
     const bd = t ? t.border : ([46, 43, 40, 255] as RGBA);
+    // 지하철역 이름표는 가게 이름표와 다른 배경 — 글자색·배경색을 뒤집어 밝은 카드로 (2026-12-18 밤 요청)
+    const train = el.dataset.kind === "subway";
+    // 내 위치 이름표는 파란 바탕
+    if (el.dataset.kind === "me") {
+      Object.assign(el.style, { background: "rgba(47,128,255,0.95)", color: "#fff", border: "1px solid #2f80ff" });
+      return;
+    }
     Object.assign(el.style, {
-      background: `rgba(${bg.slice(0, 3).join(",")},0.86)`,
-      color: `rgb(${fg.slice(0, 3).join(",")})`,
-      border: `1px solid rgb(${bd.slice(0, 3).join(",")})`,
+      background: train ? `rgba(${fg.slice(0, 3).join(",")},0.94)` : `rgba(${bg.slice(0, 3).join(",")},0.86)`,
+      color: `rgb(${(train ? bg : fg).slice(0, 3).join(",")})`,
+      border: `1px solid rgb(${(train ? fg : bd).slice(0, 3).join(",")})`,
     });
+  }
+  // 오늘 밤 여는 가게·팝업 — 관제의 켜진 가게처럼 불빛 기둥 · 번짐 · 꼭대기 점 + 둘레를 도는 반딧불 (2026-12-18 밤 요청)
+  // 불빛 색은 테마를 따르므로 테마가 바뀌면 다시 칠한다
+  const poiLights: { pillar: ShaderMaterial; halo: ShaderMaterial; top: MeshBasicMaterial }[] = [];
+  const SHARED_GEO = new Set<BufferGeometry>([pillarGeo, haloGeo, dotGeo]);
+  function tintPoiLights() {
+    const light = !!theme?.light;
+    for (const l of poiLights) {
+      for (const m of [l.pillar, l.halo]) {
+        m.uniforms.uColor.value.copy(litColor);
+        m.uniforms.uBoost.value = light ? 0 : 1;
+        m.blending = light ? NormalBlending : AdditiveBlending;
+        m.needsUpdate = true;
+      }
+      l.pillar.uniforms.uAlpha.value = light ? 0.85 : 0.8;
+      l.halo.uniforms.uAlpha.value = light ? 0.16 : 0.09;
+      l.top.color.copy(litColor).multiplyScalar(light ? 1 : 1.35);
+    }
+  }
+  // ── 이벤트 구역 ──
+  // 바닥에 반투명 원 + 굵은 테두리 띠 + 테마 이름표. 건물에 가려도 구역이 보이게 깊이 검사를 끄고 건물·가게 기둥보다 먼저 그린다.
+  const zoneGroup = new Group();
+  scene.add(zoneGroup);
+  function setZones(zones: Zone[]) {
+    for (const c of [...zoneGroup.children]) {
+      zoneGroup.remove(c);
+      c.traverse((o) => {
+        if (o instanceof CSS2DObject) o.element.remove();
+        const m = o as Mesh;
+        m.geometry?.dispose();
+        (m.material as MeshBasicMaterial | undefined)?.dispose?.();
+      });
+    }
+    for (const z of zones) {
+      const ps = z.pts.map((p) => ({ x: toX(p.lon), n: toN(p.lat) }));
+      if (!ps.length) continue;
+      const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cn = ps.reduce((a, p) => a + p.n, 0) / ps.length;
+      const r = Math.max(40, ...ps.map((p) => Math.hypot(p.x - cx, p.n - cn) + 24));
+      const y = Math.max(...ps.map((p) => ground(p.x, p.n)), ground(cx, cn)) + 0.8;
+      const col = new Color(z.color);
+      const g = new Group();
+      const fill = new Mesh(new CircleGeometry(r, 64), new MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, side: DoubleSide, depthTest: false, depthWrite: false, toneMapped: false }));
+      const band = new Mesh(new RingGeometry(r - 2.6, r, 96), new MeshBasicMaterial({ color: col.clone().multiplyScalar(1.15), transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false, depthWrite: false, toneMapped: false }));
+      for (const m of [fill, band]) {
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(cx, y, -cn);
+        m.renderOrder = 12;
+      }
+      g.add(fill, band);
+      // 이름표 — 원의 북쪽 끝, 바닥 가까이. 색 띠로 어느 구역인지 잇는다
+      const card = document.createElement("div");
+      Object.assign(card.style, {
+        font: "600 11px/1.3 'Pretendard Variable', Pretendard, system-ui, sans-serif",
+        padding: "3px 8px",
+        borderRadius: "999px",
+        background: z.color,
+        color: "#fff",
+        maxWidth: mobile ? "150px" : "200px",
+        wordBreak: "keep-all",
+        textAlign: "center",
+        boxShadow: "0 3px 10px rgba(0,0,0,0.3)",
+        pointerEvents: "none",
+        textShadow: "0 1px 2px rgba(0,0,0,0.35)",
+      });
+      card.textContent = z.sub ? `${z.title} · ${z.sub}` : z.title;
+      const label = new CSS2DObject(card);
+      label.position.set(cx, y + 6, -(cn + r));
+      g.add(label);
+      zoneGroup.add(g);
+    }
   }
   function setPOIs(pois: POI[]) {
     for (const c of [...poiGroup.children]) {
@@ -983,12 +1187,16 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         // CSS2DObject는 자기 자신이 빠질 때만 DOM을 치운다 — 부모 묶음째 빼면 직접 지워야 한다
         if (o instanceof CSS2DObject) o.element.remove();
         const m = o as Mesh;
-        m.geometry?.dispose();
-        (m.material as MeshBasicMaterial | undefined)?.dispose?.();
+        // 같이 쓰는 도형(기둥·점)과 반딧불 재질은 지우지 않는다
+        if (m.geometry && !SHARED_GEO.has(m.geometry)) m.geometry.dispose();
+        if (m.material !== ffMat) (m.material as MeshBasicMaterial | undefined)?.dispose?.();
       });
     }
     poiCards.length = 0;
+    poiLights.length = 0;
     const EDGE_X = W / 2 - 5, EDGE_N = D / 2 - 5;
+    const hs = BLDS.map((b) => b.h).sort((a, b) => a - b);
+    const roof = Math.max(60, (hs[Math.floor(hs.length * 0.98)] ?? 0) + 20);
     type Spot = { x: number; n: number; edge: boolean; items: POI[] };
     const spots: Spot[] = [];
     for (const p of pois) {
@@ -1000,7 +1208,14 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         n *= k;
       }
       // 가장자리 표지판은 넓게 합친다 (남쪽 역·행사가 한 변에 몰린다)
-      const near = spots.find((sp) => sp.edge === edge && Math.hypot(sp.x - x, sp.n - n) < (edge ? 110 : 22));
+      // 지하철역은 다른 것과 한 표지판에 합치지 않는다(가게 불빛 기둥 위로 따로 띄운다)
+      // 내 위치도 혼자 둔다
+      if (p.kind === "me") {
+        spots.push({ x, n, edge, items: [p] });
+        continue;
+      }
+      const train = p.kind === "subway";
+      const near = spots.find((sp) => sp.edge === edge && sp.items[0].kind !== "me" && (sp.items[0].kind === "subway") === train && Math.hypot(sp.x - x, sp.n - n) < (edge ? 110 : 22));
       if (near) near.items.push(p);
       else spots.push({ x, n, edge, items: [p] });
     }
@@ -1008,17 +1223,76 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       const first = sp.items[0];
       const col = new Color(first.color ?? POI_COLOR[first.kind]);
       const y0 = ground(sp.x, sp.n);
-      const H = sp.edge ? 34 : 44;
+      // 지하철역(막차)은 가게 불빛 기둥(44m)보다 훨씬 높이 띄우고 바닥까지 가는 일반 선 하나로 잇는다(2026-12-18 밤 요청 —
+      // 92m에서는 가게 이름표와 겹쳐 잘 안 보여 다시 올림)
+      const train = first.kind === "subway";
+      // 내 위치는 파란 점 — 역처럼 일반 선으로 바닥과 잇고 건물에 가려지지 않게 한다
+      const me = first.kind === "me";
+      // 이름표는 전부 건물 위로 — 이 지역 건물의 98% 높이 + 20m(최소 60m). 막차는 그보다 90m 더 위 (2026-12-18 밤 "전체 라벨을 빌딩보다 높게")
+      // 행사 이름표도 막차와 같은 높이로 띄우고 같은 일반 선으로 잇는다 (2026-12-18 밤 "행사 라벨도 지하철만큼 높여줘")
+      const high = train || first.kind === "event";
+      const H = high ? roof + (sp.edge ? 70 : 90) : sp.edge ? roof - 8 : roof;
       const g = new Group();
-      const pole = new Mesh(new CylinderGeometry(0.7, 0.7, H, 6), new MeshBasicMaterial({ color: col.clone().multiplyScalar(0.8), toneMapped: false }));
-      pole.position.set(sp.x, y0 + H / 2, -sp.n);
+      const pole: Mesh | Line = high || me
+        ? new Line(
+            new BufferGeometry().setFromPoints([new Vector3(sp.x, y0, -sp.n), new Vector3(sp.x, y0 + H, -sp.n)]),
+            // 건물에 가려지지 않게 깊이 검사를 끄고 건물 뒤에 그린다(2026-12-18 밤 "빌딩 때문에 선이 잘 안 보여")
+            new LineBasicMaterial({ color: col.clone().multiplyScalar(1.6), transparent: true, opacity: 1, depthTest: false, depthWrite: false, toneMapped: false }),
+          )
+        : new Mesh(new CylinderGeometry(0.7, 0.7, H, 6), new MeshBasicMaterial({ color: col.clone().multiplyScalar(0.8), toneMapped: false }));
+      if (!high && !me) pole.position.set(sp.x, y0 + H / 2, -sp.n);
+      else pole.renderOrder = 20;
       const big = sp.items.some((p) => p.big);
-      const head = new Mesh(new SphereGeometry((sp.edge ? 3.4 : 3) * (big ? 2 : 1), 16, 12), new MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false }));
-      head.position.set(sp.x, y0 + H, -sp.n);
-      const base = new Mesh(new RingGeometry(4, 6.5, 28), new MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: DoubleSide, depthWrite: false, toneMapped: false }));
-      base.rotation.x = -Math.PI / 2;
-      base.position.set(sp.x, y0 + 0.4, -sp.n);
-      g.add(pole, head, base);
+      // 오늘 밤 여는 가게·팝업(받침대 안)은 표지판이 아니라 불빛으로
+      const open = !sp.edge && (first.kind === "shop" || first.kind === "popup");
+      if (open) {
+        pole.geometry.dispose();
+        (pole.material as MeshBasicMaterial).dispose();
+        const pm = pillarShader(1), hm = pillarShader(0.22);
+        // 빛나는 선 — 건물 뒤에 있어도 보이게 깊이 검사를 끈다(2026-12-18 밤)
+        pm.depthTest = hm.depthTest = false;
+        const pillar = new Mesh(pillarGeo, pm);
+        pillar.position.set(sp.x, y0, -sp.n);
+        pillar.scale.set(1, H, 1);
+        const halo = new Mesh(haloGeo, hm);
+        halo.position.copy(pillar.position);
+        halo.scale.set(1, H * 0.85, 1);
+        const tm = new MeshBasicMaterial({ toneMapped: false, depthTest: false });
+        const top = new Mesh(dotGeo, tm);
+        top.position.set(sp.x, y0 + H, -sp.n);
+        top.scale.setScalar(0.9);
+        pillar.renderOrder = halo.renderOrder = top.renderOrder = 15;
+        poiLights.push({ pillar: pm, halo: hm, top: tm });
+        // 반딧불 — 가게 둘레에 몇 마리 (장면 전체 반딧불과 같은 재질이라 색·깜빡임이 같다)
+        const N = mobile ? 8 : 14;
+        const fp = new Float32Array(N * 3), fs = new Float32Array(N);
+        for (let i = 0; i < N; i++) {
+          const a = hash(i * 7.3 + sp.x) * Math.PI * 2, r = 5 + hash(i * 3.9 + sp.n) * 16;
+          fp[i * 3] = sp.x + Math.cos(a) * r;
+          fp[i * 3 + 1] = y0 + 4 + hash(i * 5.1 + sp.x) * (H - 6);
+          fp[i * 3 + 2] = -sp.n + Math.sin(a) * r;
+          fs[i] = hash(i * 1.37 + sp.x * 0.01);
+        }
+        const fg = new BufferGeometry();
+        fg.setAttribute("position", new Float32BufferAttribute(fp, 3));
+        fg.setAttribute("seed", new Float32BufferAttribute(fs, 1));
+        const ff = new Points(fg, ffMat);
+        ff.frustumCulled = false;
+        g.add(pillar, halo, top, ff);
+      } else {
+        const head = new Mesh(new SphereGeometry((sp.edge ? 3.4 : 3) * (big ? 2 : 1), 16, 12), new MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false }));
+        head.position.set(sp.x, y0 + H, -sp.n);
+        const base = new Mesh(new RingGeometry(4, 6.5, 28), new MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: DoubleSide, depthWrite: false, toneMapped: false }));
+        base.rotation.x = -Math.PI / 2;
+        base.position.set(sp.x, y0 + 0.4, -sp.n);
+        if (high || me) {
+          for (const m of [head, base]) {
+            (m.material as MeshBasicMaterial).depthTest = false;
+            m.renderOrder = 20;
+          }
+        }
+        g.add(pole, head, base);
+      }
 
       const card = document.createElement("div");
       Object.assign(card.style, {
@@ -1031,6 +1305,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
         boxShadow: "0 4px 14px rgba(0,0,0,0.25)",
         pointerEvents: "none",
       });
+      card.dataset.kind = first.kind;
       styleCard(card);
       for (const [i, p] of sp.items.slice(0, 4).entries()) {
         const row = document.createElement("div");
@@ -1042,6 +1317,12 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
           tag.textContent = p.tag;
           Object.assign(tag.style, { background: p.color ?? POI_COLOR[p.kind], color: "#fff", borderRadius: "6px", padding: "0 5px", fontSize: "10px", flexShrink: "0" });
           head.append(tag);
+        }
+        if (p.badge) {
+          const badge = document.createElement("span");
+          badge.textContent = p.badge;
+          Object.assign(badge.style, { border: "1px solid currentColor", borderRadius: "6px", padding: "0 4px", fontSize: "10px", flexShrink: "0" });
+          head.append(badge);
         }
         const name = document.createElement("span");
         // 글자는 자르지 않고 두 줄까지 감싼다(한국어는 어절 단위)
@@ -1075,6 +1356,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       g.add(o);
       poiGroup.add(g);
     }
+    tintPoiLights();
   }
 
   // ── 카메라 ──
@@ -1265,6 +1547,10 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       (o.pillar.material as ShaderMaterial).uniforms.uTime.value = time;
       (o.halo.material as ShaderMaterial).uniforms.uTime.value = time * 0.7;
     }
+    for (const l of poiLights) {
+      l.pillar.uniforms.uTime.value = time;
+      l.halo.uniforms.uTime.value = time * 0.7;
+    }
     for (let i = pulses.length - 1; i >= 0; i--) {
       const p = pulses[i];
       const x = (now - p.t0) / 1600;
@@ -1304,12 +1590,14 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
   raf = requestAnimationFrame(frame);
 
   return {
+    setZones,
     setTheme(t) {
       theme = t;
       litColor = rgb(t.lit);
       applyMood();
       applyShops();
       poiCards.forEach(styleCard);
+      tintPoiLights();
     },
     setShops(v, h) {
       const hourChanged = h !== hour;
@@ -1335,6 +1623,7 @@ export function createTwin(el: HTMLElement, opts: Opts): TwinScene {
       resize();
     },
     setPOIs,
+    setPublic,
     setInteractive(on) {
       controls.enabled = on;
       renderer.domElement.style.touchAction = on ? "none" : "auto";

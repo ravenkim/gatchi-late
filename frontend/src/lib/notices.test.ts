@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, BASE, bidError, board, demoNotices, fromYmd, nextMonday, nightClose, offerTonight, placeBid, postTerm, removeNotice, standing, termClose, tonightOffer, withdrawTonight, ymd, type Bid, type Notice } from "./notices";
+import { addDays, bidError, board, closeDayError, demoNotices, earliestCloseDay, fromYmd, nextMonday, placeBid, postTerm, removeNotice, standing, termClose, ymd, type Bid, type Notice } from "./notices";
 
 const FRI = new Date(2026, 11, 18, 17, 0); // 2026-12-18 금요일 오후 5시
 const b = (id: string, amount: number, at = 0, mine?: true): Bid => ({ id, brand: id, amount, at, ...(mine ? { mine } : {}) });
@@ -11,10 +11,12 @@ describe("팝업 공고 날짜", () => {
     expect(new Date(termClose("2026-12-21"))).toEqual(new Date(2026, 11, 19, 18));
     expect(addDays("2026-12-21", 29)).toBe("2027-01-19");
   });
-  it("오늘 밤 공고 마감은 오후 7시, 늦게 내면 1시간 뒤", () => {
-    expect(new Date(nightClose("2026-12-18", FRI.getTime()))).toEqual(new Date(2026, 11, 18, 19));
-    const late = new Date(2026, 11, 18, 21, 30).getTime();
-    expect(nightClose("2026-12-18", late)).toBe(late + 3600_000);
+  it("모집 마감일 — 오늘 오후 6시 전이면 오늘부터, 첫 밤 전날까지", () => {
+    expect(earliestCloseDay(FRI)).toBe("2026-12-18");
+    expect(earliestCloseDay(new Date(2026, 11, 18, 18, 30))).toBe("2026-12-19");
+    expect(closeDayError("2026-12-20", "2026-12-21", FRI)).toBeNull();
+    expect(closeDayError("2026-12-21", "2026-12-21", FRI)).toMatch("전날");
+    expect(closeDayError("2026-12-17", "2026-12-21", FRI)).toMatch("오후 6시");
   });
 });
 
@@ -24,25 +26,20 @@ describe("서울시 기간 공고", () => {
     expect(n.spots).toHaveLength(1);
     expect(n.brandSlots).toBe(1);
     expect([n.nights, n.to, n.minBid]).toEqual([30, "2027-01-19", 6_000_000]);
+    expect(n.closes).toBe(termClose("2026-12-21")); // 마감일을 안 고르면 첫 밤 이틀 전 18시
     expect(board(FRI).notices.some((x) => x.id === n.id)).toBe(true);
     removeNotice(n.id);
     expect(board(FRI).notices.some((x) => x.id === n.id)).toBe(false);
   });
+  it("서울시가 고른 모집 마감일 18시에 마감, 첫 밤 이후 마감은 올리지 않는다", () => {
+    const base = { area: "samcheong", areaName: "삼청동", gu: "종로구", spots: [{ addr: "삼청로 1" }], brandSlots: 1, term: "week" as const, from: "2026-12-28", perNight: 200_000 };
+    const n = postTerm({ ...base, closeDay: "2026-12-24" }, FRI.getTime());
+    expect(new Date(n.closes)).toEqual(new Date(2026, 11, 24, 18));
+    removeNotice(n.id);
+    expect(() => postTerm({ ...base, closeDay: "2026-12-28" }, FRI.getTime())).toThrow("전날");
+  });
   it("빈 점포가 없으면 올리지 않는다", () => {
     expect(() => postTerm({ area: "samcheong", areaName: "삼청동", gu: "종로구", spots: [{ addr: "" }], brandSlots: 1, term: "week", from: "2026-12-21", perNight: 1 })).toThrow();
-  });
-});
-
-describe("사장님 오늘 밤 가게 앞 자리", () => {
-  it("가게·날짜마다 하나, 내리면 사라지고 지난 밤 공고는 안 보인다", () => {
-    const shop = { id: "x1", addr: "삼청로 9" };
-    offerTonight(shop, FRI);
-    offerTonight(shop, FRI);
-    expect(board(FRI).notices.filter((n) => n.shop === "x1")).toHaveLength(1);
-    expect(tonightOffer("x1", FRI)?.minBid).toBe(BASE.front);
-    expect(board(new Date(2026, 11, 19)).notices.some((n) => n.shop === "x1")).toBe(false);
-    withdrawTonight("x1", FRI);
-    expect(tonightOffer("x1", FRI)).toBeUndefined();
   });
 });
 
@@ -73,11 +70,10 @@ describe("기업 입찰", () => {
 });
 
 describe("예시 공고", () => {
-  it("삼청동 1달 · 성수역 인근 1주 · 닫히는 골목 1주, 가게가 켜져 있으면 오늘 밤 가게 앞 하나", () => {
-    const d = demoNotices(FRI, { id: "s", addr: "삼청로 1" });
-    expect(d.notices.map((n) => [n.kind, n.nights])).toEqual([["term", 30], ["term", 7], ["term", 7], ["night", 1]]);
+  it("삼청동 1달 · 닫히는 골목 1주 — 기간 공고만, 모두 모집 중", () => {
+    const d = demoNotices(FRI);
+    expect(d.notices.map((n) => [n.kind, n.nights])).toEqual([["term", 30], ["term", 7]]);
     expect(d.notices.every((n) => n.demo && n.closes > FRI.getTime())).toBe(true);
-    expect(demoNotices(FRI).notices.some((n) => n.kind === "night")).toBe(false);
   });
 });
 

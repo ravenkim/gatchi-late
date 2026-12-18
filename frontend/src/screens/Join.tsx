@@ -5,15 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Empty, Page } from "@/app/bits";
 import { Mascot } from "@/app/Mascot";
-import { resolve } from "../lib/match";
 import { hourLabel } from "../lib/model";
 import { shopById } from "../store";
 import { claim, href, useSync } from "../sync";
 import { AlleyMap } from "../ui/AlleyMap";
 import { useWidth } from "../ui/useWidth";
+import { useApprovals } from "../lib/approvals";
+import { litOf } from "../lib/lit";
 
 export function Join() {
   const sync = useSync();
+  const approvals = useApprovals();
   const [mapRef, mapW] = useWidth<HTMLDivElement>(480);
   useEffect(() => {
     if (sync.room && sync.status === "ok" && !sync.you) void claim();
@@ -28,7 +30,8 @@ export function Join() {
     );
   }
   const me = sync.you ? shopById.get(sync.you) : undefined;
-  const now = resolve(sync.pledges);
+  // 켜짐 = 성립 + 서울시 승인 (lib/lit.ts)
+  const now = litOf(sync.pledges, approvals);
   const seeded = sync.pledges.map((p) => p.shop);
 
   if (!me) {

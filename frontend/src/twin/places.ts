@@ -33,7 +33,7 @@ function build(): Place[] {
     const lon = ss.reduce((n, s) => n + s.lon * Math.max(1, s.stores), 0) / w;
     const top = [...ss].sort((a, b) => b.stores - a.stores || a.cd.localeCompare(b.cd))[0];
     const closed = ss.filter((s) => s.closed).length;
-    return { code: `D${top.cd}`, name: ss[0].dong, cat: ss[0].gu, sub: `${k.split(" ")[0]} · 상권 ${ss.length}곳${closed ? ` · 닫히는 골목 ${closed}곳` : ""}`, kind: "dong", center: { lat: r6(lat), lon: r6(lon) } };
+    return { code: `D${top.cd}`, name: ss[0].dong, cat: ss[0].gu, sub: `${k.split(" ")[0]} · 상권 ${ss.length}곳${closed ? ` · 유동인구 대비 매출이 적은 상권 ${closed}곳` : ""}`, kind: "dong", center: { lat: r6(lat), lon: r6(lon) } };
   });
   const gus = new Map<string, { n: number; lat: number; lon: number }>();
   for (const d of dongs) {
@@ -44,7 +44,7 @@ function build(): Place[] {
   const hot: Place[] = hotspots
     .filter((h) => typeof h.lat === "number" && typeof h.lon === "number")
     .map((h) => ({ code: h.code, name: h.name, cat: h.cat, sub: `핫플 · ${h.cat} · 실시간 혼잡`, kind: "hot", center: { lat: h.lat!, lon: h.lon! } }));
-  const sp: Place[] = spots.map((s) => ({ code: `S${s.cd}`, name: s.name, cat: s.gu, sub: `${s.gu} ${s.dong} · ${s.type}${s.closed ? " · 닫히는 골목" : ""}`, kind: "spot", center: { lat: s.lat, lon: s.lon } }));
+  const sp: Place[] = spots.map((s) => ({ code: `S${s.cd}`, name: s.name, cat: s.gu, sub: `${s.gu} ${s.dong} · ${s.type}${s.closed ? " · 유동인구 대비 매출이 적은 상권" : ""}`, kind: "spot", center: { lat: s.lat, lon: s.lon } }));
   return [...guList, ...dongs, ...hot, ...sp];
 }
 

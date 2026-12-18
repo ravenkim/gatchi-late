@@ -1,7 +1,10 @@
 // 서울시 승인 — 사장님들이 테마로 묶어 올린 연장영업 신청을 서울시·자치구가 확인하고 승인한다 (2026-12-18 저녁).
-// 켜지는 것(대표 포함 4곳)은 승인과 상관없이 사장님들끼리 정한다. 승인은 '세금 혜택 대상' 확인이다(제도 제안이 확정됐다고 본 화면).
-// 다른 서울시 쪽 예시 상태(공고·추가 골목)처럼 이 기기 localStorage에만 둔다 — 방 모드에서도 기기끼리 맞추지 않는다.
-import { useSyncExternalStore } from "react";
+// 2026-12-18 밤부터: 성립(대표 포함 4곳)한 신청은 서울시가 승인해야 켜진다(lib/lit.ts). 승인한 가게는 세금 혜택 대상이기도 하다.
+//   왜: 실제 사업에서는 참여 업체 조건(업종·위생·영업 신고 등)이 생길 수 있어 서울시가 확인한 뒤 공개한다.
+// 로컬 모드는 이 기기 localStorage에 둔다. 방 모드의 삼청동 신청은 서버가 기기끼리 맞춘다(sync.ts approveRoom) — 발표장 폰에도 같이 켜진다.
+import { useMemo, useSyncExternalStore } from "react";
+import { demo } from "../store";
+import { approveRoom, useSync } from "../sync";
 import type { Group } from "./match";
 
 const KEY = "gatchi-late-approvals";
@@ -21,8 +24,10 @@ const read = (): Record<string, Decision> => {
 let all: Record<string, Decision> = typeof localStorage === "undefined" ? {} : read();
 const subs = new Set<() => void>();
 
-/** 승인·반려한다. null이면 처리 전(대기)으로 되돌린다 */
-export function decide(key: string, state: Decision["state"] | null, at = Date.now()) {
+const ROOM_PREFIX = `${demo.alley.cd}|`;
+/** 승인·반려한다. null이면 처리 전(대기)으로 되돌린다. 방 모드의 삼청동 신청은 서버에 남긴다 */
+export function decide(key: string, state: Decision["state"] | null, at = Date.now(), room: string | null = null) {
+  if (room && key.startsWith(ROOM_PREFIX)) return void approveRoom(key.slice(ROOM_PREFIX.length), state);
   const next = { ...all };
   if (state) next[key] = { state, at };
   else delete next[key];
@@ -35,8 +40,9 @@ export function decide(key: string, state: Decision["state"] | null, at = Date.n
   subs.forEach((f) => f());
 }
 export const approvalsNow = () => all;
+/** 이 기기의 승인 + (방 모드면) 서버의 삼청동 승인. 방 모드에서 삼청동 신청은 서버 값만 쓴다 */
 export function useApprovals(): Record<string, Decision> {
-  return useSyncExternalStore(
+  const local = useSyncExternalStore(
     (f) => {
       subs.add(f);
       return () => subs.delete(f);
@@ -44,4 +50,11 @@ export function useApprovals(): Record<string, Decision> {
     () => all,
     () => all,
   );
+  const sync = useSync();
+  return useMemo(() => {
+    if (!sync.room) return local;
+    const out = Object.fromEntries(Object.entries(local).filter(([k]) => !k.startsWith(ROOM_PREFIX)));
+    for (const [k, st] of Object.entries(sync.approvals)) out[ROOM_PREFIX + k] = { state: st, at: 0 };
+    return out;
+  }, [local, sync.room, sync.approvals]);
 }

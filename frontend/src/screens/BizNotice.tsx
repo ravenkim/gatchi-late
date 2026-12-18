@@ -1,21 +1,24 @@
 // 기업 — 공고 상세 (#/biz?notice=<공고 id>). 공고 카드의 [상세 보기]로 들어온다. 정의: docs/screens.md §6.2
-// 위치 약도 + 부스(빈 점포 · 가게 앞 자리) 상세 + 공고 조건, 옆에 입찰 카드.
-// 약도: 삼청동(demo.alley.streets)과 3D 지도가 있는 지역(src/data/areas/*.json · 관제에서 추가한 곳)은 실제 도로(OSM) 위에, 그 밖은 방향·거리만 맞춘 그림. 가장 가까운 역은 실제 좌표(서울교통공사).
+// 위치 약도 + 부스(빈 점포) 상세 + 공고 조건, 옆에 입찰 카드.
+// 약도: 바탕은 Esri 회색 지도 타일을 흑백으로(src/lib/baseTiles.ts, 2026-12-19). 삼청동(demo.alley.streets)과 3D 지도가 있는 지역(src/data/areas/*.json · 관제에서 추가한 곳)은 큰길 이름을 얹고, 실제 도로(OSM)는 타일을 못 받을 때의 밑그림. 그 밖은 거리 동그라미를 얹는다. 가장 가까운 역은 실제 좌표(서울교통공사).
 // 빈 점포의 정확한 위치와 시설 정보(전면 폭 · 전기 · 수도 …)는 예시다 — 실제 공고에는 자치구·상인회가 조사한 값이 들어간다.
-import { ArrowLeft, Box, CalendarRange, ExternalLink, MapPinned, MoonStar, TrainFront } from "lucide-react";
+import { ArrowLeft, Box, CalendarRange, ExternalLink, MapPinned, TrainFront } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Dot, naverUrl, Page } from "@/app/bits";
+import { naverUrl, Page } from "@/app/bits";
 import landmarks from "../data/landmarks.json";
 import { areaOf, spotByCd } from "../lib/area";
 import { alleyCenter, distLabel, meters, walkMin, type LatLon } from "../lib/nearby";
 import { closeText, periodText, wonText, type Notice, type Spot } from "../lib/notices";
 import { stations } from "../lib/transit";
+import { tileView, useBaseTiles } from "../lib/baseTiles";
 import { demo } from "../store";
 import { href } from "../sync";
 import { areas3d, loadArea3D } from "../twin/areas";
 import { useCustomAreas } from "../twin/customAreas";
 
 const W = 640, H = 400;
+/** 바탕 지도 위 글자 — 테두리를 둘러 길·건물 위에서도 읽히게 */
+const HALO = { paintOrder: "stroke", stroke: "var(--muted)", strokeWidth: 4, strokeLinejoin: "round" } as const;
 const M_LAT = 111_320;
 const mLon = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180);
 
@@ -67,12 +70,10 @@ function nearestStation(c: LatLon) {
   return best;
 }
 
-/** 자리마다 약도 위 좌표 — 오늘 밤 공고는 그 가게의 실제 위치, 삼청동 빈 점포는 삼청로를 따라(예시), 다른 골목은 가운데 둘레(예시) */
+/** 자리마다 약도 위 좌표 — 삼청동 빈 점포는 삼청로를 따라(예시), 다른 골목은 가운데 둘레(예시) */
 function pinsOf(n: Notice, c: LatLon): LatLon[] {
   const A = demo.alley;
   if (n.area === "samcheong") {
-    const shop = n.shop ? A.shops.find((s) => s.id === n.shop) : null;
-    if (shop) return [{ lat: shop.lat, lon: shop.lon }];
     const road = A.streets
       .filter((s) => s.name === "삼청로")
       .flatMap((s) => s.pts)
@@ -92,15 +93,7 @@ function pinsOf(n: Notice, c: LatLon): LatLon[] {
 }
 
 /** 부스 시설 정보 — 예시. 주소·층·면적만 공고에서 온다 */
-function boothOf(n: Notice, s: Spot, i: number): [string, string][] {
-  if (n.kind === "night")
-    return [
-      ["자리", "가게 앞 2×2m"],
-      ["전기", "가게에서 1kW 공급"],
-      ["운영 시간", "오늘 18시 ~ 가게 마감"],
-      ["설치", "오후 5시부터 · 테이블 1 · 배너 1"],
-      ["지킬 것", "보행로 1.5m 비우기 · 음악은 22시까지"],
-    ];
+function boothOf(_n: Notice, s: Spot, i: number): [string, string][] {
   return [
     ["층 · 면적", [s.floor ?? "1층", s.size ?? "30㎡"].join(" · ")],
     ["전면 폭", `${[4.5, 3.8, 5.2][i % 3]}m · 통유리`],
@@ -130,6 +123,9 @@ function Sketch({ n, center }: { n: Notice; center: LatLon }) {
   const x = (lon: number) => W / 2 + (lon - cx) * mx * k;
   const y = (lat: number) => H / 2 - (lat - cy) * M_LAT * k;
   const path = (pts: number[][]) => pts.map((q, i) => `${i ? "L" : "M"}${x(q[0]).toFixed(1)},${y(q[1]).toFixed(1)}`).join("");
+  // 바탕 지도 — 같은 축척(k)과 가운데로 Esri 회색 타일을 깐다(2026-12-19 요청 '약도에 흑백 지도')
+  const tv = tileView({ lat: cy, lon: cx }, k);
+  const tiles = useBaseTiles(tv.Z, tv.cmx, tv.cmy, W, H);
   const inView = (px: number, py: number, pad = 24) => px > pad && px < W - pad && py > pad && py < H - pad;
 
   // 역 — 화면 밖이면 그 방향 가장자리에 붙인다
@@ -145,7 +141,6 @@ function Sketch({ n, center }: { n: Notice; center: LatLon }) {
     ? geo.marks.filter((l) => inView(x(l.lon), y(l.lat), 70) && pins.every((p) => Math.hypot(x(l.lon) - x(p.lon), y(l.lat) - y(p.lat)) > 46)).slice(0, 3)
     : [];
   const bar = [200, 100, 50].find((m) => m * k < 150) ?? 50;
-  const lit = n.kind === "night";
   // 넓게 볼수록 길을 가늘게 (삼청동 배율에서는 5 · 9 그대로)
   const wMinor = Math.max(2.5, Math.min(5, k * 5)), wMajor = Math.max(5, Math.min(9, k * 9));
   // 큰길 이름 — 이름마다 화면 안 가운데쯤 한 번, 자리·역·다른 이름과 겹치지 않는 것만 3개까지
@@ -166,12 +161,21 @@ function Sketch({ n, center }: { n: Notice; center: LatLon }) {
     <figure className="overflow-hidden rounded-3xl border border-border bg-card">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`${n.areaName} 위치 약도 — 자리 ${pins.length}곳${st ? `, 가장 가까운 역 ${st.name}역 걸어서 ${walkMin(st.m)}분` : ""}`}>
         <rect width={W} height={H} fill="var(--muted)" />
-        {geo ? (
-          <>
+        {/* 실제 도로(OSM) — 바탕 지도를 못 받을 때(오프라인) 보이는 밑그림 */}
+        {geo && (
+          <g aria-hidden>
             {geo.streets.filter((s) => !s.major).map((s, i) => <path key={i} d={path(s.pts)} fill="none" stroke="var(--street-minor)" strokeWidth={wMinor} strokeLinecap="round" strokeLinejoin="round" />)}
             {geo.streets.filter((s) => s.major).map((s, i) => <path key={i} d={path(s.pts)} fill="none" stroke="var(--street)" strokeWidth={wMajor} strokeLinecap="round" strokeLinejoin="round" />)}
+          </g>
+        )}
+        {/* 바탕 지도 — Esri 어두운 회색 타일(키 없음)을 흑백으로. 못 받으면 위 밑그림 그대로 */}
+        <g aria-hidden style={{ filter: "grayscale(1)" }}>
+          {tiles.map((t) => <image key={t.key} href={t.url} x={t.x} y={t.y} width={t.size + 0.5} height={t.size + 0.5} preserveAspectRatio="none" />)}
+        </g>
+        {geo ? (
+          <>
             {names.map((o) => (
-              <text key={o.name} x={o.px} y={o.py} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--muted-foreground)" style={{ paintOrder: "stroke", stroke: "var(--muted)", strokeWidth: 4, strokeLinejoin: "round" }}>{o.name}</text>
+              <text key={o.name} x={o.px} y={o.py} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--muted-foreground)" style={HALO}>{o.name}</text>
             ))}
           </>
         ) : (
@@ -179,15 +183,15 @@ function Sketch({ n, center }: { n: Notice; center: LatLon }) {
             {[100, 200, 400].filter((m) => m * k < H / 2 - 8).map((m) => (
               <g key={m}>
                 <circle cx={x(center.lon)} cy={y(center.lat)} r={m * k} fill="none" stroke="var(--street-minor)" strokeWidth={1.5} strokeDasharray="4 6" />
-                <text x={x(center.lon)} y={y(center.lat) - m * k - 5} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">{m}m</text>
+                <text x={x(center.lon)} y={y(center.lat) - m * k - 5} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)" style={HALO}>{m}m</text>
               </g>
             ))}
             <circle cx={x(center.lon)} cy={y(center.lat)} r={4} fill="var(--muted-foreground)" />
-            <text x={x(center.lon)} y={y(center.lat) + 20} textAnchor="middle" fontSize={13} fill="var(--muted-foreground)">상권 가운데</text>
+            <text x={x(center.lon)} y={y(center.lat) + 20} textAnchor="middle" fontSize={13} fill="var(--muted-foreground)" style={HALO}>상권 가운데</text>
           </>
         )}
         {marks.map((l) => (
-          <text key={l.name} x={x(l.lon)} y={y(l.lat)} textAnchor="middle" fontSize={15} fill="var(--muted-foreground)">{l.name}</text>
+          <text key={l.name} x={x(l.lon)} y={y(l.lat)} textAnchor="middle" fontSize={15} fill="var(--muted-foreground)" style={HALO}>{l.name}</text>
         ))}
         {/* 역 — 자리 가운데에서 점선으로 */}
         {st && (
@@ -199,61 +203,56 @@ function Sketch({ n, center }: { n: Notice; center: LatLon }) {
         )}
         {pins.map((p, i) => (
           <g key={i}>
-            <circle cx={x(p.lon)} cy={y(p.lat)} r={17} fill={lit ? "var(--lit)" : "var(--foreground)"} stroke="var(--background)" strokeWidth={3} />
-            <text x={x(p.lon)} y={y(p.lat) + 6} textAnchor="middle" fontSize={16} fontWeight={800} fill={lit ? "var(--lit-foreground)" : "var(--background)"}>{i + 1}</text>
+            <circle cx={x(p.lon)} cy={y(p.lat)} r={17} fill="var(--foreground)" stroke="var(--background)" strokeWidth={3} />
+            <text x={x(p.lon)} y={y(p.lat) + 6} textAnchor="middle" fontSize={16} fontWeight={800} fill="var(--background)">{i + 1}</text>
           </g>
         ))}
         {/* 북쪽 · 축척 */}
         <g transform={`translate(${W - 34},34)`}>
           <path d="M0,-16 L7,6 L0,1 L-7,6 Z" fill="var(--foreground)" />
-          <text y={22} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--foreground)">N</text>
+          <text y={22} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--foreground)" style={HALO}>N</text>
         </g>
         <g transform={`translate(20,${H - 22})`}>
           <path d={`M0,-6 V0 H${(bar * k).toFixed(1)} V-6`} fill="none" stroke="var(--foreground)" strokeWidth={2} />
-          <text x={bar * k + 8} y={2} fontSize={12} fill="var(--foreground)">{bar}m</text>
+          <text x={bar * k + 8} y={2} fontSize={12} fill="var(--foreground)" style={HALO}>{bar}m</text>
         </g>
       </svg>
       <figcaption className="grid gap-1 border-t border-border px-4 py-3 text-sm text-muted-foreground">
         <span className="wrap-text">
-          {real
-            ? n.shop
-              ? "도로와 가게 위치는 실제예요."
-              : "도로는 실제, 빈 점포 위치는 예시예요."
-            : "방향과 거리만 맞춘 약도예요. 빈 점포 위치는 예시예요."}
-          {real && " © OpenStreetMap contributors"}
+          지도는 실제, 빈 점포 위치는 예시예요. 지도 Powered by <a href="https://www.esri.com" target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">Esri</a> · Esri, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">OpenStreetMap</a> contributors
         </span>
       </figcaption>
     </figure>
   );
 }
 
-export function NoticeDetail({ n, room, backHref, bidCard }: { n: Notice; room: string | null; backHref: string; bidCard: ReactNode }) {
+/** who: 누가 보는 상세인가 — biz(기업, 오른쪽 입찰 카드) · city(서울시 팝업 공고 현황, 오른쪽 진행 카드 · 폰에서는 맨 위) */
+export function NoticeDetail({ n, room, backHref, bidCard, who = "biz" }: { n: Notice; room: string | null; backHref: string; bidCard: ReactNode; who?: "biz" | "city" }) {
+  const city = who === "city";
   const center = useCenter(n);
   const area3d = use3dArea(n);
   const st = center ? nearestStation(center) : null;
-  const Kind = n.kind === "term" ? CalendarRange : MoonStar;
   const term = n.nights > 1;
   const facts: [string, string][] = [
     ["팝업 기간", periodText(n)],
-    ["기업 자리", `${n.brandSlots}자리${n.kind === "term" ? ` · 빈 점포 ${n.spots.length}곳 중` : ""}`],
+    ["기업 자리", `${n.brandSlots}자리 · 빈 점포 ${n.spots.length}곳 중`],
     [term ? `최소 입찰가 · ${n.nights}밤 전체` : "최소 입찰가", `${wonText(n.minBid)}${term ? ` (하루 ${wonText(Math.round(n.minBid / n.nights))})` : ""}`],
-    ["입찰 마감", closeText(n)],
+    ["모집 마감", closeText(n)],
   ];
 
   return (
     <Page>
       <a href={backHref} className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> 공고 목록
+        <ArrowLeft className="size-4" aria-hidden /> {city ? "공고 현황" : "공고 목록"}
       </a>
       <header className="mb-6 md:mb-8">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
-          <Kind className="size-4" aria-hidden />
-          {n.kind === "term" ? `기간 공고 · 서울시${n.gu ? ` ${n.gu}` : ""}` : "오늘 밤 · 늦게 여는 가게 앞"}
-          {n.kind === "night" && <Dot className="bg-lit" />}
+          <CalendarRange className="size-4" aria-hidden />
+          {`기간 공고 · 서울시${n.gu ? ` ${n.gu}` : ""}`}
           <span className="rounded-full border border-border px-2 py-0.5 text-xs font-semibold">예시 페이지</span>
         </p>
         <h1 className="mt-1.5 wrap-text text-[28px] leading-tight font-bold tracking-tight md:text-4xl">{n.areaName} 팝업 공고</h1>
-        <p className="mt-2 wrap-text text-muted-foreground">{periodText(n)} · 부스 정보와 위치를 보고 입찰하세요.</p>
+        <p className="mt-2 wrap-text text-muted-foreground">{periodText(n)} · {city ? "기업 모집부터 낙찰, 팝업 진행까지 이 공고가 어디까지 왔는지 봐요." : "부스 정보와 위치를 보고 모집 마감 전에 미리 신청하세요."}</p>
       </header>
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-10">
@@ -274,7 +273,7 @@ export function NoticeDetail({ n, room, backHref, bidCard }: { n: Notice; room: 
               )}
               {n.spots.map((s, i) => (
                 <li key={s.id} className="flex items-start gap-2.5 wrap-text">
-                  <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${n.kind === "night" ? "bg-lit text-lit-foreground" : "bg-foreground text-background"}`}>{i + 1}</span>
+                  <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-extrabold bg-foreground text-background`}>{i + 1}</span>
                   <span className="min-w-0">{s.addr}</span>
                 </li>
               ))}
@@ -284,7 +283,7 @@ export function NoticeDetail({ n, room, backHref, bidCard }: { n: Notice; room: 
                 네이버 지도에서 보기 <ExternalLink className="size-4" aria-hidden />
               </a>
               {(n.area === "samcheong" || area3d) && (
-                <a href={href("/twin", room, null, area3d ? { area: area3d } : undefined)} className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold hover:bg-accent">
+                <a href={href("/twin", room, null, { area: area3d ?? "samcheong" })} className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold hover:bg-accent">
                   <Box className="size-4" aria-hidden /> 3D 지도로 보기
                 </a>
               )}
@@ -299,7 +298,7 @@ export function NoticeDetail({ n, room, backHref, bidCard }: { n: Notice; room: 
               {n.spots.map((s, i) => (
                 <li key={s.id} className="rounded-3xl border border-border bg-card p-5">
                   <p className="flex items-start gap-2.5">
-                    <span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${n.kind === "night" ? "bg-lit text-lit-foreground" : "bg-foreground text-background"}`}>{i + 1}</span>
+                    <span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-extrabold bg-foreground text-background`}>{i + 1}</span>
                     <span className="min-w-0 wrap-text text-lg font-bold">{s.addr}</span>
                   </p>
                   <dl className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-6 sm:grid-cols-2">
@@ -334,7 +333,7 @@ export function NoticeDetail({ n, room, backHref, bidCard }: { n: Notice; room: 
           </section>
         </div>
 
-        <aside aria-label="입찰" className="lg:sticky lg:top-20">
+        <aside aria-label={city ? "진행 현황" : "입찰"} className={`lg:sticky lg:top-20 ${city ? "order-first lg:order-none" : ""}`}>
           <ul className="grid grid-cols-[minmax(0,1fr)]">{bidCard}</ul>
         </aside>
       </div>

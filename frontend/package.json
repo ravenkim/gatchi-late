@@ -25,6 +25,7 @@
     "deck:pdf": "node scripts/export-deck.mjs",
     "areas": "node scripts/build-areas.mjs",
     "regions": "node scripts/build-regions.mjs",
+    "public-shops": "node scripts/build-public-shops.mjs",
     "arch": "node scripts/build-arch.mjs"
   },
   "dependencies": {

@@ -98,12 +98,11 @@ const p24 = [...pick((s) => s.cat === "양식음식점", 2, taken)];
 p24.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
 p24.push(...pick((s) => s.cat === "한식음식점" || s.cat === "기타", 1, taken));
 p24.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
-const p23 = pick((s) => s.cat === "커피-음료" || s.cat === "한식음식점", 4, taken);
-p23.forEach((s) => (taken.add(s.id), taken.add(s.addr)));
+// 처음부터 성립해 있던 23시 예시 묶음(4곳, '야식 골목')은 2026-12-19에 뺐다 — 좌표 없는 시드라 지역 3D 지도에 안 나오고,
+// 예시 표시도 없어 실제 신청처럼 보였다(요청 "지워두 될거 같아 지도에 안나오니"). 삼청동 예시는 lib/seongsuDemo.ts가 맡는다
 const pledges = [
   // 같이 여는 조건은 모두 나 포함 4곳(MIN_TEAMS). 24시는 3곳이 대기 중 → 데모 가게가 약속하면 4곳이 돼 성립한다
   ...p24.map((s) => ({ shop: s.id, until: 24, minShops: 4 })),
-  ...p23.map((s) => ({ shop: s.id, until: 23, minShops: 4 })),
 ];
 
 // 상권 중심 좌표 — 상권 영역(data/raw/relm.json)의 XCNTS/YDNTS는 EPSG:5181 (중부원점 GRS80, 가산 500000)
@@ -163,4 +162,4 @@ const out = {
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(out));
 console.log(`demo.json: 가게 ${shops.length}곳, 도로 ${streets.length}개, 약속 ${pledges.length}건, 서울 저녁 외식 상권 ${seoulRows.length}곳, ${(fs.statSync(OUT).size / 1024).toFixed(0)}KB`);
-console.log("나:", me.addr, me.kind, "| 24시:", p24.map((x) => x.addr + " " + x.kind).join(", "), "| 23시:", p23.map((x) => x.addr + " " + x.kind).join(", "));
+console.log("나:", me.addr, me.kind, "| 24시:", p24.map((x) => x.addr + " " + x.kind).join(", "));

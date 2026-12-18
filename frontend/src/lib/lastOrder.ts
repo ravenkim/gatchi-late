@@ -3,6 +3,7 @@
 //     (lib/transit.ts routeTo — 가게 좌표 둘레 역에서 직행·한 번 갈아타기 중 가장 늦게 나서도 되는 길)
 //   끝 시각   = min(나설 시각, 가게가 약속한 마감)
 //   마지막 주문 = 끝 시각 − 주문해서 다 먹기까지 걸리는 시간(업종별, 가정)
+//     사장님이 신청할 때 가게의 조리시간을 적었으면 그만큼 맞춘다 — 업종 평균에 든 조리시간(COOK_ASSUMED, 가정)과의 차이를 더한다 (2026-12-18 밤)
 // 집을 모르면 가게 마감만으로 계산한다. 위치·집은 이 기기 안에서만 쓴다.
 import { meters, type LatLon } from "./nearby";
 import { clockMin, routeTo, serviceNow, stationsNow, type Route } from "./transit";
@@ -10,7 +11,10 @@ import { clockMin, routeTo, serviceNow, stationsNow, type Route } from "./transi
 /** 주문해서 다 먹고 나오기까지(분) — 업종별 가정. 화면에 "(가정)"으로 밝힌다 */
 export const EAT_MIN: Record<string, number> = { 한식: 50, 양식: 60, 카페: 30, 분식: 25, "기타 외식": 50 };
 export const EAT_DEFAULT = 50;
-export const eatMin = (kind: string) => EAT_MIN[kind] ?? EAT_DEFAULT;
+/** 업종 평균(EAT_MIN)에 이미 들어 있다고 보는 조리시간(분, 가정) */
+export const COOK_ASSUMED = 15;
+/** cook: 사장님이 적은 그 가게의 조리시간(분). 없으면 업종 평균 그대로 */
+export const eatMin = (kind: string, cook?: number) => (EAT_MIN[kind] ?? EAT_DEFAULT) + (cook ? cook - COOK_ASSUMED : 0);
 
 export type LastOrder = {
   /** 마지막 주문 — 운행일 0시부터 분 (24시 넘으면 다음 날 새벽) */
@@ -28,12 +32,12 @@ export type LastOrder = {
 };
 
 /**
- * shop: 가게 좌표·업종 · until: 약속한 마감 시각(시, 22~26) · home: 집 근처 역 이름(없으면 null)
+ * shop: 가게 좌표·업종 · until: 약속한 마감 시각(시, 22~26) · home: 집 근처 역 이름(없으면 null) · cook: 사장님이 적은 조리시간(분)
  * 막차가 이미 끊겼고 마감도 모르면 null
  */
-export function lastOrder(shop: LatLon & { kind: string }, until: number | null, home: string | null, ms = Date.now()): LastOrder | null {
+export function lastOrder(shop: LatLon & { kind: string }, until: number | null, home: string | null, ms = Date.now(), cook?: number): LastOrder | null {
   const { min } = serviceNow(ms);
-  const eat = eatMin(shop.kind);
+  const eat = eatMin(shop.kind, cook);
   const close = until != null ? until * 60 : null;
   let route: Route | undefined;
   let leaveAt: number | null = null;

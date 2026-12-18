@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import demo from "../src/data/demo.json";
 import { resolve, openAtLeast } from "../src/lib/match";
-import { handleRoom, THEMES, type RoomState } from "./room";
-import { THEMES as CLIENT_THEMES } from "../src/lib/theme";
+import { handleRoom, MATE_RADIUS_M, PERKS, THEMES, tooFar, type RoomState } from "./room";
+import { MATE_RADIUS_M as CLIENT_RADIUS, PERKS as CLIENT_PERKS, THEMES as CLIENT_THEMES } from "../src/lib/theme";
 import { extension, total, type Model } from "../src/lib/model";
 import { CANDIDATES, DEMO_ME, SEED_PLEDGES, STORY_CATS } from "./seed.gen";
 import { MemoryKv, RedisKv, hashOf, kvFromEnv } from "./store";
@@ -205,6 +205,22 @@ describe("저장소", () => {
 describe("테마 신청 (대표·테마 묶음)", () => {
   it("서버와 화면의 테마 보기가 같다", () => {
     expect(THEMES).toEqual([...CLIENT_THEMES]);
+    expect(PERKS).toEqual([...CLIENT_PERKS]);
+    expect(MATE_RADIUS_M).toBe(CLIENT_RADIUS);
+  });
+
+  it("대표 가게에서 걸어갈 수 없는 거리의 테마에는 함께할 수 없다 (400 far)", async () => {
+    const { kv, id } = await room();
+    const me = ((await (await post(kv, { op: "claim", id, client: C(1) })).json()) as RoomState).you!.shop;
+    const tiers = [{ until: 24, minShops: 4 }];
+    const far = CANDIDATES.find((c) => tooFar(c, me))!;
+    const near = CANDIDATES.find((c) => c !== me && !tooFar(c, me))!;
+    expect(far).toBeTruthy();
+    const res = await post(kv, { op: "pledge", id, client: C(1), tiers, group: { lead: far, theme: THEMES[0] } });
+    expect(res.status).toBe(400);
+    expect((await post(kv, { op: "pledge", id, client: C(1), tiers, group: { lead: near, theme: THEMES[0] } })).status).toBe(200);
+    // 예시 시드 묶음은 모두 대표 가게에서 걸어갈 수 있는 거리다
+    for (const p of SEED_PLEDGES) expect(tooFar(SEED_PLEDGES.find((x) => x.tiers[0].until === p.tiers[0].until)!.shop, p.shop)).toBe(false);
   });
 
   it("대표·테마를 붙여 약속하면 그대로 돌려주고, 보기 밖 테마·모르는 대표는 400", async () => {
@@ -228,5 +244,31 @@ describe("테마 신청 (대표·테마 묶음)", () => {
     // 묶음 없이도 그대로 된다 (행사 지역 동참)
     const plain = (await (await post(kv, { op: "pledge", id, client: C(1), tiers: [{ until: 23, minShops: 1 }] })).json()) as RoomState;
     expect(plain.pledges.find((p) => p.shop === me)!.group).toBeUndefined();
+  });
+});
+
+describe("서울시 승인 (2026-12-18 밤 — 승인해야 켜진다)", () => {
+  it("승인·반려·되돌리기가 방에 남고 모든 기기가 같은 값을 받는다. 초기화하면 지워진다", async () => {
+    const { kv, id, hostKey } = await room();
+    const key = `${SEED_PLEDGES[0].shop}|${THEMES[0]}`;
+    let s = (await (await post(kv, { op: "approve", id, key, state: "ok" })).json()) as RoomState;
+    expect(s.approvals).toEqual({ [key]: "ok" });
+    s = (await (await get(kv, `id=${id}`)).json()) as RoomState;
+    expect(s.approvals[key]).toBe("ok");
+    s = (await (await post(kv, { op: "approve", id, key, state: "no" })).json()) as RoomState;
+    expect(s.approvals[key]).toBe("no");
+    s = (await (await post(kv, { op: "approve", id, key, state: null })).json()) as RoomState;
+    expect(s.approvals).toEqual({});
+    await post(kv, { op: "approve", id, key, state: "ok" });
+    s = (await (await post(kv, { op: "reset", id, hostKey })).json()) as RoomState;
+    expect(s.approvals).toEqual({});
+  });
+
+  it("잘못된 승인 요청은 400, 없는 방은 404", async () => {
+    const { kv, id } = await room();
+    expect((await post(kv, { op: "approve", id, key: `nobody|${THEMES[0]}`, state: "ok" })).status).toBe(400);
+    expect((await post(kv, { op: "approve", id, key: `${SEED_PLEDGES[0].shop}|아무 말`, state: "ok" })).status).toBe(400);
+    expect((await post(kv, { op: "approve", id, key: `${SEED_PLEDGES[0].shop}|${THEMES[0]}`, state: "maybe" })).status).toBe(400);
+    expect((await post(kv, { op: "approve", id: "ZZZZ", key: `${SEED_PLEDGES[0].shop}|${THEMES[0]}`, state: "ok" })).status).toBe(404);
   });
 });

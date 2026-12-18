@@ -30,6 +30,9 @@ const candidates = demo.alley.shops
   .filter((s, i, all) => all.findIndex((o) => o.addr === s.addr) === i)
   .map((s) => s.id);
 
+// 방에 나오는 가게(시드 + 배정 후보)의 좌표 — 서버가 '대표 가게에서 걸어갈 수 있는 거리'를 확인한다 (소수 6자리 ≈ 0.1m)
+const coords = Object.fromEntries([...seed.map((p) => p.shop), ...candidates].map((id) => [id, [+byId.get(id).lat.toFixed(6), +byId.get(id).lon.toFixed(6)]]));
+
 const out = `// 자동 생성 — node scripts/build-seed.mjs (src/data/demo.json에서). 손으로 고치지 말 것.
 export const ALLEY = ${JSON.stringify(demo.alley.cd)};
 export const DEMO_ME = ${JSON.stringify(demo.me)};
@@ -38,6 +41,8 @@ export const STORY_CATS: string[] = ${JSON.stringify(STORY_CATS)};
 export const SEED_PLEDGES: { shop: string; tiers: { until: number; minShops: number }[] }[] = ${JSON.stringify(seed)};
 /** 심사위원에게 배정할 가게 — 시드 약속 무게중심에서 가까운 순 */
 export const CANDIDATES: string[] = ${JSON.stringify(candidates)};
+/** 가게 좌표 [위도, 경도] — 테마 묶음의 거리 제한(대표 가게에서 걸어갈 수 있는 거리)에 쓴다 */
+export const COORDS: Record<string, [number, number]> = ${JSON.stringify(coords)};
 `;
 fs.writeFileSync(path.join(root, "server/seed.gen.ts"), out);
 console.log(`server/seed.gen.ts: 시드 약속 ${seed.length}건, 배정 후보 ${candidates.length}곳`);

@@ -1,9 +1,9 @@
 // 팝업 공고와 기업 입찰 — 정의: docs/product-plan.md §12 (2026-12-18 바꿈)
 //
-// 두 가지 공고:
-//   기간 공고(term) — 서울시·자치구가 골목을 추가하고 그 골목의 빈 점포와 기간(1주·1달)을 정해 올린다
-//   오늘 밤(night)  — 늦게 여는(성립·동참) 사장님이 자기 가게 앞 자리를 그 밤 하루만 내놓는다. 매일 할 수 있다
-// 기업은 기업 화면(#/biz)에서 공고를 보고 입찰한다. 높은 입찰 순으로 '기업 자리' 수만큼 낙찰(시장가, 낸 값 그대로).
+// 공고는 기간 공고 하나다: 서울시·자치구가 골목을 추가하고 그 골목의 빈 점포 · 기간(1주·1달) · 모집 마감을 정해 올린다.
+// 기업은 기업 화면(#/biz)에서 공고를 보고 모집 마감 전에 미리 신청(입찰)한다.
+// ('오늘 밤' 가게 앞 공고는 2026-12-18 밤에 뺐다 — 기업은 그날 바로가 아니라 미리 신청한다)
+// 모집 마감 때 높은 입찰 순으로 '기업 자리' 수만큼 낙찰(시장가, 낸 값 그대로).
 // 빈 점포는 골목 가게 → 동네 마켓 셀러(추첨) → 기업 순으로 나누므로(lib/popup.ts), 공고에는 기업 몫 자리 수만 건다.
 //
 // 저장: 이 기기에만(localStorage). 서버로 보내지 않는다 — 방 모드도 공고는 기기마다 따로다.
@@ -12,7 +12,7 @@ import { useSyncExternalStore } from "react";
 import { fairSort } from "./fair";
 import { demo } from "../store";
 
-export type NoticeKind = "term" | "night";
+export type NoticeKind = "term";
 /** lat·lon — 약도에 찍을 자리 (예시 공고만. 없으면 약도가 가운데 둘레에 둔다) */
 export type Spot = { id: string; addr: string; floor?: string; size?: string; lat?: number; lon?: number };
 export type Bid = { id: string; brand: string; amount: number; at: number; mine?: true };
@@ -23,7 +23,7 @@ export type Notice = {
   area: string;
   areaName: string;
   gu: string | null;
-  /** 기간 공고: 빈 점포 / 오늘 밤: 가게 앞 자리 하나 */
+  /** 빈 점포 */
   spots: Spot[];
   /** 기업 몫 자리 수 — 높은 입찰 순으로 이만큼 낙찰 */
   brandSlots: number;
@@ -31,22 +31,22 @@ export type Notice = {
   from: string;
   to: string;
   nights: number;
-  /** 최소 입찰가 — 기간 공고는 기간 전체, 오늘 밤은 그 밤 */
+  /** 최소 입찰가 — 기간 전체 */
   minBid: number;
-  /** 입찰 마감 (ms) */
+  /** 모집(입찰) 마감 (ms) — 서울시가 올릴 때 고른 날 18시 */
   closes: number;
-  /** 오늘 밤 공고를 낸 가게 */
-  shop?: string;
   demo?: true;
   at: number;
 };
-export type NewTerm = { area: string; areaName: string; gu: string | null; spots: Omit<Spot, "id">[]; brandSlots: number; term: Term; from: string; perNight: number };
+export type NewTerm = { area: string; areaName: string; gu: string | null; spots: Omit<Spot, "id">[]; brandSlots: number; term: Term; from: string; perNight: number;
+  /** 모집 마감일 (YYYY-MM-DD, 그날 18시) — 없으면 첫 밤 이틀 전 */
+  closeDay?: string };
 
 export const TERMS = { week: { label: "1주", nights: 7 }, month: { label: "1달", nights: 30 } } as const;
 export type Term = keyof typeof TERMS;
-/** 밤 기준가 (가정) — 빈 점포 한 곳 · 가게 앞 자리 하나. 최소 입찰가 = 기준가 × 밤 수 */
-export const BASE = { shop: 200_000, front: 100_000 } as const;
-/** 기간 공고 입찰 마감 — 첫 밤 며칠 전 18시 */
+/** 밤 기준가 (가정) — 빈 점포 한 곳. 최소 입찰가 = 기준가 × 밤 수 */
+export const BASE = { shop: 200_000 } as const;
+/** 모집 마감 기본값 — 첫 밤 며칠 전 18시 (서울시가 올릴 때 바꿀 수 있다) */
 export const CLOSE_DAYS_BEFORE = 2;
 
 const KEY = "gatchi.popup.v1";
@@ -71,15 +71,20 @@ export const nextMonday = (now: Date) => {
   d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7));
   return ymd(d);
 };
-const at18 = (s: string) => fromYmd(s).getTime() + 18 * 3600_000;
-const at19 = (s: string) => fromYmd(s).getTime() + 19 * 3600_000;
+/** 모집 마감 시각 — 그날 오후 6시 */
+export const at18 = (s: string) => fromYmd(s).getTime() + 18 * 3600_000;
 
 export function termClose(from: string) {
   return at18(addDays(from, -CLOSE_DAYS_BEFORE));
 }
-/** 오늘 밤 공고 마감 — 오후 7시, 그 뒤에 냈으면 낸 때부터 1시간 */
-export function nightClose(day: string, postedAt: number) {
-  return Math.max(at19(day), postedAt + 3600_000);
+/** 고를 수 있는 가장 이른 모집 마감일 — 오늘 오후 6시가 지났으면 내일 */
+export const earliestCloseDay = (now = new Date()) => (now.getTime() < at18(ymd(now)) ? ymd(now) : addDays(ymd(now), 1));
+/** 모집 마감일 오류 — 마감은 지금 뒤, 첫 밤 전날까지 */
+export function closeDayError(closeDay: string, from: string, now = new Date()): string | null {
+  if (!closeDay) return "모집 마감일을 골라 주세요";
+  if (closeDay < earliestCloseDay(now)) return "모집 마감은 오늘 오후 6시 뒤로 골라 주세요";
+  if (closeDay >= from) return "모집 마감은 첫 밤 전날까지로 골라 주세요";
+  return null;
 }
 
 // ── 예시 공고 — 날마다 오늘 기준으로 다시 깐다 ─────
@@ -89,10 +94,7 @@ const short = (n: string) => n.replace(/\(.*\)$/, "").trim();
 /** 예시 기간 공고 둘째 골목 — 닫히는 골목 점수 1위(삼청동 말고). 기기마다 같게 시드 고정 */
 const topClosing = (): Row | undefined => fairSort(demo.seoul.rows.filter((r) => r.closed && r.cd !== A.cd), (r) => r.score, (r) => r.cd, 10, "notice")[0];
 
-/** 성수카페거리 핫플 코드 — 3D 지도(src/data/areas/seongsu.json)가 있는 지역 */
-const SEONGSU_AREA = "POI068";
-
-export function demoNotices(now: Date, frontShop?: { id: string; addr: string }): { notices: Notice[]; bids: Record<string, Bid[]> } {
+export function demoNotices(now: Date): { notices: Notice[]; bids: Record<string, Bid[]> } {
   const today = ymd(now);
   const mon = nextMonday(now);
   const t0 = fromYmd(today).getTime();
@@ -117,27 +119,7 @@ export function demoNotices(now: Date, frontShop?: { id: string; addr: string })
       at: t0,
     },
   ];
-  // 성수역 인근 — 오늘 밤 사장님들이 연 상권(lib/tonightDemo.ts)에 붙는 예시 공고. 도로 이름은 실제, 빈 점포와 그 좌표는 예시
-  ns.push({
-    id: "demo-seongsu",
-    kind: "term",
-    area: SEONGSU_AREA,
-    areaName: "성수역 인근",
-    gu: "성동구",
-    spots: [
-      { id: "s1", addr: "연무장7길 빈 점포 (예시)", floor: "1층", size: "46㎡", lat: 37.54353, lon: 127.05468 },
-      { id: "s2", addr: "성수이로20길 빈 점포 (예시)", floor: "1층", size: "38㎡", lat: 37.54352, lon: 127.05745 },
-      { id: "s3", addr: "아차산로7가길 빈 점포 (예시)", floor: "1층", size: "29㎡", lat: 37.5459, lon: 127.055 },
-    ],
-    brandSlots: 2,
-    from: mon,
-    to: addDays(mon, TERMS.week.nights - 1),
-    nights: TERMS.week.nights,
-    minBid: BASE.shop * TERMS.week.nights,
-    closes: termClose(mon),
-    demo: true,
-    at: t0,
-  });
+  // 성수역 인근 예시 공고(demo-seongsu)는 지어낸 빈 점포·입찰이라 2026-12-18 밤에 뺐다
   const r = topClosing();
   if (r) {
     ns.push({
@@ -157,33 +139,12 @@ export function demoNotices(now: Date, frontShop?: { id: string; addr: string })
       at: t0,
     });
   }
-  if (frontShop) {
-    ns.push({
-      id: "demo-front",
-      kind: "night",
-      area: "samcheong",
-      areaName: A.name,
-      gu: A.gu,
-      spots: [{ id: "front", addr: `${frontShop.addr} 가게 앞` }],
-      brandSlots: 1,
-      from: today,
-      to: today,
-      nights: 1,
-      minBid: BASE.front,
-      closes: nightClose(today, t0),
-      shop: frontShop.id,
-      demo: true,
-      at: t0,
-    });
-  }
   const b = (id: string, brand: string, amount: number): Bid => ({ id, brand, amount, at: t0 });
   return {
     notices: ns,
     bids: {
       "demo-samcheong": [b("e1", "음료 브랜드 체험관", 9_000_000), b("e2", "주류 브랜드 시음", 7_800_000)],
-      "demo-seongsu": [b("e5", "스니커즈 브랜드 쇼룸", 2_600_000), b("e6", "향수 브랜드 시향", 2_100_000), b("e7", "제과 브랜드 시식", 1_700_000)],
       "demo-closing": [b("e3", "카드사 야간 라운지", 1_800_000)],
-      "demo-front": [b("e4", "뷰티 브랜드 팝업", 120_000)],
     },
   };
 }
@@ -195,7 +156,7 @@ function load(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!v || !Array.isArray(v.notices) || typeof v.bids !== "object") return empty();
-    return { notices: v.notices.filter((n: Notice) => n && typeof n.id === "string" && Array.isArray(n.spots)), bids: v.bids ?? {}, brand: typeof v.brand === "string" ? v.brand : undefined };
+    return { notices: v.notices.filter((n: Notice) => n && typeof n.id === "string" && Array.isArray(n.spots) && n.kind === "term"), bids: v.bids ?? {}, brand: typeof v.brand === "string" ? v.brand : undefined };
   } catch {
     return empty();
   }
@@ -216,38 +177,40 @@ function write(next: Saved) {
 
 export type Board = { notices: Notice[]; bids: Record<string, Bid[]>; brand: string };
 
-/** 예시 + 이 기기에서 올린 공고. 지난 오늘 밤 공고는 뺀다 */
-export function board(now = new Date(), frontShop?: { id: string; addr: string }): Board {
+/** 이 기기에서 올린 공고 + 예시. 기간이 끝난 공고는 뺀다 */
+export function board(now = new Date()): Board {
   const today = ymd(now);
-  const d = demoNotices(now, frontShop);
+  const d = demoNotices(now);
   const mine = saved.notices.filter((n) => n.to >= today);
-  const notices = [...mine.filter((n) => n.kind === "term"), ...d.notices.filter((n) => n.kind === "term"), ...mine.filter((n) => n.kind === "night"), ...d.notices.filter((n) => n.kind === "night")];
+  const notices = [...mine, ...d.notices];
   const bids: Record<string, Bid[]> = {};
   for (const n of notices) bids[n.id] = [...(d.bids[n.id] ?? []), ...(saved.bids[n.id] ?? [])];
   return { notices, bids, brand: saved.brand ?? "" };
 }
 
-/** 예시 '오늘 밤' 공고를 낼 가게 — 오늘 켜진 가게 중 첫째 (화면이 넘겨준다) */
-export function useBoard(frontShop?: { id: string; addr: string }): Board {
-  const key = `${ymd(new Date())}|${frontShop?.id ?? ""}`;
+export function useBoard(): Board {
+  const key = ymd(new Date());
   return useSyncExternalStore(
     (f) => (subs.add(f), () => subs.delete(f)),
     () => {
-      if (!snap || snap.key !== key) snap = { key, value: board(new Date(), frontShop) };
+      if (!snap || snap.key !== key) snap = { key, value: board(new Date()) };
       return snap.value;
     },
-    () => board(new Date(), frontShop),
+    () => board(new Date()),
   );
 }
 
 let seq = 0;
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-/** 서울시 — 기간 공고 올리기 */
+/** 서울시 — 기간 공고 올리기 (모집 마감일을 함께 정한다) */
 export function postTerm(t: NewTerm, now = Date.now()): Notice {
   const nights = TERMS[t.term].nights;
   const spots = t.spots.filter((s) => s.addr.trim()).map((s, i) => ({ id: `s${i + 1}`, addr: s.addr.trim(), floor: s.floor?.trim() || undefined, size: s.size?.trim() || undefined }));
   if (!spots.length) throw new Error("빈 점포를 한 곳 이상 적어 주세요");
+  const closeDay = t.closeDay ?? addDays(t.from, -CLOSE_DAYS_BEFORE);
+  const err = closeDayError(closeDay, t.from, new Date(now));
+  if (err) throw new Error(err);
   const n: Notice = {
     id: uid("t"),
     kind: "term",
@@ -260,7 +223,7 @@ export function postTerm(t: NewTerm, now = Date.now()): Notice {
     to: addDays(t.from, nights - 1),
     nights,
     minBid: Math.max(0, Math.round(t.perNight)) * nights,
-    closes: termClose(t.from),
+    closes: at18(closeDay),
     at: now,
   };
   write({ ...saved, notices: [...saved.notices, n] });
@@ -272,41 +235,10 @@ export function removeNotice(id: string) {
   write({ ...saved, notices: saved.notices.filter((n) => n.id !== id), bids });
 }
 
-/** 사장님 — 오늘 밤 가게 앞 자리 (가게·날짜마다 하나) */
-const nightId = (shop: string, day: string) => `n-${shop}-${day}`;
-export function tonightOffer(shop: string, now = new Date()): Notice | undefined {
-  return saved.notices.find((n) => n.id === nightId(shop, ymd(now)));
-}
-export function offerTonight(shop: { id: string; addr: string }, now = new Date()): Notice {
-  const day = ymd(now);
-  const t = now.getTime();
-  const n: Notice = {
-    id: nightId(shop.id, day),
-    kind: "night",
-    area: "samcheong",
-    areaName: A.name,
-    gu: A.gu,
-    spots: [{ id: "front", addr: `${shop.addr} 가게 앞` }],
-    brandSlots: 1,
-    from: day,
-    to: day,
-    nights: 1,
-    minBid: BASE.front,
-    closes: nightClose(day, t),
-    shop: shop.id,
-    at: t,
-  };
-  write({ ...saved, notices: [...saved.notices.filter((x) => x.id !== n.id), n] });
-  return n;
-}
-export function withdrawTonight(shop: string, now = new Date()) {
-  removeNotice(nightId(shop, ymd(now)));
-}
-
 // ── 입찰 ─────────────────────────────────────
 export const MAX_BRAND = 40;
 export function bidError(n: Notice, brand: string, amount: number, now = Date.now()): string | null {
-  if (now >= n.closes) return "입찰이 마감됐어요";
+  if (now >= n.closes) return "모집이 마감됐어요";
   if (!brand.trim()) return "브랜드 이름을 적어 주세요";
   if (brand.trim().length > MAX_BRAND) return `브랜드 이름은 ${MAX_BRAND}자까지예요`;
   if (!Number.isFinite(amount) || amount <= 0) return "입찰가를 적어 주세요";
@@ -399,12 +331,32 @@ const md = (s: string) => {
   const d = fromYmd(s);
   return `${d.getMonth() + 1}월 ${d.getDate()}일`;
 };
-export const periodText = (n: Notice) => (n.kind === "night" ? `오늘 밤 하루 (${md(n.from)})` : `${md(n.from)} ~ ${md(n.to)} · ${n.nights}밤`);
+export const periodText = (n: Notice) => `${md(n.from)} ~ ${md(n.to)} · ${n.nights}밤`;
 export function closeText(n: Notice, now = Date.now()) {
-  if (now >= n.closes) return "입찰 마감";
+  if (now >= n.closes) return "모집 마감됨";
   const d = new Date(n.closes);
   const h = d.getHours(), mi = d.getMinutes();
   const t = `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시${mi ? ` ${mi}분` : ""}`;
   return ymd(d) === ymd(new Date(now)) ? `오늘 ${t} 마감` : `${d.getMonth() + 1}월 ${d.getDate()}일 ${t} 마감`;
 }
 export const wonText = won;
+
+/**
+ * 서울시가 보는 공고 진행 단계 (팝업 공고 현황·상세, 2026-12-19)
+ *   open    기업 모집 중 — 모집 마감 전
+ *   ready   낙찰 확정 — 마감 뒤, 첫 밤 전 (팝업 준비)
+ *   running 팝업 진행 중 — 첫 밤 ~ 마지막 밤
+ *   done    끝남 — 마지막 밤이 지남
+ *   nobid   유찰 — 마감까지 입찰이 없음
+ */
+export type CityStage = "open" | "ready" | "running" | "done" | "nobid";
+export function cityStage(n: Notice, bids: readonly Bid[], now = Date.now()): CityStage {
+  if (isOpen(n, now)) return "open";
+  if (!bids.length) return "nobid";
+  const today = ymd(new Date(now));
+  return today < n.from ? "ready" : today <= n.to ? "running" : "done";
+}
+/** 진행 단계 표시 — 공고 올림 → 기업 모집 → 낙찰 확정 → 팝업 진행 → 끝 */
+export const CITY_STEPS = ["공고 올림", "기업 모집", "낙찰 확정", "팝업 진행", "끝"] as const;
+/** 지금 단계의 자리 (CITY_STEPS 번호, 0부터). 유찰은 '낙찰 확정'에서 멈춘다 */
+export const cityStep = (s: CityStage) => ({ open: 1, nobid: 2, ready: 2, running: 3, done: 4 })[s];

@@ -20,8 +20,8 @@ const KIND: Record<Place["kind"], string> = { gu: "구", dong: "동", hot: "핫�
 
 type Job = { place: Place; step: BuildStep; error?: string; retry?: string };
 
-/** 관제 지역 주소 — 삼청동 골목은 area 없이 */
-const twinHref = (room: string | null, area?: string | null) => href("/twin", room, null, area && area !== "samcheong" ? { area } : undefined);
+/** 관제 지역 주소 — area 없이면 첫 화면(성수카페거리 3D), 삼청동 골목은 area=samcheong */
+const twinHref = (room: string | null, area?: string | null) => href("/twin", room, null, area ? { area } : undefined);
 
 /** from: 들어오기 전에 보던 관제 지역 (뒤로 가면 그리로) */
 export function AddAreaPage({ from, spot }: { from?: string | null; spot?: string | null }) {
@@ -169,7 +169,7 @@ export function AddAreaPage({ from, spot }: { from?: string | null; spot?: strin
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   onKeyDown={onKey}
-                  placeholder="예: 마포구, 망원동, 을지로, ㅅㅊ"
+                  placeholder="예: 삼청동, 종로구, ㅅㅊ"
                   role="combobox"
                   aria-expanded={hits.length > 0}
                   aria-controls={listId}

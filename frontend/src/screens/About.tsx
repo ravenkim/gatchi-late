@@ -12,6 +12,7 @@ import { AGGLO, convAlone, conv, DISPLACEMENT, economy, extension, IO, netOf, pc
 import { MIN_TEAMS } from "../lib/match";
 import placePhotos from "../data/place-photos.json";
 import { demo } from "../store";
+import { SAMCHEONG_PUBLIC_N, SEONGSU_PUBLIC_N } from "../lib/addedShops";
 
 const W = 1920, H = 1080;
 const eok = (v: number) => `${Math.round(v / 1e8).toLocaleString("ko-KR")}억`;
@@ -67,20 +68,20 @@ function Plan() {
     },
     {
       step: "2. 확산", when: "2027 하반기",
-      where: <>닫히는 골목 20곳<br /><span className="text-muted-foreground">서울시 화면의 표가 곧 대상 목록</span></>,
+      where: <>유동인구 대비 매출이 적은 상권 20곳<br /><span className="text-muted-foreground">서울시 화면의 표가 곧 대상 목록</span></>,
       how: <>자치구가 <b className="text-lit">켜진 가게에만</b>(성립한 골목·행사 지역 동참) 야간 지원금 · 빈 점포는 1주·1달 팝업 공고로</>,
       money: <>자치구 용역 · 기업 팝업 공고 · 카드사 제휴</>,
     },
     {
       step: "3. 플랫폼", when: "2028~",
-      where: <>닫히는 골목 {S.closed}곳 전체<br /><span className="text-muted-foreground">점포 {S.closedStores.toLocaleString("ko-KR")}곳</span></>,
+      where: <>유동인구 대비 매출이 적은 상권 {S.closed}곳 전체<br /><span className="text-muted-foreground">점포 {S.closedStores.toLocaleString("ko-KR")}곳</span></>,
       how: <>POS·결제 앱 안 &lsquo;같이 연장&rsquo; 버튼 — 새 앱 설치 없이</>,
       money: <>POS 라이선스 · 지도 앱 영업 정보 API · 사장님 리포트 구독</>,
     },
   ];
   return (
     <div className="flex h-full flex-col justify-between">
-      <Title kicker="운영 계획">우수 후보 8곳에서 시작해 닫히는 골목 {S.closed}곳 전체로 넓힙니다</Title>
+      <Title kicker="운영 계획">우수 후보 8곳에서 시작해 유동인구 대비 매출이 적은 상권 {S.closed}곳 전체로 넓힙니다</Title>
       <div className="flex items-stretch gap-6">
         {stages.map((s, k) => (
           <div key={s.step} className="contents">
@@ -136,7 +137,7 @@ function slides(origin: string): Slide[] {
           <div className="grid grid-cols-3 items-start gap-16">
             <Big n={pct(A.popRet)} label="밤 9시 이후 삼청동에 남는 사람 (저녁 대비)" />
             <Big n={pct(A.salesRet)} label="같은 시간 남는 외식 매출" lit />
-            <Big n={`${S.closed}곳`} label={`서울 저녁 외식 상권 ${S.dinner}곳 중 '닫히는 골목'`} />
+            <Big n={`${S.closed}곳`} label={`서울 저녁 외식 상권 ${S.dinner}곳 중 '유동인구 대비 매출이 적은 상권'`} />
           </div>
           <p className="text-[28px] text-muted-foreground">저녁 17~21시 대비 밤 21~24시, 시간당 기준</p>
         </div>
@@ -172,7 +173,7 @@ function slides(origin: string): Slide[] {
               [<Store />, "사장님", "근처 사장님들과 테마로 묶어 대표 신청", `대표 포함 ${MIN_TEAMS}곳이면 골목이 켜짐 · 나중에 온 가게도 추가로 참여`],
               [<MoonStar />, "일반 사용자", "오늘 밤 켜진 골목과 테마를 보고 찾아감", "집 → 지역 → 추천 → 지도 → 막차"],
               [<Flame />, "핫플이 되면", "켜진 밤이 쌓여 사람이 모이는 상권", "서울시 화면에 ‘활성화된 상권’으로 올라옴"],
-              [<Landmark />, "서울시", "신청을 승인하고, 켜진 상권을 골라 빈 점포에 기업 공모", "3D 관제 · 닫히는 골목 · 신청 승인 · 팝업 공고"],
+              [<Landmark />, "서울시", "신청을 승인하고, 켜진 상권을 골라 빈 점포에 기업 공모", "3D 관제 · 상권 분석 · 신청 승인 · 팝업 공고"],
               [<Building2 />, "기업", "선정된 골목의 빈 점포 공고를 보고 입찰", "빈 점포 1주·1달 · 가게 앞 그 밤"],
             ] as const).map(([icon, who, what, how]) => (
               <li key={who} className="grid grid-cols-[72px_300px_1fr] items-center gap-x-8 border-t-2 border-border py-[22px]">
@@ -225,7 +226,7 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "데이터",
-      src: <>서울 열린데이터광장 · 공공누리 출처 표시 — 데이터마다 이름은 표에</>,
+      src: <>서울 열린데이터광장 · 공공누리 출처 표시 · 지도 © OpenStreetMap contributors · Esri — 데이터마다 이름은 표에</>,
       body: (
         <div className="flex h-full flex-col gap-10">
           <Title kicker="데이터">서울 열린데이터 7종으로 오늘 밤을 계산합니다</Title>
@@ -234,8 +235,8 @@ function slides(origin: string): Slide[] {
               <tr><th className="pb-4 font-medium">데이터</th><th className="pb-4 font-medium">어디에</th><th className="pb-4 font-medium">주기</th></tr>
             </thead>
             <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-4">
-              <tr><td className="font-semibold">상권분석서비스 추정매출·점포·인구·영역</td><td>손익 기준값 · 닫히는 골목 · 지역 추천 상권</td><td className="text-muted-foreground">분기</td></tr>
-              <tr><td className="font-semibold">일반·휴게음식점 인허가 (종로구)</td><td>삼청동 가게 {A.shops.length}곳 위치·업종</td><td className="text-muted-foreground">빌드</td></tr>
+              <tr><td className="font-semibold">상권분석서비스 추정매출·점포·인구·영역</td><td>손익 기준값 · 유동인구 대비 매출 분석 · 지역 추천 상권</td><td className="text-muted-foreground">분기</td></tr>
+              <tr><td className="font-semibold">일반·휴게음식점 인허가 (종로구·성동구)</td><td>삼청동 {SAMCHEONG_PUBLIC_N}곳 · 성수동 {SEONGSU_PUBLIC_N.toLocaleString()}곳 가게 위치·업종</td><td className="text-muted-foreground">빌드</td></tr>
               <tr><td className="font-semibold text-lit">실시간 도시데이터 (121장소)</td><td>오늘 밤 인구 예보 → 손익 · 핫플 혼잡·결제·기온</td><td className="text-muted-foreground">5분</td></tr>
               <tr><td className="font-semibold text-lit">문화행사 정보</td><td>오늘 축제 · 사장님 &lsquo;근처 행사라 늦게 열 이유&rsquo;</td><td className="text-muted-foreground">30분</td></tr>
               <tr><td className="font-semibold">야경명소 정보 (51곳)</td><td>일반 사용자 야경 탭 · 야경→행사→골목 코스</td><td className="text-muted-foreground">빌드</td></tr>
@@ -259,7 +260,7 @@ function slides(origin: string): Slide[] {
             <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-3 [&_td]:pr-6">
               <tr><td className="font-semibold">국토교통부 GIS건물통합정보<br /><span className="text-[22px] font-normal text-muted-foreground">브이월드 데이터 API</span></td><td>3D 건물 1,180동 실제 윤곽·높이 · 목구조 400동은 한옥 기와지붕</td><td className="text-muted-foreground">브이월드 이용약관 · 화면 표기</td></tr>
               <tr><td className="font-semibold">AWS Terrain Tiles<br /><span className="text-[22px] font-normal text-muted-foreground">원자료 SRTM 등</span></td><td>3D 받침대 지형 경사 (삼청동 해발 43~131m · 핫플 8곳 · 관제 추가 지역, 10m 격자)</td><td className="text-muted-foreground">공개 데이터 · 출처 표기</td></tr>
-              <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 3D 도로·길 이름 · 랜드마크 · 핫플 8곳 3D 건물 11,707동(높이 일부 추정) · 관제 추가 지역 3D</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors</td></tr>
+              <tr><td className="font-semibold">OpenStreetMap</td><td>2D 골목 지도 · 2D 지도 바탕 · 공고 약도(Esri 타일) · 3D 도로·길 이름 · 랜드마크 · 핫플 8곳 3D 건물 11,707동(높이 일부 추정) · 관제 추가 지역 3D</td><td className="text-muted-foreground">ODbL · © OpenStreetMap contributors · Esri</td></tr>
               <tr><td className="font-semibold">위키백과 · 위키미디어 공용</td><td>핫플·야경명소 사진 {Object.keys(placePhotos).length}곳 (나머지는 분류 그림)</td><td className="text-muted-foreground">CC BY·BY-SA·CC0·PD·공공누리 — 사진마다 작가 표기</td></tr>
               <tr><td className="font-semibold">한국은행 산업연관표·고용표 (2020) · 대체 효과·집적 효과 연구</td><td>같이 열면 오르는 비율(Koster 외 2019, 탄력성 0.5) · 경제 효과 유발계수 · 옮겨 온 소비 비율</td><td className="text-muted-foreground">공표 통계·논문 · 출처 표기</td></tr>
               <tr><td className="font-semibold">KOSA SW기술자 평균임금 공표 · SW사업 대가산정 가이드</td><td>대문 서비스 구성·예산 — 직무별 M/M 인건비(제경비·기술료), 서울시 달빛야장 비교</td><td className="text-muted-foreground">공표 통계·지침 원문 · 출처 표기</td></tr>
@@ -341,7 +342,7 @@ function slides(origin: string): Slide[] {
     },
     {
       title: "3D 관제",
-      src: <>건물 국토교통부 GIS건물통합정보 (브이월드) · 지형 AWS Terrain Tiles (SRTM 등) · 도로 © OpenStreetMap contributors (ODbL) · 가게 종로구 음식점 인허가</>,
+      src: <>건물 국토교통부 GIS건물통합정보 (브이월드) · 지형 AWS Terrain Tiles (SRTM 등) · 도로 © OpenStreetMap contributors (ODbL) · 가게 종로구·성동구 음식점 인허가</>,
       body: (
         <div className="flex h-full items-center gap-16">
           <div className="flex-1">
@@ -353,8 +354,10 @@ function slides(origin: string): Slide[] {
               <li className="flex items-center gap-5"><MoonStar className="size-10 text-lit" aria-hidden />21→26시 슬라이더 · 실시간 변화 피드</li>
             </ul>
           </div>
-          <div className="flex w-[880px] flex-col items-center gap-6 rounded-[40px] border-2 border-border bg-card p-10">
-            <Mascot pose="watch" eager className="w-64" />
+          <div className="flex w-[1000px] shrink-0 flex-col items-center gap-6">
+            <a href="#/twin" className="press block overflow-hidden rounded-[28px] border-2 border-border" onClick={(e) => e.stopPropagation()}>
+              <img src="/screens/twin.webp" width={1917} height={941} alt="성수카페거리 3D 관제 화면: 사장님들이 신청한 이벤트 묶음이 색 구역으로 묶여 있고, 오른쪽 패널에 혼잡도·밤 매출·이벤트 목록이 보인다" className="h-auto w-full" />
+            </a>
             <a href="#/twin" className="press inline-flex h-20 items-center gap-3 rounded-full bg-primary px-10 text-[32px] font-semibold text-primary-foreground" onClick={(e) => e.stopPropagation()}>3D 관제 열기 <ArrowRight className="size-8" aria-hidden /></a>
           </div>
         </div>
@@ -382,8 +385,8 @@ function slides(origin: string): Slide[] {
           <Title kicker="사업성">골목의 &lsquo;오늘 밤 실제 영업&rsquo; 데이터를 처음 모읍니다</Title>
           <div className="grid grid-cols-[1fr_1.35fr] gap-12">
             <div className="grid content-start gap-8">
-              <Big n={`${S.closed}곳`} label={`닫히는 골목 · 점포 ${S.closedStores.toLocaleString("ko-KR")}곳`} />
-              <Big n={`${eok(S.missedYear)}원`} label="그 골목이 해마다 놓치는 밤 매출 (추정)" lit />
+              <Big n={`${S.closed}곳`} label={`유동인구 대비 매출이 적은 상권 · 점포 ${S.closedStores.toLocaleString("ko-KR")}곳`} />
+              <Big n={`${eok(S.missedYear)}원`} label="그 상권들에서 해마다 더 생길 수 있는 밤 매출" lit />
             </div>
             <table className="w-full self-start text-[28px] leading-[38px]">
               <thead className="text-left text-[22px] text-muted-foreground">
@@ -393,7 +396,7 @@ function slides(origin: string): Slide[] {
                 <tr><td className="font-semibold">기업 브랜드</td><td>빈 점포(1주·1달)·가게 앞(그 밤) 팝업 공고 — 시장가 입찰 · 효과 리포트</td></tr>
                 <tr><td className="font-semibold text-lit">POS·결제·배달 플랫폼</td><td>사장님 앱 속 &lsquo;같이 연장&rsquo; 모듈 — 라이선스·연동 수수료</td></tr>
                 <tr><td className="font-semibold text-lit">지도·포털 앱</td><td>오늘 밤 실제 영업 데이터 API — 영업시간 오류 해결</td></tr>
-                <tr><td className="font-semibold">서울시·자치구</td><td>닫히는 골목 분석 · 야간 지원금 성과 관리 — 데이터 플랫폼</td></tr>
+                <tr><td className="font-semibold">서울시·자치구</td><td>유동인구 대비 매출 분석 · 야간 지원금 성과 관리 — 데이터 플랫폼</td></tr>
                 <tr><td className="font-semibold">카드사</td><td>켜진 골목 야간 캐시백 · 매출 변화 공동 분석 — 제휴</td></tr>
                 <tr><td className="font-semibold">사장님</td><td>기본 무료 · 주간 예측 리포트·골목 공동 홍보 — 월 구독</td></tr>
               </tbody>
@@ -424,15 +427,15 @@ function slides(origin: string): Slide[] {
             <Arrow />
             <Box2 className="flex-1" title="2. 켜진 밤 / 아닌 밤">생활인구(250m) 21~24시 비교</Box2>
             <Arrow />
-            <Box2 className="flex-1" title="3. 다른 골목으로">닫히는 골목 {S.closed}곳 · 놓친 밤 매출 연 {eok(S.missedYear)}원</Box2>
+            <Box2 className="flex-1" title="3. 다른 골목으로">유동인구 대비 매출이 적은 상권 {S.closed}곳 · 밤 매출 여지 연 {eok(S.missedYear)}원</Box2>
           </div>
-          <p className="text-[28px] text-muted-foreground">서울시 '닫히는 골목' 표가 곧 다음 대상 목록</p>
+          <p className="text-[28px] text-muted-foreground">서울시 '상권 분석' 표가 곧 다음 대상 목록</p>
         </div>
       ),
     },
     {
       title: "차별점",
-      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 · 지하철 막차 시간표 (서울 열린데이터광장) — 닫히는 골목은 팀 분석</>,
+      src: <>서울시 상권분석서비스 {demo.meta.quarter} · 서울시 실시간 도시데이터 · 지하철 막차 시간표 (서울 열린데이터광장) — 유동인구 대비 매출 분석은 팀 분석</>,
       body: (
         <div className="flex h-full flex-col justify-between">
           <Title kicker="차별점">가게 하나가 아니라, 골목을 데이터로 함께 켭니다</Title>
@@ -459,7 +462,7 @@ function slides(origin: string): Slide[] {
               <tr>
                 <td className="font-semibold">어디까지</td>
                 <td className="text-muted-foreground">시범 골목 한 곳</td>
-                <td>서울 닫히는 골목 {S.closed}곳을 점수로 찾고, 실시간 121장소 · 핫플 8곳을 3D로</td>
+                <td>서울에서 유동인구 대비 매출이 적은 상권 {S.closed}곳을 찾고, 실시간 121장소 · 핫플 8곳을 3D로</td>
               </tr>
             </tbody>
           </table>
@@ -629,7 +632,7 @@ function Worked() {
   );
 }
 
-/** 경제 효과 — 닫히는 골목이 놓치는 밤 매출을 되찾으면 (lib/model.ts economy, 산업연관분석) */
+/** 경제 효과 — 유동인구 대비 매출이 적은 상권이 놓치는 밤 매출을 되찾으면 (lib/model.ts economy, 산업연관분석) */
 function Economy() {
   const S = demo.seoul;
   const f = demo.model.foodCostRate;
@@ -651,7 +654,7 @@ function Economy() {
   );
   return (
     <div className="flex h-full flex-col justify-between gap-7">
-      <Title kicker="경제 효과">옮겨 온 소비를 빼고도, 닫히는 골목의 밤 매출은 세금과 일자리를 늘립니다</Title>
+      <Title kicker="경제 효과">옮겨 온 소비를 빼고도, 유동인구 대비 매출이 적은 상권의 밤 매출은 세금과 일자리를 늘립니다</Title>
       <div className="grid grid-cols-[1fr_1.2fr] gap-14">
         <div className="grid grid-cols-2 content-start gap-x-10 gap-y-10">
           {cell(eok(e.vat), "원", <>부가세 · 해마다<br />그중 지방소비세 {eok(e.localVat)}원</>)}
@@ -661,7 +664,7 @@ function Economy() {
         </div>
         <table className="w-full self-start text-[24px] leading-[34px] tabular-nums">
           <tbody className="[&_td]:border-t [&_td]:border-border [&_td]:py-2.5 [&_td]:align-top">
-            <tr><td className="pr-6 font-semibold whitespace-nowrap">놓친 밤 매출</td><td>연 {eok(S.missedYear)}원 <span className="text-muted-foreground">— 닫히는 골목 {S.closed}곳의 밤 매출 유지율을 서울 중앙값까지만 올린 값</span></td></tr>
+            <tr><td className="pr-6 font-semibold whitespace-nowrap">밤 매출 여지</td><td>연 {eok(S.missedYear)}원 <span className="text-muted-foreground">— 유동인구 대비 매출이 적은 상권 {S.closed}곳의 밤 매출 유지율을 저녁 외식 상권 중앙값까지만 올린 값</span></td></tr>
             <tr><td className="pr-6 font-semibold whitespace-nowrap">옮겨 온 몫 빼기</td><td>× (1 − {p1(disp)}) = 순증 <b>{eok(net)}원</b> <span className="text-muted-foreground">— 카드 데이터 논문④의 대체 비율 (유사 업종 연구)</span></td></tr>
             <tr><td className="pr-6 font-semibold whitespace-nowrap">부가세</td><td>순증 ÷ 1.1 × {Math.round(TAX.vat * 100)}% − 재료비 {pct(f)} × 108분의 8 <span className="text-muted-foreground">(의제매입세액)</span> · 지방소비세 {(TAX.localShare * 100).toFixed(1)}%</td></tr>
             <tr><td className="pr-6 font-semibold whitespace-nowrap">파급 효과</td><td>공급가 × 생산 {IO.output} · 부가가치 {IO.valueAdded} · 일자리 {IO.jobsPerBillion}명/10억 원 <span className="text-muted-foreground">({IO.sector})</span></td></tr>

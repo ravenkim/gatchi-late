@@ -66,6 +66,15 @@ export const catsOf = (p: Place) =>
     .sort((a, b) => b[1].stores - a[1].stores)
     .map(([k]) => k);
 
+/** 그 상권을 대표하는 업종 — 점포가 가장 많은 업종(기타 제외) */
+export const topCat = (p: Place) => catsOf(p).find((c) => c !== "기타" && p.perStore[c].eveHour > 0) ?? "기타";
+
+/** 동만 고르고 가게는 아직 안 정한 사장님의 예시 가게 — 그 상권의 대표 업종, 위치는 상권 가운데 (2026-12-18 밤) */
+export function areaShop(p: Place): Shop {
+  const cat = topCat(p);
+  return { id: regionShopId(p.cd), addr: p.where, cat, kind: KIND[cat] ?? cat, lon: p.center.lon, lat: p.center.lat };
+}
+
 /** 삼청동 밖 상권에 등록한 가게 — 주소 대신 구·동, 위치는 상권 가운데 */
 export function regionShop(owner: Owner, p: Place): Shop {
   const cat = owner.region && p.perStore[owner.region.cat] ? owner.region.cat : "기타";

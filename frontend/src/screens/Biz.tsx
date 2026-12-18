@@ -1,17 +1,19 @@
 // 기업 — 팝업 공고 보고 입찰 (#/biz, 내 입찰 ?tab=mine). 대문 기업 배너로 들어온다. 정의: docs/screens.md §6.2 · product-plan.md §12
-// 공고 두 가지: 서울시·자치구 기간 공고(빈 점포, 1주·1달) · 사장님 오늘 밤 공고(늦게 여는 가게 앞, 그 밤 하루)
+// 공고: 서울시·자치구 기간 공고(빈 점포, 1주·1달). 기업은 모집 마감 전에 미리 신청(입찰)한다 — '오늘 밤' 가게 앞 공고는 2026-12-18 밤에 뺐다
+// 위에 기업명 칸을 따로 두고, 열린 공고는 목록 바로 위에서 지역 · 마감일(이날까지 마감되는 공고, shadcn 달력)로 거른다
 // 높은 입찰 순으로 '기업 자리' 수만큼 낙찰(시장가, 낸 값 그대로). 공고·입찰은 이 기기에만(lib/notices.ts)
-import { ArrowRight, Building2, CalendarRange, Gavel, MoonStar, Printer } from "lucide-react";
+import { ArrowRight, Building2, CalendarDays, CalendarRange, Gavel, Printer } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ko } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
-import { Chips, Dot, Empty, Page, PageHead } from "@/app/bits";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Chips, Empty, Page, PageHead } from "@/app/bits";
 import { bidState, closeText, demoHistory, isOpen, isSettled, MAX_BRAND, periodText, placeBid, standing, withdrawBid, wonText, ymd, type Bid, type BidState, type Notice } from "../lib/notices";
 import { href, useSync } from "../sync";
 import { useLiveBoard } from "../useBoard";
 import { NoticeDetail } from "./BizNotice";
 
-type Filter = "all" | "term" | "night";
-const FILTER: Record<Filter, string> = { all: "전체", term: "기간 공고", night: "오늘 밤" };
 /** 내 입찰의 세 묶음 — 진행 중(마감 전) · 낙찰(운영 전·운영 중) · 완료(기간이 끝남 · 낙찰 못 함) */
 const STATES: readonly BidState[] = ["open", "won", "done"];
 const STATE: Record<BidState, { label: string; empty: string }> = {
@@ -34,7 +36,10 @@ export function Biz({ tab, notice = null }: { tab: string | null; notice?: strin
   const { room } = useSync();
   const board = useLiveBoard();
   const [brand, setBrand] = useState(board.brand);
-  const [filter, setFilter] = useState<Filter>("all");
+  // 필터 — 지역(공고에 있는 지역만) · 마감일(이날까지 모집이 끝나는 공고)
+  const [region, setRegion] = useState("");
+  const [until, setUntil] = useState("");
+  const regions = [...new Set(board.notices.map((n) => n.areaName))].sort((a, b) => a.localeCompare(b, "ko"));
   const mineOnly = tab === "mine";
   const [state, setState] = useState<BidState>("open");
   // 내 입찰 = 지금 공고판에서 내가 낸 것 + 예시 이력(낙찰 · 완료)
@@ -43,7 +48,8 @@ export function Biz({ tab, notice = null }: { tab: string | null; notice?: strin
   const bidsOf = (n: Notice) => board.bids[n.id] ?? history.bids[n.id] ?? [];
   const mine = [...board.notices, ...history.notices].filter((n) => bidsOf(n).some((b) => b.mine));
   const byState = (k: BidState) => mine.filter((n) => bidState(n, bidsOf(n)) === k);
-  const list = mineOnly ? byState(state) : board.notices.filter((n) => filter === "all" || n.kind === filter);
+  const list = mineOnly ? byState(state) : board.notices.filter((n) => (!region || n.areaName === region) && (!until || ymd(new Date(n.closes)) <= until));
+  const filtered = !!(region || until);
   const detailOf = (n: Notice) => href("/biz", room, tab, { notice: n.id });
 
   // 공고 상세 — 카드의 [상세 보기]. 없는 공고(지워졌거나 날짜가 지남)면 목록으로 떨어진다
@@ -56,22 +62,54 @@ export function Biz({ tab, notice = null }: { tab: string | null; notice?: strin
       <PageHead
         icon={<Building2 className="size-6 text-muted-foreground" aria-hidden />}
         title={mineOnly ? "내 입찰" : "골목 팝업 공고"}
-        sub={mineOnly ? "진행 중 · 낙찰 · 완료로 나눠 봐요. 끝난 팝업은 영수증을 뽑을 수 있어요" : "서울시 골목의 빈 점포(1주·1달)와 오늘 밤 늦게 여는 가게 앞 자리예요. 높은 입찰 순으로 기업 자리만큼 낙찰돼요"}
+        sub={mineOnly ? "진행 중 · 낙찰 · 완료로 나눠 봐요. 끝난 팝업은 영수증을 뽑을 수 있어요" : "서울시 골목의 빈 점포(1주·1달) 공고예요. 모집 마감 전에 미리 신청하면, 마감 때 높은 입찰 순으로 기업 자리만큼 낙찰돼요"}
       />
 
       {!mineOnly && (
-        <div className="mb-5 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-3xl border border-border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:p-5">
-          <label className="grid gap-1.5">
-            <span className="text-[13px] font-medium text-muted-foreground">우리 브랜드 이름 (입찰에 붙어요)</span>
-            <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={MAX_BRAND} placeholder="예: 야간 음료 체험관" className="min-h-11 min-w-0 rounded-lg border border-border bg-background px-3 text-base" />
-          </label>
-          <Chips value={filter} options={["all", "term", "night"] as const} format={(v) => FILTER[v]} onChange={setFilter} label="공고 종류" />
-        </div>
+        <section aria-labelledby="biz-brand" className="mb-6 grid gap-3 rounded-3xl border border-border bg-card p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-center md:p-5">
+          <div className="min-w-0">
+            <h2 id="biz-brand" className="flex items-center gap-2 text-base font-bold">
+              <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden /> 기업명
+            </h2>
+            <p className="mt-0.5 wrap-text text-sm text-muted-foreground">입찰에 이 이름이 붙어요. 이 기기에 기억해요.</p>
+          </div>
+          <input aria-labelledby="biz-brand" value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={MAX_BRAND} placeholder="예: 야간 음료 체험관" className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-base font-semibold" />
+        </section>
       )}
 
       {mineOnly && (
         <div className="mb-5">
           <Chips value={state} options={STATES} format={(k) => `${STATE[k].label} ${byState(k).length}`} onChange={setState} label="입찰 상태" />
+        </div>
+      )}
+
+      {!mineOnly && (
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <p className="text-[15px] font-semibold" aria-live="polite">
+            {filtered ? `조건에 맞는 공고 ${list.length}건` : `열린 공고 ${list.length}건`}
+          </p>
+          <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+            <label className="grid min-w-0 flex-1 basis-36 gap-1 sm:flex-none">
+              <span className="text-[13px] font-medium text-muted-foreground">지역</span>
+              <select value={region} onChange={(e) => setRegion(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-border bg-background px-3 text-base sm:w-44">
+                <option value="">전체 지역</option>
+                {regions.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid min-w-0 flex-1 basis-44 gap-1 sm:flex-none">
+              <span className="text-[13px] font-medium text-muted-foreground">모집 마감</span>
+              <UntilPicker value={until} today={day} onChange={setUntil} />
+            </div>
+            {filtered && (
+              <Button type="button" variant="ghost" size="lg" onClick={() => (setRegion(""), setUntil(""))}>
+                필터 지우기
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -90,17 +128,59 @@ export function Biz({ tab, notice = null }: { tab: string | null; notice?: strin
           </div>
         </Empty>
       ) : (
-        <Empty pose="sleep" title="지금 열린 공고가 없어요">
-          오늘 밤 공고는 가게가 늦게 열기로 하면 올라와요.
+        <Empty pose="sleep" title={filtered ? "고른 조건에 맞는 공고가 없어요" : "지금 열린 공고가 없어요"}>
+          {filtered ? (
+            <div className="mt-4">
+              <Button type="button" variant="outline" onClick={() => (setRegion(""), setUntil(""))}>
+                필터 지우기
+              </Button>
+            </div>
+          ) : (
+            "서울시가 골목 빈 점포 공고를 올리면 여기에 떠요."
+          )}
         </Empty>
       )}
-
-      <div className="mt-6 grid gap-1.5 text-sm text-muted-foreground">
-        <p className="wrap-text">빈 점포는 그 골목 가게 → 같은 자치구 마켓 셀러(가게 없는 주민, 추첨) → 기업 순으로 나눠요. 기업 낙찰금 일부는 셀러 자리료 보조와 상인회 기금으로 가요.</p>
-        <p className="wrap-text">판매보다 체험·시음 중심으로 열고, 방문객에게 주변 늦게 여는 가게를 안내해 주세요. 한 기업이 같은 골목을 연달아 낙찰받을 수는 없어요.</p>
-        <p className="wrap-text">데모 — 예시 공고와 다른 기업 입찰가는 예시예요. 입찰은 이 기기에만 저장돼요.</p>
-      </div>
     </Page>
+  );
+}
+
+const toDate = (d: string) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+/** 마감일 필터 — 이날까지 모집이 끝나는 공고만. shadcn Calendar · Popover, 오늘 전은 못 고른다 */
+function UntilPicker({ value, today, onChange }: { value: string; today: string; onChange(v: string): void }) {
+  const [open, setOpen] = useState(false);
+  const d = value ? toDate(value) : null;
+  const text = d ? `${d.getMonth() + 1}월 ${d.getDate()}일까지` : "전체 날짜";
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" aria-label={`모집 마감일 고르기 — 지금 ${text}`} className="h-auto min-h-11 w-full justify-start gap-2 rounded-lg px-3 text-left text-base font-normal whitespace-normal sm:w-48">
+          <CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 wrap-text">{text}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={6} className="w-auto p-0">
+        <Calendar
+          mode="single"
+          locale={ko}
+          defaultMonth={d ?? toDate(today)}
+          selected={d ?? undefined}
+          onSelect={(_, day) => {
+            onChange(ymd(day));
+            setOpen(false);
+          }}
+          disabled={{ before: toDate(today) }}
+          className="p-2 [--cell-size:--spacing(11)]"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2">
+          <p className="min-w-0 flex-1 basis-40 wrap-text text-xs text-muted-foreground">고른 날까지 모집이 끝나는 공고만 보여요.</p>
+          {value && (
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full px-4" onClick={() => (onChange(""), setOpen(false))}>
+              날짜 지우기
+            </Button>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -115,10 +195,9 @@ function NoticeCard({ n, bids, brand, detailHref }: { n: Notice; bids: Bid[]; br
   const submit = () => {
     const v = typed;
     const err = placeBid(n, brand, v);
-    setMsg(err ? { ok: false, text: err } : { ok: true, text: `${wonText(v)}으로 입찰했어요` });
+    setMsg(err ? { ok: false, text: err } : { ok: true, text: `${wonText(v)}으로 신청했어요 · 모집 마감 때 낙찰이 정해져요` });
   };
-  const Kind = n.kind === "term" ? CalendarRange : MoonStar;
-  // 기간 공고는 기간 전체로 입찰한다 — 하루당 값을 옆에 계산해 보여 준다 (오늘 밤 공고는 하루뿐이라 없음)
+  // 기간 전체로 입찰한다 — 하루당 값을 옆에 계산해 보여 준다
   const term = n.nights > 1;
   const day = (v: number) => (term ? ` (하루 ${perNight(v, n.nights)})` : "");
   const typed = Math.round(Number(amount.replace(/[,\s]/g, "")) * 10_000);
@@ -126,9 +205,8 @@ function NoticeCard({ n, bids, brand, detailHref }: { n: Notice; bids: Bid[]; br
   return (
     <li className="flex flex-col rounded-3xl border border-border bg-card p-5">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
-        <Kind className="size-4" aria-hidden />
-        {n.kind === "term" ? `기간 공고 · 서울시${n.gu ? ` ${n.gu}` : ""}` : "오늘 밤 · 늦게 여는 가게 앞"}
-        {n.kind === "night" && <Dot className="bg-lit" />}
+        <CalendarRange className="size-4" aria-hidden />
+        {`기간 공고 · 서울시${n.gu ? ` ${n.gu}` : ""}`}
         {n.demo && <span className="font-normal">· 예시</span>}
       </p>
       <h2 className="mt-1 wrap-text text-xl font-bold tracking-tight">{n.areaName}</h2>
@@ -149,10 +227,10 @@ function NoticeCard({ n, bids, brand, detailHref }: { n: Notice; bids: Bid[]; br
       )}
 
       <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <Kv k={n.kind === "term" ? `기업 자리 · 빈 점포 ${n.spots.length}곳 중` : "기업 자리"} v={`${n.brandSlots}자리`} />
+        <Kv k={`기업 자리 · 빈 점포 ${n.spots.length}곳 중`} v={`${n.brandSlots}자리`} />
         <Kv k={term ? `최소 입찰가 · ${n.nights}밤 전체` : "최소 입찰가"} v={`${wonText(n.minBid)}${day(n.minBid)}`} />
         <Kv k="입찰" v={`${bids.length}건${st.top !== null ? ` · 최고 ${wonText(st.top)}${day(st.top)}` : ""}`} />
-        <Kv k="마감" v={closeText(n)} />
+        <Kv k="모집 마감" v={closeText(n)} />
       </dl>
 
       {st.mine && (
@@ -172,7 +250,7 @@ function NoticeCard({ n, bids, brand, detailHref }: { n: Notice; bids: Bid[]; br
           }}
         >
           <label htmlFor={id} className="text-[13px] font-medium text-muted-foreground">
-            입찰가 ({n.kind === "term" ? `기간 전체 ${n.nights}밤` : "그 밤 하루"}) · 단위 만 원
+            입찰가 (기간 전체 {n.nights}밤) · 단위 만 원
           </label>
           <div className="flex flex-wrap gap-2">
             {/* 숫자는 치는 대로 쉼표를 찍고, 칸 안 오른쪽에 단위를 보여 준다 */}
@@ -181,7 +259,7 @@ function NoticeCard({ n, bids, brand, detailHref }: { n: Notice; bids: Bid[]; br
               <span id={`${id}-unit`} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm font-medium text-muted-foreground">만 원</span>
             </span>
             <Button type="submit" size="lg">
-              {st.mine ? "입찰 바꾸기" : "입찰하기"}
+              {st.mine ? "신청 바꾸기" : "미리 신청하기"}
             </Button>
             {st.mine && (
               <Button type="button" size="lg" variant="outline" onClick={() => (withdrawBid(n.id), setMsg(null))}>
@@ -203,7 +281,7 @@ function NoticeCard({ n, bids, brand, detailHref }: { n: Notice; bids: Bid[]; br
       ) : (
         <div className="mt-auto grid gap-2 pt-4">
           <p className="wrap-text text-sm text-muted-foreground">
-            {settled ? "팝업 기간이 끝났어요 · 정산 완료 (예시)" : st.mine?.win ? `낙찰됐어요 · 팝업 기간 ${periodText(n)}` : "입찰이 마감됐어요"}
+            {settled ? "팝업 기간이 끝났어요 · 정산 완료 (예시)" : st.mine?.win ? `낙찰됐어요 · 팝업 기간 ${periodText(n)}` : "모집이 마감됐어요"}
           </p>
           {settled && (
             <>

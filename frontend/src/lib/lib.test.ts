@@ -39,13 +39,13 @@ describe("조건부 약속 매칭", () => {
     const pledges: Pledge[] = demo.pledges.map((p) => P(p.shop, p.until, p.minShops));
     const before = resolve(pledges);
     expect(openAtLeast(before, 24)).toBe(0);
-    expect(openAtLeast(before, 23)).toBe(4);
+    expect(openAtLeast(before, 23)).toBe(0);
     expect(waiting(pledges, before, 24).length).toBe(3);
     expect(pledges.every((p) => p.tiers.every((t) => t.minShops === MIN_TEAMS))).toBe(true);
     const after = withPledge(pledges, P(demo.me, 24, MIN_TEAMS));
     expect(openAtLeast(after, 24)).toBe(4);
-    expect(openAtLeast(after, 23)).toBe(8);
-    expect(groups(after).map((g) => g.until)).toEqual([24, 23]);
+    expect(openAtLeast(after, 23)).toBe(4);
+    expect(groups(after).map((g) => g.until)).toEqual([24]);
   });
 });
 
@@ -328,16 +328,15 @@ describe("사장님 첫 방문 — 지역 → 상호·주소", async () => {
     clearOwner();
     expect(ownerNow()).toBeNull();
   });
-  it("첫 화면에서 고른 방식은 남고, 가게를 정하면 묻는 화면이 닫힌다", async () => {
-    const { setStart, startNow, askShop } = await import("./owner");
+  it("첫 화면에서 고른 방식은 남는다", async () => {
+    const { setStart, startNow } = await import("./owner");
     setStart("join");
     expect(startNow()).toBe("join");
     setStart("lead");
     expect(startNow()).toBe("lead");
-    // 가게를 지워도(가게 바꾸기) 고른 방식은 그대로 — 첫 화면을 다시 묻지 않는다
+    // 가게를 지워도(지역 바꾸기) 고른 방식은 그대로 — 첫 화면을 다시 묻지 않는다
     clearOwner();
     expect(startNow()).toBe("lead");
-    askShop();
     expect(setOwner("삼청 국숫집", shopsNear(alleyCenter)[0].s.id)).toBe(true);
     clearOwner();
   });

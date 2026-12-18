@@ -104,6 +104,9 @@ export const SAMPLE_APPLICANTS: Applicant[] = [
   { id: "b4", tier: "brand", label: "뷰티 브랜드 팝업", bid: 260_000 },
 ];
 
+/** 대문 입찰 예시는 빈 점포 공고의 가장 짧은 기간인 1주(7밤)로 보여 준다 — 한 밤 예시 금액 × 7 (2026-12-18 밤 요청). 배정·비율 계산은 한 밤 기준 그대로 */
+export const WEEK_NIGHTS = 7;
+
 /** 예시 한 밤의 배정과 기업 낙찰금이 나뉘는 곳 */
 export function sampleNight(r: Rules = SAMPLE_RULES, applicants: readonly Applicant[] = SAMPLE_APPLICANTS) {
   const a = allocate(r, applicants);

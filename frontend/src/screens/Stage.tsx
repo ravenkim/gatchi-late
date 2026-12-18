@@ -17,11 +17,14 @@ import { shopById } from "../store";
 import { createRoom, hostOp, href, savedHost, useSync, type Host } from "../sync";
 import { AlleyMap } from "../ui/AlleyMap";
 import { useWidth } from "../ui/useWidth";
+import { useApprovals } from "../lib/approvals";
+import { litOf } from "../lib/lit";
 
 const PULSE_MS = 900;
 
 export function Stage({ room }: { room: string | null }) {
   const sync = useSync();
+  const approvals = useApprovals();
   const [host, setHost] = useState<Host | null>(() => {
     const h = savedHost();
     return h && (!room || h.id === room) ? h : null;
@@ -62,9 +65,13 @@ export function Stage({ room }: { room: string | null }) {
   const joinUrl = room ? `${origin}/${href("/join", room)}` : "";
   const qr = useMemo(() => (joinUrl ? renderSVG(joinUrl, { border: 2, whiteColor: "#ffffff", blackColor: "#000000" }) : ""), [joinUrl]);
 
-  const now = resolve(sync.pledges);
+  // 켜짐 = 성립 + 서울시 승인 (lib/lit.ts)
+  const now = litOf(sync.pledges, approvals);
   const n24 = openAtLeast(now, 24);
   const wait24 = waiting(sync.pledges, now, 24).length;
+  // 4곳이 모였지만(성립) 서울시 승인 전인 가게
+  const formed = resolve(sync.pledges);
+  const held24 = openAtLeast(formed, 24) - n24;
   const gs = groups(now);
 
   // 방금 켜진 가게 → 한 번 커졌다 돌아옴, 24시 골목이 켜지는 순간 → 제목 강조
@@ -154,6 +161,8 @@ export function Stage({ room }: { room: string | null }) {
         <h2 className={cn("flex flex-wrap items-center gap-4 text-[44px] leading-[56px] font-bold tracking-tight transition-transform duration-300", moment && "moment")} style={{ transformOrigin: "left center" }} aria-live="polite">
           {n24 > 0 ? (
             <span><span className="text-lit">{hourLabel(24)}까지 {n24}곳</span>, 골목에 불이 켜졌어요</span>
+          ) : held24 > 0 ? (
+            <span>&lsquo;{THEMES[0]}&rsquo; <span className="tabular-nums">{held24}</span>곳이 모였어요 · 서울시 승인 대기</span>
           ) : wait24 > 0 ? (
             <span>{hourLabel(24)} 테마 &lsquo;{THEMES[0]}&rsquo; <span className="tabular-nums">{wait24}</span>곳이 기다려요</span>
           ) : (
@@ -171,13 +180,14 @@ export function Stage({ room }: { room: string | null }) {
           {guests.slice(0, 5).map((p) => {
             const s = shopById.get(p.shop);
             const on = now.has(p.shop);
+            const held = !on && formed.has(p.shop);
             return (
               <li key={p.shop} className={cn("grid grid-cols-[1fr_auto_auto] items-center gap-5 border-b border-border px-1 py-2.5", p.at === newest && "feed-fresh")}>
                 <span className="truncate">
                   {s?.addr ?? p.shop} <span className="text-muted-foreground">· {s?.kind}{p.by === "bot" ? " · 자동" : ""}</span>
                 </span>
                 <span className="text-muted-foreground tabular-nums">{groupOf(p) ? `${groupOf(p)!.theme} · ` : ""}{p.tiers.map((t) => hourLabel(t.until)).join(" / ")}</span>
-                <Badge className={cn("h-8 rounded-full px-3 text-base", on ? "bg-lit text-lit-foreground" : "bg-secondary text-secondary-foreground")}>{on ? "성립" : "대기"}</Badge>
+                <Badge className={cn("h-8 rounded-full px-3 text-base", on ? "bg-lit text-lit-foreground" : "bg-secondary text-secondary-foreground")}>{on ? "켜짐" : held ? "승인 대기" : "대기"}</Badge>
               </li>
             );
           })}

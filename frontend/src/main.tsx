@@ -10,6 +10,7 @@ import { Join } from "./screens/Join";
 import { Merchant } from "./screens/Merchant";
 import { Seoul } from "./screens/Seoul";
 import { SeoulPopup } from "./screens/SeoulPopup";
+import { SeoulPopupAdd } from "./screens/SeoulPopupAdd";
 import { SeoulApprove } from "./screens/SeoulApprove";
 import { Stage } from "./screens/Stage";
 import { Tonight } from "./screens/Tonight";
@@ -85,7 +86,7 @@ function App() {
   const page =
     path === "/owner" ? <Merchant tab={tabOf(path, tab)} />
     : path === "/tonight" ? <Tonight tab={tabOf(path, tab)} area={route.area} spot={route.spot} ev={route.ev} />
-    : path === "/seoul" ? (tabOf(path, tab) === "popup" ? <SeoulPopup /> : tabOf(path, tab) === "approve" ? <SeoulApprove /> : <Seoul />)
+    : path === "/seoul" ? (tabOf(path, tab) === "popup" ? <SeoulPopup notice={route.notice} /> : tabOf(path, tab) === "post" ? <SeoulPopupAdd /> : tabOf(path, tab) === "approve" ? <SeoulApprove /> : <Seoul />)
     : path === "/biz" ? <Biz tab={tabOf(path, tab)} notice={route.notice} />
     : path === "/join" ? <Join />
     : path === "/twin" ? (

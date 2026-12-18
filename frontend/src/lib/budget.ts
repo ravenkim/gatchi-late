@@ -57,7 +57,7 @@ export const BUDGET: Stage[] = [
   {
     step: "확산",
     when: "2027 하반기부터 1년",
-    scope: "닫히는 골목 20곳",
+    scope: "유동인구 대비 매출이 적은 상권 20곳",
     staff: [
       { role: "pm", n: 1, months: 12 },
       { role: "dev", n: 2, months: 12 },
@@ -76,7 +76,7 @@ export const BUDGET: Stage[] = [
   {
     step: "플랫폼",
     when: "2028년부터 해마다",
-    scope: "닫히는 골목 153곳 전체",
+    scope: "유동인구 대비 매출이 적은 상권 153곳 전체",
     staff: [
       { role: "pm", n: 1, months: 6 },
       { role: "dev", n: 1, months: 12 },

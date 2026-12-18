@@ -1,7 +1,7 @@
 // 손님 — "오늘 밤 어디 가지?"  다섯 기능 탭(주소 ?tab=): 오늘 밤 골목 · 막차 · 핫플(+늦게까지 상권) · 축제 · 야경
 // 탭 줄은 Shell이 그린다 (src/app/nav.ts)
 // 기획: docs/product-plan.md §5.3 · 화면: docs/design-system.md §8.4
-import { Box, CalendarDays, ChevronRight, Clock, Flame, LocateFixed, Map as MapIcon, MapPin, MoonStar, PartyPopper, Search, Sparkles, Thermometer, TrainFront, Users, X } from "lucide-react";
+import { Box, CalendarDays, ChevronRight, Clock, LocateFixed, Map as MapIcon, MapPin, MoonStar, PartyPopper, Search, Sparkles, Thermometer, TrainFront, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,14 +9,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
-import { Dot, Empty, NaverLink, OutLink, Page, Panel } from "@/app/bits";
+import { Dot, Empty, NaverLink, Page, Panel } from "@/app/bits";
 import { PhotoCredit, PlacePhoto } from "@/app/PlacePhoto";
 import { cn } from "@/lib/utils";
-import { groups, MIN_TEAMS, openAtLeast, resolve, waiting } from "../lib/match";
+import { groups, MIN_TEAMS, openAtLeast, waiting } from "../lib/match";
 import { dayLabel, groupOf, periodDays, themeGroups } from "../lib/theme";
 import { kstDate } from "../lib/events";
 import { forget, howFar, locate, myCenter, useGeo, type Geo } from "../lib/geo";
-import { payLevel } from "../lib/live";
 import { hourLabel, pct } from "../lib/model";
 import { alleyCenter, distLabel, isEvening, latestHour, latestHourOn, lateSpot, meters, nearbyEvents, nearbySpots, nightSource, walkMin, type LatLon, type NightSpot } from "../lib/nearby";
 import { allStations, clock, leftLabel, LINE_COLOR, plusMin, routeTo, SPARE_MIN, stationNames, stationsNow, transitSource, type RouteResult, type StationNow } from "../lib/transit";
@@ -32,9 +31,17 @@ import { areaOf, SAMCHEONG, SAMCHEONG_CD, spotByCd } from "../lib/area";
 import { setHome, useHome } from "../lib/home";
 import { fairSort } from "../lib/fair";
 import { EAT_MIN, lastOrder, type LastOrder } from "../lib/lastOrder";
-import { AreaRecs, AreaView, FlowBar, HomeAsk, HomeLine, NeedLocation, PickArea } from "./tonight/Flow";
+import { cookLabel, perkLabel, useMateInfo } from "../lib/mates";
+import { AreaRecs, AreaView, FlowBar, HomeAsk, HomeLine, NeedLocation, PickArea, SpotEvents } from "./tonight/Flow";
+import { useSpotEvents } from "../lib/spotEvents";
+import { eventLayer } from "../twin/pois";
+
+/** 삼청동 상권 — 관제와 같은 이벤트 계산(lib/spotEvents.ts) */
+const SAM_CDS: string[] = SAMCHEONG_CD ? [SAMCHEONG_CD] : [];
 import { DestPicker, lastBest, NightBusLine, RouteBox } from "./tonight/train";
 import { useWidth } from "../ui/useWidth";
+import { useApprovals } from "../lib/approvals";
+import { litOf } from "../lib/lit";
 
 type TabId = "alley" | "train" | "hot" | "fest" | "night";
 
@@ -87,6 +94,8 @@ export function Tonight({ tab, area: areaKey = null, spot: spotCd = null, ev = n
   if (!home && !later) flow = <HomeAsk />;
   else if (!areaKey) flow = <PickArea events={events} soon={evData?.soon ?? []} />;
   else if (alley) flow = <AlleyTab trip={trip} back={spot && areaKey !== "samcheong" && area ? { href: href("/tonight", sync.room, null, { area: area.key }), label: `${area.name} 추천` } : undefined} />;
+  // 내 위치 근처(상권·행사를 아직 안 고름)는 따로 화면을 두지 않고 1단계에서 내 위치 쪽을 펼친다 — 뒤로 와도 위 두 버튼이 그대로(2026-12-18 밤)
+  else if (areaKey === "my" && !spot && !venue) flow = <PickArea events={events} soon={evData?.soon ?? []} near />;
   else if (!area) flow = areaKey === "my" ? <NeedLocation /> : <PickArea events={events} soon={evData?.soon ?? []} />;
   else flow = <AreaView area={area} spot={spot} venue={venue} events={events} st={st} route={route} />;
 
@@ -131,12 +140,21 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
   const sync = useSync();
   const live = useLive();
   const pledges = sync.pledges;
-  const now = resolve(pledges);
+  const approvals = useApprovals();
+  // 켜짐 = 성립 + 서울시 승인 (lib/lit.ts)
+  const now = litOf(pledges, approvals);
+  // 삼청동 예시 1묶음(lib/seongsuDemo.ts) — 관제 삼청로와 같은 계산·같은 3D 구역 (2026-12-18 밤 요청 "삼청동에도 더미데이터, 관제에서 동일하게 사용자랑")
+  const samEv = useSpotEvents(SAM_CDS);
+  const demoN = useMemo(() => (samEv.get(SAM_CDS[0] ?? "")?.list ?? []).filter((e) => e.demo).reduce((n, e) => n + e.shops.length, 0), [samEv]);
+  const evLayer = useMemo(() => eventLayer(samEv), [samEv]);
+  const samSpot = SAMCHEONG_CD ? spotByCd.get(SAMCHEONG_CD) : undefined;
   // 같은 마감 시각 안의 가게 순서는 기기마다 다르게 — 늘 같은 가게가 맨 위에 오지 않게 (lib/fair.ts)
   const gs = groups(now).map((g) => ({ ...g, shops: fairSort(g.shops, () => 0, (id) => id, 1) }));
   // 사장님들이 대표 신청 때 적은 테마·혜택 (lib/theme.ts) — 켜진 묶음과 아직 모으는 묶음
   const themes = themeGroups(pledges, now);
   const themeOf = new Map(pledges.map((p) => [p.shop, groupOf(p)?.theme]));
+  // 사장님이 신청할 때 적은 조리시간(이 기기에만 있다) — 마지막 주문 추천을 그 가게에 맞춘다
+  const mateInfo = useMateInfo();
   const [selected, setSelected] = useState<string | null>(null);
   const [mapRef, mapW] = useWidth<HTMLDivElement>(720);
   const pendingHours = [...new Set(pledges.flatMap((p) => p.tiers.map((t) => t.until)))].filter((h) => waiting(pledges, now, h).length > 0);
@@ -144,9 +162,10 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
   const { data: evData } = useEvents();
   const goal = route?.routes[0];
   const pois = useMemo(
-    () => tonightPOIs(st.filter((x) => stOn.has(x.st.id)), evData?.events ?? [], nowMs, route).filter((p) => p.kind !== "shop" && p.kind !== "popup" && show[p.kind]),
+    () => tonightPOIs(st.filter((x) => stOn.has(x.st.id)), evData?.events ?? [], nowMs, route).filter((p) => p.kind !== "shop" && p.kind !== "popup" && p.kind !== "me" && show[p.kind]),
     [st, stOn, evData, nowMs, show, route],
   );
+  const allPois = useMemo(() => [...evLayer.pois, ...pois], [evLayer, pois]);
   const views = useMemo(() => {
     const pledged = new Set(pledges.map((p) => p.shop));
     const m = new Map<string, ShopView>();
@@ -165,14 +184,12 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
   const best = lastBest(st);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
-      <div className="order-1 min-w-0 lg:col-span-12">
-        <FlowBar step={3} back={back?.href ?? href("/tonight", sync.room, null)} backLabel={back?.label ?? "지역 바꾸기"} />
-      </div>
+      <FlowBar back={back?.href ?? href("/tonight", sync.room, null)} backLabel={back?.label ?? "지역 바꾸기"} />
       <div className="order-1 min-w-0 lg:col-span-8">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
             <p className="text-2xl font-bold tracking-tight md:text-[28px]" aria-live="polite">
-              삼청동 오늘 늦게까지 여는 가게 <span className="text-lit tabular-nums">{now.size}곳</span>
+              삼청동 오늘 늦게까지 여는 가게 <span className="text-lit tabular-nums">{now.size + demoN}곳</span>
             </p>
             <button
               type="button"
@@ -209,7 +226,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
           </span>
         </div>
         {view === "3d" ? (
-          <Alley3D views={views} pois={pois} shops={show.shops} selected={selected} onPick={setSelected} className="h-[440px] md:h-[520px]" fallback={map2d} />
+          <Alley3D views={views} pois={allPois} zones={evLayer.zones} shops={show.shops} selected={selected} onPick={setSelected} className="h-[440px] md:h-[520px]" fallback={map2d} />
         ) : (
           map2d
         )}
@@ -247,9 +264,10 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
                   <Dot className={cn("mt-1.5", t.lit > 0 ? "bg-lit" : "bg-dot")} />
                   <span className="min-w-0">
                     <span className="block wrap-text font-semibold">{t.theme}</span>
+                    {t.perk && <span className="block wrap-text text-sm text-positive">혜택 · {t.perk}</span>}
                     <span className="block wrap-text text-xs text-muted-foreground">
-                      {t.lit > 0 ? `${t.lit}곳이 ${hourLabel(t.until)}까지 함께 열어요` : `${t.shops.length}곳이 모으는 중 · ${MIN_TEAMS}곳이면 켜져요`}
-                      {periodDays(t.to, kstDate(Date.now())) > 1 && ` · ${dayLabel(t.to!)}까지 매일 밤`}
+                      {t.lit > 0 ? `${t.lit}곳이 ${hourLabel(t.until)}까지 함께 열어요` : `${t.shops.length}곳이 모으는 중 · ${MIN_TEAMS}곳이 모이고 서울시가 승인하면 켜져요`}
+                      {periodDays(t.to, kstDate(Date.now()), t.from) > 1 && ` · ${t.from && t.from > kstDate(Date.now()) ? `${dayLabel(t.from)}부터 ` : ""}${dayLabel(t.to!)}까지 매일 밤`}
                     </span>
                   </span>
                 </li>
@@ -257,12 +275,14 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
             </ul>
           </Panel>
         )}
+        {samSpot && <SpotEvents spot={samSpot} demoOnly />}
         {gs.map((g) => (
           <Panel key={g.until} title={<span><span className="text-lit">{hourLabel(g.until)}</span>까지</span>} meta={`${openAtLeast(now, g.until)}곳`}>
             <ul className="divide-y divide-border">
               {g.shops.map((id) => {
                 const s = shopById.get(id)!;
-                const lo = lastOrder(s, g.until, home, nowMs);
+                const cook = mateInfo[id]?.cook;
+                const lo = lastOrder(s, g.until, home, nowMs, cook);
                 return (
                   <li key={id} className="flex items-center gap-2">
                     <button
@@ -274,7 +294,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
                       <Dot className="bg-lit" />
                       <span className="min-w-0">
                         <span className="block line-clamp-3 wrap-text font-medium">{s.addr}</span>
-                        <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{s.kind}{themeOf.get(id) ? ` · ${themeOf.get(id)}` : ""}</span>
+                        <span className="block line-clamp-2 wrap-text text-xs text-muted-foreground">{s.kind}{themeOf.get(id) ? ` · ${themeOf.get(id)}` : ""}{cook ? ` · ${cookLabel(cook)}` : ""}{mateInfo[id]?.perk ? ` · ${perkLabel(mateInfo[id]?.perk)}` : ""}</span>
                         {lo && <LastOrderLine lo={lo} />}
                       </span>
                     </button>
@@ -288,7 +308,7 @@ function AlleyTab({ trip, back }: { trip: Trip; back?: { href: string; label: st
         {gs.length > 0 && (
           <p className="px-1 text-xs text-muted-foreground wrap-text">
             마지막 주문 = {home ? `집(${home}) 가는 막차에 맞춰 가게에서 나설 시각과 가게 마감 중 이른 쪽` : "가게 마감"} − 다 먹기까지 걸리는 시간
-            (업종 평균으로 잡음: {Object.entries(EAT_MIN).map(([k, v]) => `${k} ${v}분`).join(" · ")}). 역까지 걷는 거리는 가게마다 따로 계산해요.
+            (업종 평균으로 잡음: {Object.entries(EAT_MIN).map(([k, v]) => `${k} ${v}분`).join(" · ")}). 사장님이 조리시간을 적은 가게는 그 시간에 맞춰요. 역까지 걷는 거리는 가게마다 따로 계산해요.
           </p>
         )}
         {gs.length > 0 && <div className="px-1"><HomeLine /></div>}
@@ -382,7 +402,7 @@ function stationLine(s: StationNow, route?: RouteResult | null) {
 }
 
 // shop·popup 표지판은 지역 3D(twin/pois.ts)에서만 쓴다 — 삼청동 골목 지도의 켜고 끄기에는 없다
-type ShowKey = Exclude<POI["kind"], "shop" | "popup"> | "shops";
+type ShowKey = Exclude<POI["kind"], "shop" | "popup" | "me"> | "shops";
 const SHOW: { key: ShowKey; label: string; dot: string }[] = [
   { key: "shops", label: "같이 늦게 가게", dot: "bg-lit" },
   { key: "subway", label: "지하철 막차", dot: "bg-[#ef7c1c]" },
@@ -469,37 +489,66 @@ function LiveStrip({ live }: { live: Live }) {
       </div>
       <div className="px-5 pb-5">
       <PhotoCredit code={live.area.code} cat={live.area.cat ?? "발달상권"} className="pt-1 pb-3 text-right text-muted-foreground/80" />
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <Stat icon={<Users className="size-4" />} k="혼잡" v={<Congest level={live.congest} />} />
-        <Stat icon={<Flame className="size-4" />} k="카드 결제" v={payLevel(live.cmrcl?.level)} />
-        <Stat icon={<Thermometer className="size-4" />} k="기온" v={live.weather ? `${live.weather.temp.toFixed(0)}°` : "—"} />
-      </div>
+      <NowStats live={live} />
       </div>
     </section>
   );
 }
 
-function Stat({ icon, k, v }: { icon: ReactNode; k: string; v: ReactNode }) {
+/** 기온 반올림 — -0.3°가 "-0°"로 보이지 않게 */
+const deg = (t: number) => Math.round(t) || 0;
+
+/**
+ * 지금 사람 · 기온 두 칸 (2026-12-19 요청 "기온이랑 인구 ui 개선") — 이름표 위, 큰 숫자, 아래 한 줄 풀이.
+ * 사람 풀이는 예보 끝 시각까지 늘고 주는 정도(`trend`), 기온 풀이는 실시간 도시데이터 강수 안내 문장.
+ */
+function NowStats({ live, className }: { live: Live; className?: string }) {
+  const tr = trend(live);
   return (
-    <div className="rounded-2xl bg-secondary px-2 py-3">
-      <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-        <span aria-hidden>{icon}</span>
-        {k}
-      </p>
-      <p className="mt-1 text-[15px] font-semibold tabular-nums">{v}</p>
+    <div className={cn("grid grid-cols-2 gap-2", className)}>
+      <StatTile icon={<Users className="size-4" />} k="지금 사람" sub={tr?.text}>
+        {live.ppl ? (
+          <>
+            {man(live.ppl.min)}~<wbr />
+            {man(live.ppl.max)}
+            <span className="ml-0.5 text-sm font-semibold text-muted-foreground">명</span>
+          </>
+        ) : "—"}
+      </StatTile>
+      <StatTile icon={<Thermometer className="size-4" />} k="기온" sub={live.weather?.pcp.trim() || undefined}>
+        {live.weather ? (
+          <>
+            {deg(live.weather.temp)}
+            <span className="text-sm font-semibold text-muted-foreground">°C</span>
+          </>
+        ) : "—"}
+      </StatTile>
     </div>
   );
 }
 
-/** 혼잡도 — 색 점 + 글자 (색만으로 말하지 않기) */
-const CONGEST: Record<string, string> = { 여유: "bg-positive", 보통: "bg-muted-foreground", "약간 붐빔": "bg-[#f28c3d]", 붐빔: "bg-negative" };
-function Congest({ level }: { level: string }) {
+function StatTile({ icon, k, sub, children }: { icon: ReactNode; k: string; sub?: string; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <Dot className={CONGEST[level] ?? "bg-dot"} />
-      {level || "—"}
-    </span>
+    <div className="flex min-w-0 flex-col rounded-2xl bg-secondary px-3 py-3">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <span aria-hidden>{icon}</span>
+        {k}
+      </p>
+      <p className="mt-1.5 wrap-text text-xl leading-tight font-bold tracking-tight tabular-nums min-[400px]:text-2xl">{children}</p>
+      {sub && <p className="mt-1 line-clamp-2 wrap-text text-xs text-muted-foreground">{sub}</p>}
+    </div>
   );
+}
+
+/** 예보 첫 값(지금) → 마지막 값까지 몇 % 늘고 주는지 — 10% 안이면 '비슷해요' */
+function trend(live: Live): { text: string; pct: number } | null {
+  const pts = live.series.slice(0, 13);
+  if (pts.length < 2 || pts[0].ppl <= 0) return null;
+  const last = pts[pts.length - 1];
+  const pct = Math.round(((last.ppl - pts[0].ppl) / pts[0].ppl) * 100);
+  const until = `${last.h % 24}시까지`;
+  const text = pct <= -10 ? `${until} 약 ${-pct}% 줄어요` : pct >= 10 ? `${until} 약 ${pct}% 늘어요` : `${until} 지금과 비슷해요`;
+  return { text, pct };
 }
 
 // ── 내 위치 ─────────────────────────────────────────────────────────────
@@ -663,7 +712,7 @@ export function AreaCard({ code }: { code: string | null }) {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-card via-card/40 to-transparent" aria-hidden />
         {spot && (
           <div className="absolute top-3 right-3 rounded-full bg-background/75 px-1 backdrop-blur-md">
-            <NaverLink query={spot.name} label="지도" />
+            <NaverLink query={spot.name} label="네이버 지도에서 보기" className="px-2" />
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 px-5 pb-3 md:px-6">
@@ -690,26 +739,8 @@ export function AreaCard({ code }: { code: string | null }) {
       )}
       {data && (
         <>
-          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat icon={<Users className="size-4" />} k="혼잡" v={<Congest level={data.congest} />} />
-            <Stat icon={<Users className="size-4" />} k="사람" v={data.ppl ? `${man(data.ppl.min)}~${man(data.ppl.max)}` : "—"} />
-            <Stat icon={<Flame className="size-4" />} k="카드 결제" v={payLevel(data.cmrcl?.level)} />
-            <Stat icon={<Thermometer className="size-4" />} k="기온" v={data.weather ? `${data.weather.temp.toFixed(0)}°` : "—"} />
-          </div>
+          <NowStats live={data} className="mt-5" />
           {data.series.length > 1 && <Forecast live={data} />}
-          {data.events.length > 0 && (
-            <div className="mt-5">
-              <h3 className="mb-1 text-sm font-semibold text-muted-foreground">근처 행사</h3>
-              <ul className="divide-y divide-border">
-                {data.events.slice(0, 3).map((e) => (
-                  <li key={e.name} className="py-1">
-                    {e.url ? <OutLink href={e.url}>{e.name}</OutLink> : <span className="flex min-h-11 items-center font-medium">{e.name}</span>}
-                    <span className="block text-xs text-muted-foreground">{e.place}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </>
       )}
       </div>
@@ -719,26 +750,75 @@ export function AreaCard({ code }: { code: string | null }) {
 
 const man = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}만` : n.toLocaleString("ko-KR"));
 
-/** 시간대별 인구 예보 — 막대 (텍스트 대안: 표) */
+/**
+ * 시간대별 인구 예보 — 막대 (텍스트 대안: 표).
+ * 왼쪽 세로축(0 · 절반 · 최댓값, 단위 명)과 옅은 가로 눈금선, 첫 막대는 '지금'.
+ * 막대가 7개 이하면 막대 위에 값을 적고, 많으면 가로 눈금을 하나 걸러 적는다.
+ * 21시 전 막대는 흐리게 — 21시 전과 뒤가 섞일 때만 그 풀이를 적는다.
+ */
+const CHART_H = 96;
 function Forecast({ live }: { live: Live }) {
   const pts = live.series.slice(0, 13);
   const max = Math.max(...pts.map((p) => p.ppl), 1);
+  const few = pts.length <= 7;
+  const mixed = pts.some((p) => p.h < 21) && pts.some((p) => p.h >= 21);
+  const peak = pts.reduce((a, b) => (b.ppl > a.ppl ? b : a), pts[0]);
+  const ticks = [max, max / 2, 0];
   return (
-    <figure className="mt-5">
-      <figcaption className="mb-2 text-sm font-semibold text-muted-foreground">시간대별 예상 인구 <span className="font-normal">· 밝은 막대 = 밤 21시부터</span></figcaption>
-      <div className="flex h-24 items-end gap-1" aria-hidden>
-        {pts.map((p) => (
-          <div key={p.t} className="flex flex-1 flex-col items-center gap-1">
-            <div className={cn("w-full rounded-t-md", p.h >= 21 ? "bg-foreground/85" : "bg-[var(--alone)]")} style={{ height: `${Math.max(4, (p.ppl / max) * 80)}px` }} />
-            <span className="text-[10px] text-muted-foreground tabular-nums">{p.h % 24}</span>
+    <figure className="mt-5 rounded-2xl bg-secondary px-3 pt-3 pb-2">
+      <figcaption className="mb-3">
+        <span className="block text-sm font-semibold">시간대별 예상 인구</span>
+        <span className="block wrap-text text-xs text-muted-foreground">
+          가장 많은 때 {peak === pts[0] ? "지금" : `${peak.h % 24}시`} · 약 {man(peak.ppl)}명{mixed ? " · 흐린 막대 = 21시 전" : ""}
+        </span>
+      </figcaption>
+      <div className="flex gap-2" aria-hidden>
+        <div className="relative w-9 shrink-0 text-right text-[10px] leading-none text-muted-foreground tabular-nums" style={{ height: CHART_H }}>
+          {ticks.map((v, i) => (
+            <span key={i} className="absolute right-0 -translate-y-1/2" style={{ top: CHART_H - (v / max) * CHART_H }}>
+              {v === 0 ? "0" : man(Math.round(v))}
+            </span>
+          ))}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="relative" style={{ height: CHART_H }}>
+            {ticks.map((v, i) => (
+              <div key={i} className={cn("absolute inset-x-0 border-t", v === 0 ? "border-border" : "border-dashed border-border/70")} style={{ top: CHART_H - (v / max) * CHART_H }} />
+            ))}
+            <div className="absolute inset-0 flex items-end gap-1.5">
+              {pts.map((p, i) => {
+                const h = Math.max(4, (p.ppl / max) * CHART_H);
+                return (
+                  <div key={p.t} className="relative flex h-full flex-1 items-end justify-center">
+                    {few && (
+                      <span className="absolute text-[10px] leading-none font-semibold text-muted-foreground tabular-nums" style={{ bottom: h + 4 }}>
+                        {man(p.ppl)}
+                      </span>
+                    )}
+                    <div
+                      className={cn("w-full max-w-10 rounded-t-md", p.h < 21 ? "bg-[var(--alone)]" : i === 0 ? "bg-foreground" : "bg-foreground/60")}
+                      style={{ height: h }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        ))}
+          <div className="mt-1.5 flex gap-1.5">
+            {pts.map((p, i) => (
+              <span key={p.t} className={cn("flex-1 text-center text-[10px] leading-tight tabular-nums", i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                {i === 0 ? "지금" : few || i % 2 === 0 ? `${p.h % 24}시` : ""}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
+      <p className="mt-1 text-right text-[10px] text-muted-foreground">단위 명 · 서울 실시간 도시데이터 예보</p>
       <table className="sr-only">
         <caption>시간대별 예상 인구</caption>
         <tbody>
-          {pts.map((p) => (
-            <tr key={p.t}><th>{p.h % 24}시</th><td>{p.ppl.toLocaleString("ko-KR")}명</td></tr>
+          {pts.map((p, i) => (
+            <tr key={p.t}><th>{i === 0 ? "지금" : `${p.h % 24}시`}</th><td>{p.ppl.toLocaleString("ko-KR")}명</td></tr>
           ))}
         </tbody>
       </table>
@@ -850,7 +930,8 @@ const NIGHT_CATS = ["공원/광장", "문화/체육", "다리·분수·시설"] 
 
 function NightTab({ go }: { go: () => void }) {
   const sync = useSync();
-  const now = resolve(sync.pledges);
+  const approvals = useApprovals();
+  const now = litOf(sync.pledges, approvals);
   const top = groups(now)[0];
   const { data } = useEvents();
   const [cat, setCat] = useState<string | null>(null);
@@ -972,7 +1053,8 @@ function NightCard({ s, m, from }: { s: NightSpot; m: number; from: string }) {
 // ── 탭 5. 늦게까지 하는 상권 ─────────────────────────────────────────────
 function LateTab({ go }: { go: () => void }) {
   const sync = useSync();
-  const now = resolve(sync.pledges);
+  const approvals = useApprovals();
+  const now = litOf(sync.pledges, approvals);
   const top = groups(now)[0];
   const [gu, setGu] = useState("전체");
   const rows = useMemo(() => demo.seoul.rows.filter((r) => r.stores >= 20).sort((a, b) => b.salesRet - a.salesRet), []);

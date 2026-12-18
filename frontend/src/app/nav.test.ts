@@ -34,7 +34,7 @@ describe("메뉴 지도와 주소", () => {
     expect(tabOf("/seoul", "popup")).toBe("popup");
     expect(href("/seoul", null, "popup")).toBe("#/seoul?tab=popup");
     // 골목 추가는 탭 줄에 없지만(팝업 공고·3D [＋]에서 들어간다) 주소로는 열린다
-    expect(shown(ROLES[2]).map((t) => t.label)).toEqual(["3D 관제", "닫히는 골목", "신청 승인", "팝업 공고"]);
+    expect(shown(ROLES[2]).map((t) => t.label)).toEqual(["3D 관제", "상권 분석", "신청 승인", "팝업 공고"]);
     expect(parseHash("#/twin?tab=add&spot=3120005").spot).toBe("3120005");
   });
   it("3D 관제는 서울시 아래, 역할은 넷이고 대문 카드도 넷(기업 포함)", () => {
